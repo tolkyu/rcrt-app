@@ -32,7 +32,7 @@ interface SeedPosition {
   updatedAt?: Date;
 }
 
-interface SeedVacancy {
+export interface SeedVacancy {
   key: string;
   vertical: VerticalKey;
   position: string | null;
@@ -413,6 +413,55 @@ const referencedEmails = (): DemoEmail[] => [
   ),
 ];
 
+type SeedTx = Parameters<
+  Parameters<ReturnType<typeof drizzle<typeof schema>>['transaction']>[0]
+>[0];
+
+export async function insertSeedVacancy(
+  tx: SeedTx,
+  v: SeedVacancy,
+  need: (email: DemoEmail) => string,
+) {
+  const id = demoVacancyId(v.key);
+  await tx.insert(schema.vacancy).values({
+    id,
+    verticalId: DEMO_VERTICALS[v.vertical],
+    positionId: v.position ? demoPositionId(v.position) : null,
+    title: v.title,
+    teamLeadId: v.teamLead ? need(v.teamLead) : null,
+    recruiterInitiated: v.teamLead === null,
+    status: v.status,
+    headcount: v.headcount ?? 1,
+    seniority: v.seniority ?? null,
+    workFormat: v.workFormat ?? null,
+    employmentType: v.employmentType ?? null,
+    location: v.location ?? null,
+    salaryMinMinor: v.salary?.min ?? null,
+    salaryMaxMinor: v.salary?.max ?? null,
+    salaryCurrency: v.salary?.currency ?? null,
+    priorityFlag: v.priority ?? 'NORMAL',
+    source: v.source ?? 'APP',
+    openedAt: v.status === 'DRAFT' ? null : v.createdAt,
+    closedAt: v.closedAt ?? null,
+    cancelledAt: v.status === 'CANCELLED' ? (v.closedAt ?? null) : null,
+    createdBy: need(v.createdBy),
+    deletedAt: v.deleted?.at ?? null,
+    deletedBy: v.deleted ? need(v.deleted.by) : null,
+    deleteReason: v.deleted?.reason ?? null,
+    createdAt: v.createdAt,
+    updatedAt: v.updatedAt ?? v.createdAt,
+  });
+  if (v.recruiters?.length)
+    await tx.insert(schema.vacancyRecruiter).values(
+      v.recruiters.map((r) => ({
+        vacancyId: id,
+        userId: need(r.email),
+        assignedAt: r.assignedAt,
+        assignedBy: need(r.assignedBy),
+      })),
+    );
+}
+
 /** Needs `db:seed` first; existing rows are never modified, so edits made through the app survive a re-run. */
 export async function seedDemoVacancies(
   source: Record<string, string | undefined>,
@@ -473,43 +522,7 @@ export async function seedDemoVacancies(
       for (const v of DEMO_VACANCIES) {
         const id = demoVacancyId(v.key);
         if (existing.has(id)) continue;
-        await tx.insert(schema.vacancy).values({
-          id,
-          verticalId: DEMO_VERTICALS[v.vertical],
-          positionId: v.position ? demoPositionId(v.position) : null,
-          title: v.title,
-          teamLeadId: v.teamLead ? need(v.teamLead) : null,
-          recruiterInitiated: v.teamLead === null,
-          status: v.status,
-          headcount: v.headcount ?? 1,
-          seniority: v.seniority ?? null,
-          workFormat: v.workFormat ?? null,
-          employmentType: v.employmentType ?? null,
-          location: v.location ?? null,
-          salaryMinMinor: v.salary?.min ?? null,
-          salaryMaxMinor: v.salary?.max ?? null,
-          salaryCurrency: v.salary?.currency ?? null,
-          priorityFlag: v.priority ?? 'NORMAL',
-          source: v.source ?? 'APP',
-          openedAt: v.status === 'DRAFT' ? null : v.createdAt,
-          closedAt: v.closedAt ?? null,
-          cancelledAt: v.status === 'CANCELLED' ? (v.closedAt ?? null) : null,
-          createdBy: need(v.createdBy),
-          deletedAt: v.deleted?.at ?? null,
-          deletedBy: v.deleted ? need(v.deleted.by) : null,
-          deleteReason: v.deleted?.reason ?? null,
-          createdAt: v.createdAt,
-          updatedAt: v.updatedAt ?? v.createdAt,
-        });
-        if (v.recruiters?.length)
-          await tx.insert(schema.vacancyRecruiter).values(
-            v.recruiters.map((r) => ({
-              vacancyId: id,
-              userId: need(r.email),
-              assignedAt: r.assignedAt,
-              assignedBy: need(r.assignedBy),
-            })),
-          );
+        await insertSeedVacancy(tx, v, need);
       }
     });
   } finally {

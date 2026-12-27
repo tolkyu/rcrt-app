@@ -94,7 +94,7 @@ const COMMUNITY = 'crypto-community-unassigned';
 const AFFILIATE = 'taras-affiliate-unassigned';
 const CREATIVE = 'recruiter-initiated-creative';
 
-interface SeedApplication {
+export interface SeedApplication {
   vacancy: string;
   sourceType?: 'POSITION';
   reached: Progress;
@@ -108,7 +108,7 @@ interface SeedApplication {
   routedFrom?: number;
 }
 
-interface SeedCandidate {
+export interface SeedCandidate {
   key: string;
   name: string;
   owner: keyof typeof OWNER_VERTICAL;
@@ -130,7 +130,7 @@ interface SeedCandidate {
   deleted?: { at: Date; by: string; reason: string };
 }
 
-const app = (
+export const app = (
   vacancy: string,
   reached: Progress,
   from: Date,
@@ -723,6 +723,297 @@ export const demoCandidateId = (key: string) => demoId(`candidate:${key}`);
 export const demoApplicationId = (key: string, index: number) =>
   demoId(`application:${key}:${index}`);
 
+type SeedTx = Parameters<
+  Parameters<ReturnType<typeof drizzle<typeof schema>>['transaction']>[0]
+>[0];
+
+export async function insertSeedCandidates(
+  tx: SeedTx,
+  candidates: readonly SeedCandidate[],
+  firstContact: number,
+) {
+  const [users, vacancies, existingRows] = [
+    await tx
+      .select({ id: schema.appUser.id, email: schema.appUser.email })
+      .from(schema.appUser),
+    await tx.select().from(schema.vacancy),
+    await tx
+      .select({ id: schema.candidate.id })
+      .from(schema.candidate)
+      .where(
+        inArray(
+          schema.candidate.id,
+          candidates.map((c) => demoCandidateId(c.key)),
+        ),
+      ),
+  ];
+  const userIds = new Map(users.map((u) => [u.email, u.id]));
+  const vacancyById = new Map(vacancies.map((v) => [v.id, v]));
+  const existing = new Set(existingRows.map((row) => row.id));
+  const need = (email: string): string => {
+    const id = userIds.get(email);
+    if (!id) throw new Error(`Demo user ${email} is missing; run db:seed`);
+    return id;
+  };
+  const actorOf = (email: string | null) =>
+    email
+      ? { actorKind: 'USER' as const, actorId: need(email) }
+      : { actorKind: 'SYSTEM' as const, actorId: null };
+  const record = async (
+    values: Omit<
+      typeof schema.entityEvent.$inferInsert,
+      'payload' | 'actorKind' | 'actorId'
+    > & { actor: string | null; payload: Record<string, unknown> },
+    pii?: Record<string, string>,
+  ): Promise<bigint> => {
+    const { actor, payload, ...rest } = values;
+    const [event] = await tx
+      .insert(schema.entityEvent)
+      .values({
+        ...rest,
+        ...actorOf(actor),
+        payload: { v: 1, ...payload },
+      })
+      .returning({ id: schema.entityEvent.id });
+    if (!event) throw new Error('Seed history insert failed');
+    if (pii)
+      await tx
+        .insert(schema.entityEventPii)
+        .values({ eventId: event.id, data: pii });
+    return event.id;
+  };
+
+  const hires = new Map<string, number>();
+  for (const c of candidates)
+    for (const a of c.applications ?? [])
+      if (PROGRESSION.indexOf(a.reached) + 1 >= HIRED_RANK)
+        hires.set(a.vacancy, (hires.get(a.vacancy) ?? 0) + 1);
+  for (const [key, count] of hires) {
+    const vacancy = vacancyById.get(demoVacancyId(key));
+    if (!vacancy) continue;
+    const seats =
+      count + (['OPEN', 'ON_HOLD'].includes(vacancy.status) ? 1 : 0);
+    if (vacancy.headcount < seats)
+      await tx
+        .update(schema.vacancy)
+        .set({ headcount: seats })
+        .where(eq(schema.vacancy.id, vacancy.id));
+  }
+
+  for (const [index, c] of candidates.entries()) {
+    const id = demoCandidateId(c.key);
+    if (existing.has(id)) continue;
+    const verticalId = DEMO_VERTICALS[OWNER_VERTICAL[c.owner]];
+    const ownerId = need(c.owner);
+    const applications = c.applications ?? [];
+    const lastActivityAt = new Date(
+      Math.max(
+        c.createdAt.getTime(),
+        ...applications.map((a) => a.to.getTime()),
+      ),
+    );
+    const contacts = syntheticContacts(firstContact + index);
+    await tx.insert(schema.candidate).values({
+      id,
+      verticalId,
+      fullName: c.name,
+      ...contacts,
+      ...candidateSearchKeys({ fullName: c.name, ...contacts }),
+      location: c.location,
+      currentCompany: c.company,
+      currentTitle: c.title,
+      expectedSalaryMinor: c.salary ?? null,
+      expectedSalaryCurrency: c.salary ? 'USD' : null,
+      tags: c.tags,
+      sourceChannel: c.source,
+      formerEmployee: c.formerEmployee ?? false,
+      sourcerId: ownerId,
+      ownerId,
+      sourcerSince: c.createdAt,
+      lastActivityAt,
+      createdBy: ownerId,
+      createdAt: c.createdAt,
+      updatedAt: c.createdAt,
+    });
+
+    for (const [n, a] of applications.entries()) {
+      const vacancy = vacancyById.get(demoVacancyId(a.vacancy));
+      if (!vacancy)
+        throw new Error(
+          `Demo vacancy ${a.vacancy} is missing; run db:seed:vacancies`,
+        );
+      const applicationId = demoApplicationId(c.key, n);
+      const end = a.end ?? a.reached;
+      const full = a.probationFrom
+        ? [
+            ...stagePath('PROBATION', 'PROBATION', a.from, a.probationFrom),
+            { stage: end, at: a.to },
+          ]
+        : stagePath(a.reached, end, a.from, a.to);
+      const sourceType =
+        a.routedFrom === undefined ? (a.sourceType ?? 'DIRECT') : 'ROUTED';
+      const path = a.routedFrom === undefined ? full : full.slice(2);
+      const rank = PROGRESSION.indexOf(a.reached) + 1;
+      const closed = a.end !== undefined || a.reached === 'PROBATION_PASSED';
+      const decided = path.find((step) => step.stage === 'TL_INTERVIEW');
+      const leadEmail =
+        users.find((u) => u.id === vacancy.teamLeadId)?.email ?? null;
+      const closer = stageActor(end, c.owner, leadEmail, a);
+      const pipeline = pipelineSeed({
+        applicationId,
+        interviewId: demoId(`interview:${c.key}:${n}`),
+        teamLeadInterviewId: demoId(`interview:tl:${c.key}:${n}`),
+        ownerId,
+        teamLeadId: vacancy.teamLeadId,
+        end,
+        reasonCode: a.reason ?? null,
+        decided: decided !== undefined,
+        closedAt: closed ? a.to : null,
+        path,
+        routedIn: a.routedFrom !== undefined,
+      });
+      await tx.insert(schema.application).values({
+        ...pipeline.application,
+        id: applicationId,
+        candidateId: id,
+        vacancyId: vacancy.id,
+        verticalId: vacancy.verticalId,
+        positionId: vacancy.positionId,
+        teamLeadId: vacancy.teamLeadId,
+        stage: end,
+        maxStageReached: rank,
+        ownerId,
+        sourcerId: ownerId,
+        sourceType,
+        routed: a.routed ?? false,
+        routedFromApplicationId:
+          a.routedFrom === undefined
+            ? null
+            : demoApplicationId(c.key, a.routedFrom),
+        tlDecision: rank < 3 ? null : decided ? 'ACCEPTED' : 'PENDING',
+        tlDecidedAt: decided?.at ?? null,
+        submittedAt:
+          path.find((step) => step.stage === 'SUBMITTED_TO_TL')?.at ?? null,
+        closedReasonCode: a.reason ?? null,
+        closedAt: closed ? a.to : null,
+        closedBy: closed ? actorOf(closer).actorId : null,
+        stageEnteredAt: a.to,
+        lastActivityAt: a.to,
+        createdBy: ownerId,
+        createdAt: path[0]?.at ?? a.from,
+        updatedAt: a.to,
+      });
+      if (pipeline.interviews.length)
+        await tx.insert(schema.interview).values(pipeline.interviews);
+      const common = {
+        verticalId: vacancy.verticalId,
+        vacancyId: vacancy.id,
+        candidateId: id,
+        applicationId,
+        subjectType: 'application',
+        subjectId: applicationId,
+      };
+      for (const [i, step] of path.entries()) {
+        const previous = path[i - 1];
+        const last = i === path.length - 1;
+        if (!previous)
+          await record({
+            ...common,
+            occurredAt: step.at,
+            actor: stageActor(step.stage, c.owner, leadEmail, a),
+            type: 'application.created',
+            payload: {
+              vacancyId: vacancy.id,
+              sourceType,
+              ownerId,
+            },
+          });
+        else
+          await record(
+            {
+              ...common,
+              occurredAt: step.at,
+              actor: stageActor(step.stage, c.owner, leadEmail, a),
+              type: 'application.stage_changed',
+              payload: {
+                from: previous.stage,
+                to: step.stage,
+                ...(step.stage === 'REJECTED' ? { reasonCode: a.reason } : {}),
+              },
+            },
+            last && a.comment ? { comment: a.comment } : undefined,
+          );
+      }
+    }
+
+    if (c.transfer) {
+      const { to, owner, at, reason } = c.transfer;
+      const toVerticalId = DEMO_VERTICALS[to];
+      const newOwnerId = need(owner);
+      const eventId = await record(
+        {
+          occurredAt: at,
+          actor: HEAD,
+          type: 'candidate.vertical_transferred',
+          verticalId: toVerticalId,
+          candidateId: id,
+          subjectType: 'candidate',
+          subjectId: id,
+          payload: { fromVerticalId: verticalId, toVerticalId, newOwnerId },
+        },
+        { reason },
+      );
+      await tx
+        .update(schema.candidate)
+        .set({
+          verticalId: toVerticalId,
+          ownerId: newOwnerId,
+          version: 2,
+          updatedAt: at,
+        })
+        .where(eq(schema.candidate.id, id));
+      await tx.insert(schema.candidateVerticalTransfer).values({
+        id: demoId(`candidate-transfer:${c.key}`),
+        candidateId: id,
+        fromVerticalId: verticalId,
+        toVerticalId,
+        transferredBy: need(HEAD),
+        transferredAt: at,
+        eventId,
+      });
+    }
+
+    if (c.deleted) {
+      const { at, by, reason } = c.deleted;
+      await record(
+        {
+          occurredAt: at,
+          actor: by,
+          type: 'candidate.deleted',
+          verticalId,
+          candidateId: id,
+          subjectType: 'candidate',
+          subjectId: id,
+          payload: {},
+        },
+        { reason },
+      );
+      await tx
+        .update(schema.candidate)
+        .set({
+          deletedAt: at,
+          deletedBy: need(by),
+          deleteReason: reason,
+          version: 2,
+          updatedAt: at,
+        })
+        .where(eq(schema.candidate.id, id));
+    }
+  }
+
+  return { need };
+}
+
 const SEED_LOCK = 742918607;
 
 export async function seedDemoCandidates(
@@ -739,287 +1030,7 @@ export async function seedDemoCandidates(
     await assertDisposableLocalData(client);
     await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(${SEED_LOCK})`);
-      const [users, vacancies, existingRows] = [
-        await tx
-          .select({ id: schema.appUser.id, email: schema.appUser.email })
-          .from(schema.appUser),
-        await tx.select().from(schema.vacancy),
-        await tx
-          .select({ id: schema.candidate.id })
-          .from(schema.candidate)
-          .where(
-            inArray(
-              schema.candidate.id,
-              DEMO_CANDIDATES.map((c) => demoCandidateId(c.key)),
-            ),
-          ),
-      ];
-      const userIds = new Map(users.map((u) => [u.email, u.id]));
-      const vacancyById = new Map(vacancies.map((v) => [v.id, v]));
-      const existing = new Set(existingRows.map((row) => row.id));
-      const need = (email: string): string => {
-        const id = userIds.get(email);
-        if (!id) throw new Error(`Demo user ${email} is missing; run db:seed`);
-        return id;
-      };
-      const actorOf = (email: string | null) =>
-        email
-          ? { actorKind: 'USER' as const, actorId: need(email) }
-          : { actorKind: 'SYSTEM' as const, actorId: null };
-      const record = async (
-        values: Omit<
-          typeof schema.entityEvent.$inferInsert,
-          'payload' | 'actorKind' | 'actorId'
-        > & { actor: string | null; payload: Record<string, unknown> },
-        pii?: Record<string, string>,
-      ): Promise<bigint> => {
-        const { actor, payload, ...rest } = values;
-        const [event] = await tx
-          .insert(schema.entityEvent)
-          .values({
-            ...rest,
-            ...actorOf(actor),
-            payload: { v: 1, ...payload },
-          })
-          .returning({ id: schema.entityEvent.id });
-        if (!event) throw new Error('Seed history insert failed');
-        if (pii)
-          await tx
-            .insert(schema.entityEventPii)
-            .values({ eventId: event.id, data: pii });
-        return event.id;
-      };
-
-      const hires = new Map<string, number>();
-      for (const c of DEMO_CANDIDATES)
-        for (const a of c.applications ?? [])
-          if (PROGRESSION.indexOf(a.reached) + 1 >= HIRED_RANK)
-            hires.set(a.vacancy, (hires.get(a.vacancy) ?? 0) + 1);
-      for (const [key, count] of hires) {
-        const vacancy = vacancyById.get(demoVacancyId(key));
-        if (!vacancy) continue;
-        const seats =
-          count + (['OPEN', 'ON_HOLD'].includes(vacancy.status) ? 1 : 0);
-        if (vacancy.headcount < seats)
-          await tx
-            .update(schema.vacancy)
-            .set({ headcount: seats })
-            .where(eq(schema.vacancy.id, vacancy.id));
-      }
-
-      for (const [index, c] of DEMO_CANDIDATES.entries()) {
-        const id = demoCandidateId(c.key);
-        if (existing.has(id)) continue;
-        const verticalId = DEMO_VERTICALS[OWNER_VERTICAL[c.owner]];
-        const ownerId = need(c.owner);
-        const applications = c.applications ?? [];
-        const lastActivityAt = new Date(
-          Math.max(
-            c.createdAt.getTime(),
-            ...applications.map((a) => a.to.getTime()),
-          ),
-        );
-        const contacts = syntheticContacts(index + 1);
-        await tx.insert(schema.candidate).values({
-          id,
-          verticalId,
-          fullName: c.name,
-          ...contacts,
-          ...candidateSearchKeys({ fullName: c.name, ...contacts }),
-          location: c.location,
-          currentCompany: c.company,
-          currentTitle: c.title,
-          expectedSalaryMinor: c.salary ?? null,
-          expectedSalaryCurrency: c.salary ? 'USD' : null,
-          tags: c.tags,
-          sourceChannel: c.source,
-          formerEmployee: c.formerEmployee ?? false,
-          sourcerId: ownerId,
-          ownerId,
-          sourcerSince: c.createdAt,
-          lastActivityAt,
-          createdBy: ownerId,
-          createdAt: c.createdAt,
-          updatedAt: c.createdAt,
-        });
-
-        for (const [n, a] of applications.entries()) {
-          const vacancy = vacancyById.get(demoVacancyId(a.vacancy));
-          if (!vacancy)
-            throw new Error(
-              `Demo vacancy ${a.vacancy} is missing; run db:seed:vacancies`,
-            );
-          const applicationId = demoApplicationId(c.key, n);
-          const end = a.end ?? a.reached;
-          const full = a.probationFrom
-            ? [
-                ...stagePath('PROBATION', 'PROBATION', a.from, a.probationFrom),
-                { stage: end, at: a.to },
-              ]
-            : stagePath(a.reached, end, a.from, a.to);
-          const sourceType =
-            a.routedFrom === undefined ? (a.sourceType ?? 'DIRECT') : 'ROUTED';
-          const path = a.routedFrom === undefined ? full : full.slice(2);
-          const rank = PROGRESSION.indexOf(a.reached) + 1;
-          const closed =
-            a.end !== undefined || a.reached === 'PROBATION_PASSED';
-          const decided = path.find((step) => step.stage === 'TL_INTERVIEW');
-          const leadEmail =
-            users.find((u) => u.id === vacancy.teamLeadId)?.email ?? null;
-          const closer = stageActor(end, c.owner, leadEmail, a);
-          const pipeline = pipelineSeed({
-            applicationId,
-            interviewId: demoId(`interview:${c.key}:${n}`),
-            teamLeadInterviewId: demoId(`interview:tl:${c.key}:${n}`),
-            ownerId,
-            teamLeadId: vacancy.teamLeadId,
-            end,
-            reasonCode: a.reason ?? null,
-            decided: decided !== undefined,
-            closedAt: closed ? a.to : null,
-            path,
-            routedIn: a.routedFrom !== undefined,
-          });
-          await tx.insert(schema.application).values({
-            ...pipeline.application,
-            id: applicationId,
-            candidateId: id,
-            vacancyId: vacancy.id,
-            verticalId: vacancy.verticalId,
-            positionId: vacancy.positionId,
-            teamLeadId: vacancy.teamLeadId,
-            stage: end,
-            maxStageReached: rank,
-            ownerId,
-            sourcerId: ownerId,
-            sourceType,
-            routed: a.routed ?? false,
-            routedFromApplicationId:
-              a.routedFrom === undefined
-                ? null
-                : demoApplicationId(c.key, a.routedFrom),
-            tlDecision: rank < 3 ? null : decided ? 'ACCEPTED' : 'PENDING',
-            tlDecidedAt: decided?.at ?? null,
-            submittedAt:
-              path.find((step) => step.stage === 'SUBMITTED_TO_TL')?.at ?? null,
-            closedReasonCode: a.reason ?? null,
-            closedAt: closed ? a.to : null,
-            closedBy: closed ? actorOf(closer).actorId : null,
-            stageEnteredAt: a.to,
-            lastActivityAt: a.to,
-            createdBy: ownerId,
-            createdAt: path[0]?.at ?? a.from,
-            updatedAt: a.to,
-          });
-          if (pipeline.interviews.length)
-            await tx.insert(schema.interview).values(pipeline.interviews);
-          const common = {
-            verticalId: vacancy.verticalId,
-            vacancyId: vacancy.id,
-            candidateId: id,
-            applicationId,
-            subjectType: 'application',
-            subjectId: applicationId,
-          };
-          for (const [i, step] of path.entries()) {
-            const previous = path[i - 1];
-            const last = i === path.length - 1;
-            if (!previous)
-              await record({
-                ...common,
-                occurredAt: step.at,
-                actor: stageActor(step.stage, c.owner, leadEmail, a),
-                type: 'application.created',
-                payload: {
-                  vacancyId: vacancy.id,
-                  sourceType,
-                  ownerId,
-                },
-              });
-            else
-              await record(
-                {
-                  ...common,
-                  occurredAt: step.at,
-                  actor: stageActor(step.stage, c.owner, leadEmail, a),
-                  type: 'application.stage_changed',
-                  payload: {
-                    from: previous.stage,
-                    to: step.stage,
-                    ...(step.stage === 'REJECTED'
-                      ? { reasonCode: a.reason }
-                      : {}),
-                  },
-                },
-                last && a.comment ? { comment: a.comment } : undefined,
-              );
-          }
-        }
-
-        if (c.transfer) {
-          const { to, owner, at, reason } = c.transfer;
-          const toVerticalId = DEMO_VERTICALS[to];
-          const newOwnerId = need(owner);
-          const eventId = await record(
-            {
-              occurredAt: at,
-              actor: HEAD,
-              type: 'candidate.vertical_transferred',
-              verticalId: toVerticalId,
-              candidateId: id,
-              subjectType: 'candidate',
-              subjectId: id,
-              payload: { fromVerticalId: verticalId, toVerticalId, newOwnerId },
-            },
-            { reason },
-          );
-          await tx
-            .update(schema.candidate)
-            .set({
-              verticalId: toVerticalId,
-              ownerId: newOwnerId,
-              version: 2,
-              updatedAt: at,
-            })
-            .where(eq(schema.candidate.id, id));
-          await tx.insert(schema.candidateVerticalTransfer).values({
-            id: demoId(`candidate-transfer:${c.key}`),
-            candidateId: id,
-            fromVerticalId: verticalId,
-            toVerticalId,
-            transferredBy: need(HEAD),
-            transferredAt: at,
-            eventId,
-          });
-        }
-
-        if (c.deleted) {
-          const { at, by, reason } = c.deleted;
-          await record(
-            {
-              occurredAt: at,
-              actor: by,
-              type: 'candidate.deleted',
-              verticalId,
-              candidateId: id,
-              subjectType: 'candidate',
-              subjectId: id,
-              payload: {},
-            },
-            { reason },
-          );
-          await tx
-            .update(schema.candidate)
-            .set({
-              deletedAt: at,
-              deletedBy: need(by),
-              deleteReason: reason,
-              version: 2,
-              updatedAt: at,
-            })
-            .where(eq(schema.candidate.id, id));
-        }
-      }
+      const { need } = await insertSeedCandidates(tx, DEMO_CANDIDATES, 1);
       await recountStageCounts(tx);
       await seedOpenAttempts(tx);
       await seedDemoComments(tx, {
