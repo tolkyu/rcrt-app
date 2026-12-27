@@ -29,6 +29,7 @@ const NON_ADMIN_ROLES: readonly {
   email: E2EUser;
   verticalSwitcher: boolean;
   vacancies: boolean;
+  home?: true;
 }[] = [
   {
     email: 'head.recruiter.gambling@demo',
@@ -40,8 +41,18 @@ const NON_ADMIN_ROLES: readonly {
     verticalSwitcher: false,
     vacancies: true,
   },
-  { email: 'head.hr@demo', verticalSwitcher: false, vacancies: true },
-  { email: 'hr@demo', verticalSwitcher: false, vacancies: true },
+  {
+    email: 'head.hr@demo',
+    verticalSwitcher: false,
+    vacancies: true,
+    home: true,
+  },
+  {
+    email: 'hr@demo',
+    verticalSwitcher: false,
+    vacancies: true,
+    home: true,
+  },
   { email: 'vasyl.tl@demo', verticalSwitcher: false, vacancies: true },
   { email: 'finance@demo', verticalSwitcher: false, vacancies: false },
 ];
@@ -65,14 +76,18 @@ for (const role of NON_ADMIN_ROLES) {
   test.describe(role.email, () => {
     test.use({ storageState: sessionFile(role.email) });
 
-    test(`${role.email} lands on ${role.vacancies ? '«Вакансії»' : '«Профіль»'}, has no other section, and «Налаштування» is a 404 inside the shell [UI-04-1, VIS-02, ROLE-05-6]`, async ({
+    const [landingName, landingUrl] = role.home
+      ? ['«Головна»', /\/home$/]
+      : role.vacancies
+        ? ['«Вакансії»', /\/vacancies$/]
+        : ['«Профіль»', /\/profile$/];
+
+    test(`${role.email} lands on ${landingName}, has no other section, and «Налаштування» is a 404 inside the shell [UI-04-1, VIS-02, ROLE-05-6]`, async ({
       page,
       isMobile,
     }) => {
       await page.goto('/');
-      await expect(page).toHaveURL(
-        role.vacancies ? /\/vacancies$/ : /\/profile$/,
-      );
+      await expect(page).toHaveURL(landingUrl);
       await page.goto('/profile');
       await expect(
         page.getByRole('heading', { level: 1, name: t.profile.title }),

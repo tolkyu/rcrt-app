@@ -1170,6 +1170,8 @@ describe('no comment or outcome leaves a close [D242]', () => {
               outcome: 'PASS',
               comment: RESULT_NOTE,
               recordedBy: users.hr.id,
+              recordedByName: expect.any(String),
+              recordedByActive: true,
               recordedAt: expect.any(String),
               returnedBy: null,
               returnedAt: null,

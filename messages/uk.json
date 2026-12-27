@@ -139,6 +139,12 @@
       "interviews": "На співбесідах",
       "startedThisMonth": "Вийшли на роботу цього місяця"
     },
+    "polygraph": {
+      "title": "Поліграф",
+      "emptyStage": "Немає кандидатів на етапі поліграфа",
+      "emptyReview": "Немає результатів на перевірку",
+      "emptyAssigned": "Немає поліграфів, призначених вам"
+    },
     "tasks": {
       "title": "Мої задачі",
       "titleWithCount": "Мої задачі ({count})",
@@ -169,7 +175,13 @@
         "REVIEW_TIME": "Перегляньте час співбесіди",
         "REPEAT_RESCHEDULE": "Тімлід повторно переносить співбесіду",
         "RESULT_RECORDED": "Зафіксовано за вас",
-        "MENTION": "Вас згадали в коментарі"
+        "MENTION": "Вас згадали в коментарі",
+        "POLYGRAPH_ASSIGN": "Призначте HR-менеджера на поліграф",
+        "POLYGRAPH_SCHEDULE": "Призначте поліграф",
+        "POLYGRAPH_UPLOAD": "Завантажте висновок поліграфа",
+        "POLYGRAPH_RESCHEDULE": "Перепризначте поліграф",
+        "POLYGRAPH_REVIEW": "Перевірте результат поліграфа",
+        "POLYGRAPH_AFTER_FAIL": "Поліграф: відмовте або призначте ще раз"
       },
       "silentNamed": "Тімлід {name} не відповів",
       "recorded": "{outcome, select, ACCEPTED {Прийнято} other {Відхилено}} · {actor}",
@@ -2245,6 +2257,7 @@
   "calendar": {
     "metaTitle": "Календар",
     "title": "Календар",
+    "subtitle": "Усі події: скринінги, співбесіди та поліграфи",
     "today": "Сьогодні",
     "previous": "Попередній період",
     "next": "Наступний період",
@@ -2266,11 +2279,13 @@
     "allParticipants": "Усі учасники",
     "kind": {
       "SCREENING": "Скринінг",
-      "TL_INTERVIEW": "Співбесіда"
+      "TL_INTERVIEW": "Співбесіда",
+      "POLYGRAPH": "Поліграф"
     },
     "kindFull": {
       "SCREENING": "Скринінг",
-      "TL_INTERVIEW": "Співбесіда з тімлідом"
+      "TL_INTERVIEW": "Співбесіда з тімлідом",
+      "POLYGRAPH": "Поліграф"
     },
     "state": {
       "completed": "Завершено",
@@ -2293,6 +2308,7 @@
       "organiser": "Організатор",
       "summary": "Підсумок для тімліда",
       "place": "Google Meet",
+      "venue": "Місце",
       "join": "Приєднатися",
       "addToCalendar": "Додати в календар",
       "openCard": "Відкрити картку"
@@ -2329,7 +2345,8 @@
         "keyConflict": "Запит уже виконувався з іншими даними. Закрийте діалог і відкрийте його знову.",
         "network": "Немає зʼєднання. Спробуйте ще раз.",
         "failed": "Не вдалося закрити кандидатуру. Спробуйте ще раз."
-      }
+      },
+      "polygraphFailed": "Поліграф не пройдено"
     },
     "share": {
       "copied": "Посилання скопійовано. Доступ перевіряється для кожного окремо.",
@@ -3586,7 +3603,9 @@
       "loadError": "Не вдалося завантажити дані",
       "stale": "Кандидатуру вже змінили. Ми оновили картку — перевірте її стадію.",
       "failed": "Не вдалося зберегти зміни. Спробуйте ще раз.",
-      "noShowComment": "Коментар: {comment}",
+      "commentLine": "Коментар: {comment}",
+      "hrCommentLine": "Коментар HR: {comment}",
+      "headHrCommentLine": "Коментар Head HR: {comment}",
       "states": {
         "UNASSIGNED": "Не призначено",
         "ASSIGNED": "Не призначено",
@@ -3597,7 +3616,28 @@
         "RETURNED": "Повернуто на виправлення",
         "DECIDED": "Перевірено",
         "CANCELLED": "Поліграф скасовано"
-      }
+      },
+      "recordResult": "Внести результат",
+      "saveResult": "Зберегти результат",
+      "result": "Результат",
+      "resultLine": "Результат: {result}",
+      "pdf": "Висновок поліграфа (PDF)",
+      "upload": "Завантажити PDF",
+      "replace": "Замінити файл",
+      "uploaded": "Висновок завантажено",
+      "openResult": "Відкрити висновок",
+      "needFile": "Спершу завантажте висновок (PDF).",
+      "wrongFile": "Потрібен PDF-файл до 15 МБ",
+      "needOutcome": "Оберіть результат.",
+      "notStarted": "Результат можна внести після початку поліграфа.",
+      "attempt": "Спроба {number}",
+      "confirm": "Підтвердити",
+      "notConfirm": "Не підтверджено",
+      "return": "Повернути на виправлення",
+      "retake": "Призначити поліграф ще раз",
+      "retakeNotice": "Попередні спроби залишаться в історії.",
+      "confirmPass": "Кандидатура перейде на етап «Офер».",
+      "confirmFail": "Кандидатура залишиться на етапі «Поліграф». Далі: відмова або новий поліграф."
     },
     "pipeline": {
       "message": {
@@ -3922,7 +3962,8 @@
   },
   "email": {
     "calendar": {
-      "staffSummary": "Співбесіда: {candidate}, {vacancy}"
+      "staffSummary": "Співбесіда: {candidate}, {vacancy}",
+      "polygraphSummary": "Поліграф: {candidate}, {vacancy}"
     }
   }
 }

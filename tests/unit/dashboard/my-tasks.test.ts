@@ -173,6 +173,38 @@ describe('My tasks block [STORY-UI-01-3, D196]', () => {
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
+  it('shows the six polygraph titles without buttons or an overdue mark [UI-01, D252]', async () => {
+    const kinds = [
+      'POLYGRAPH_ASSIGN',
+      'POLYGRAPH_SCHEDULE',
+      'POLYGRAPH_UPLOAD',
+      'POLYGRAPH_RESCHEDULE',
+      'POLYGRAPH_REVIEW',
+    ] as const;
+    serve(kinds.map((kind, index) => ({ ...base(index + 1), kind })));
+    show();
+    const rows = await screen.findAllByRole('listitem');
+    expect(
+      rows.map((row) => row.querySelector('a span span')?.textContent),
+    ).toEqual([
+      'Призначте HR-менеджера на поліграф',
+      'Призначте поліграф',
+      'Завантажте висновок поліграфа',
+      'Перепризначте поліграф',
+      'Перевірте результат поліграфа',
+    ]);
+    expect(rows[0]!.textContent).not.toContain('13.11');
+    expect(rows[2]!.textContent).toContain('13.11, 12:00');
+    expect(screen.queryByRole('button', { name: /поліграф/i })).toBeNull();
+    expect(screen.queryByText(t.overdue)).toBeNull();
+  });
+
+  it('names the after-failure task [UI-01, D252]', async () => {
+    serve([{ ...base(1), kind: 'POLYGRAPH_AFTER_FAIL' }]);
+    show();
+    await screen.findByText('Поліграф: відмовте або призначте ще раз');
+  });
+
   it('links a mention to the comments of its application, without date, text or buttons [CAND-04, D233]', async () => {
     serve([{ ...base(1), kind: 'MENTION' }]);
     show();

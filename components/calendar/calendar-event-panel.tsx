@@ -11,7 +11,13 @@ import type { CalendarEventItem } from '@/lib/schemas/calendar';
 import { useMobile } from '@/lib/use-mobile';
 import { cn } from '@/lib/utils';
 import { dayTitle, timeRange } from './calendar-format';
-import { candidateHref, canJoin, endsAt, eventState } from './calendar-model';
+import {
+  candidateHref,
+  canJoin,
+  endsAt,
+  eventIdOf,
+  eventState,
+} from './calendar-model';
 import { CalendarStateBadge } from './calendar-state-badge';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -71,6 +77,20 @@ function CalendarEventDetails({
             <p className="text-foreground">{t('panel.place')}</p>
             <p className="text-muted-foreground break-all">
               {meetUrl.replace(/^https:\/\//, '')}
+            </p>
+          </div>
+        </div>
+      )}
+      {event.kind === 'POLYGRAPH' && event.place && (
+        <div className="flex gap-2 text-sm">
+          <MapPin
+            aria-hidden="true"
+            className="text-muted-foreground mt-0.5 size-4 shrink-0"
+          />
+          <div className="min-w-0">
+            <p className="text-foreground">{t('panel.venue')}</p>
+            <p className="text-muted-foreground [overflow-wrap:anywhere]">
+              {event.place}
             </p>
           </div>
         </div>
@@ -197,7 +217,7 @@ export function CalendarDockedPanel({
   const t = useTranslations('calendar');
   const tCommon = useTranslations('common');
   const heading = useRef<HTMLHeadingElement>(null);
-  const shown = details.event.interviewId;
+  const shown = eventIdOf(details.event);
   const region = useRef<HTMLElement>(null);
   useEffect(() => heading.current?.focus(), [shown]);
   useEffect(() => {

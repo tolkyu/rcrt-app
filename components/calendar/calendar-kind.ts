@@ -1,4 +1,4 @@
-import { Phone, Video } from 'lucide-react';
+import { Activity, Phone, Video } from 'lucide-react';
 
 export const KIND_STYLE = {
   SCREENING: {
@@ -12,5 +12,11 @@ export const KIND_STYLE = {
     icon: Video,
     accent: 'bg-stage-interview',
     tile: 'bg-stage-interview-bg text-stage-interview-fg',
+  },
+  POLYGRAPH: {
+    stage: 'POLYGRAPH',
+    icon: Activity,
+    accent: 'bg-stage-polygraph',
+    tile: 'bg-stage-polygraph-bg text-stage-polygraph-fg',
   },
 } as const;

@@ -1,4 +1,5 @@
 import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
+import { OPEN_POLYGRAPH_STATUSES } from '../../lib/polygraph-options';
 import type { DbExecutor } from '../db';
 import type { NewAttempt } from '../domain/polygraph/entry';
 import {
@@ -9,6 +10,10 @@ import {
   polygraphResult,
   vacancy,
 } from '../db/schema';
+
+export const openPolygraphStatusList = sql.raw(
+  `(${OPEN_POLYGRAPH_STATUSES.map((status) => `'${status}'`).join(', ')})`,
+);
 
 const nextAttemptNo = (applicationId: string) =>
   sql`(select coalesce(max(${polygraph.attemptNo}), 0) + 1 from ${polygraph} where ${polygraph.applicationId} = ${applicationId})`;

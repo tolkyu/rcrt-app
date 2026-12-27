@@ -13,9 +13,12 @@ export const IDS = {
   vacancy: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
 } as const;
 
+type InterviewEvent = Extract<CalendarEventItem, { interviewId: string }>;
+type PolygraphEvent = Extract<CalendarEventItem, { polygraphId: string }>;
+
 export const calendarEvent = (
-  overrides: Partial<CalendarEventItem> = {},
-): CalendarEventItem => ({
+  overrides: Partial<InterviewEvent> = {},
+): InterviewEvent => ({
   interviewId: IDS.interview,
   applicationId: IDS.application,
   candidateId: IDS.candidate,
@@ -47,5 +50,32 @@ export const calendarEvent = (
     },
   ],
   recruiterSummary: 'Чотири роки з Facebook',
+  ...overrides,
+});
+
+export const polygraphEvent = (
+  overrides: Partial<PolygraphEvent> = {},
+): PolygraphEvent => ({
+  polygraphId: IDS.head,
+  applicationId: IDS.application,
+  candidateId: IDS.candidate,
+  candidateName: 'Марія Ткачук',
+  kind: 'POLYGRAPH',
+  status: 'SCHEDULED',
+  reschedulePending: false,
+  startsAt: '2026-11-18T11:00:00.000Z',
+  durationMinutes: 60,
+  meetUrl: null,
+  recruiterSummary: null,
+  place: 'Київ, вул. Хрещатик, 1',
+  vacancy: {
+    id: IDS.vacancy,
+    title: 'Медіабаєр — Facebook',
+    workFormat: 'REMOTE',
+  },
+  vertical: { id: IDS.gambling, name: 'Гемблінг' },
+  participants: [
+    { userId: IDS.head, name: 'Ганна Савчук', role: 'HR', organiser: false },
+  ],
   ...overrides,
 });

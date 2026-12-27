@@ -1114,5 +1114,41 @@
       "hrUserId": "cf57ca0d-4fbc-4295-afe3-c1bff77168a5",
       "handover": true
     }
+  },
+  {
+    "operation": "listPolygraphQueue",
+    "name": "no token",
+    "as": null,
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "listPolygraphQueue",
+    "name": "Finance has no access",
+    "as": "finance",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listPolygraphQueue",
+    "name": "Head Recruiter is forbidden",
+    "as": "head_recruiter_gambling",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "listPolygraphQueue",
+    "name": "HR reads the queue",
+    "as": "hr",
+    "status": 200,
+    "script": "polygraph-queue"
+  },
+  {
+    "operation": "listPolygraphQueue",
+    "name": "a malformed cursor is refused",
+    "as": "hr",
+    "query": { "cursor": "x" },
+    "status": 400,
+    "code": "VALIDATION_FAILED"
   }
 ]

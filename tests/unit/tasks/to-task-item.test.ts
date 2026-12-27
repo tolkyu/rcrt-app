@@ -47,6 +47,19 @@ describe('toTaskItem [UI-01]', () => {
     [{ kind: 'START_SCREENING' }, { kind: 'START_SCREENING' }],
     [{ kind: 'CHOOSE_NEXT_TL' }, { kind: 'CHOOSE_NEXT_TL' }],
     [{ kind: 'MENTION' }, { kind: 'MENTION' }],
+    ...(
+      [
+        'POLYGRAPH_ASSIGN',
+        'POLYGRAPH_SCHEDULE',
+        'POLYGRAPH_UPLOAD',
+        'POLYGRAPH_RESCHEDULE',
+        'POLYGRAPH_REVIEW',
+        'POLYGRAPH_AFTER_FAIL',
+      ] as const
+    ).map((kind): [Partial<TaskRow>, Record<string, unknown>] => [
+      { kind },
+      { kind },
+    ]),
     [
       { kind: 'HAND_OVER', meet_missing: false },
       { kind: 'HAND_OVER', meetMissing: false },

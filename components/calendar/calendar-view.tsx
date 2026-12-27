@@ -28,12 +28,13 @@ import { queryKeys } from '@/lib/query-keys';
 import type { CalendarEventItem } from '@/lib/schemas/calendar';
 import { CalendarChunkFailed } from './calendar-chunk-failed';
 import { CalendarFilterControls } from './calendar-filters';
-import { dayTitle, rangeTitle } from './calendar-format';
+import { toolbarTitle } from './calendar-format';
 import {
   addDays,
   candidateHref,
   canJoin,
   clampDay,
+  eventIdOf,
   eventsByDay,
   filterEvents,
   hasFilters,
@@ -52,6 +53,7 @@ import {
   CalendarBodySkeleton,
   CalendarGridSkeleton,
   CalendarListSkeleton,
+  DAY_CHROME,
   GRID_HEIGHT,
 } from './calendar-skeleton';
 import { CalendarToolbar } from './calendar-toolbar';
@@ -180,8 +182,14 @@ export function CalendarView({
   const ics = useIcsDownload();
   const clearDownload = ics.clear;
   useEffect(() => clearDownload(), [url.event, week.from, clearDownload]);
-  const active = items.find((item) => item.interviewId === url.event);
-  usePanelFocus(active?.interviewId, url.event);
+  const active = items.find((item) => eventIdOf(item) === url.event);
+  const activeId = active && eventIdOf(active);
+  usePanelFocus(activeId, url.event);
+  const download = (event: CalendarEventItem) =>
+    void ics.download(
+      eventIdOf(event),
+      event.kind === 'POLYGRAPH' ? 'polygraphs' : 'interviews',
+    );
   const open = useCallback((event: string) => navigateCalendar({ event }), []);
   const showDay = useCallback(
     (date: string) => navigateCalendar({ view: 'day', date }, 'pushState'),
@@ -206,7 +214,7 @@ export function CalendarView({
     {
       id: 'ics',
       label: t('panel.addToCalendar'),
-      onSelect: () => void ics.download(event.interviewId),
+      onSelect: () => download(event),
     },
     {
       id: 'card',
@@ -221,9 +229,9 @@ export function CalendarView({
     event: active,
     day: kyivDate(new Date(active.startsAt)),
     now,
-    busy: ics.busyId === active.interviewId,
-    failed: ics.failedId === active.interviewId,
-    onDownload: () => void ics.download(active.interviewId),
+    busy: ics.busyId === activeId,
+    failed: ics.failedId === activeId,
+    onDownload: () => download(active),
     onClose: close,
   };
   const only = (className: string) => (auto ? className : undefined);
@@ -239,7 +247,7 @@ export function CalendarView({
                 days={week.days}
                 byDay={byDay}
                 selected={selected}
-                openId={active?.interviewId}
+                openId={activeId}
                 filtered={filtered}
                 actionsOf={actionsOf}
                 onOpen={open}
@@ -257,7 +265,7 @@ export function CalendarView({
                 today={today}
                 focusDay={selected}
                 now={hydrated ? now : undefined}
-                openId={active?.interviewId}
+                openId={activeId}
                 dialog={!docked}
                 emptyText={filtered ? t('emptyFiltered') : emptyGrid}
                 onOpen={open}
@@ -285,12 +293,7 @@ export function CalendarView({
       </div>
     );
 
-  const range = single
-    ? {
-        text: dayTitle(selected).slice(0, -5),
-        year: selected.slice(0, 4),
-      }
-    : rangeTitle(week.days[0]!, week.days[6]!);
+  const range = toolbarTitle(selected, week.days, single);
   const step = single ? 1 : 7;
   const other = view === 'week' ? 'list' : 'week';
 
@@ -298,6 +301,8 @@ export function CalendarView({
     <>
       <PageHeader
         title={t('title')}
+        subtitle={t('subtitle')}
+        inlineActions
         actions={
           <Button
             variant="outline"
@@ -381,7 +386,7 @@ export function CalendarView({
       )}
       {hydrated && !docked && panelProps && (
         <LoadBoundary
-          key={panelProps.event.interviewId}
+          key={eventIdOf(panelProps.event)}
           fallback={<CalendarChunkFailed />}
         >
           <Suspense fallback={null}>
@@ -391,6 +396,7 @@ export function CalendarView({
       )}
       <div
         className={cn(
+          single && DAY_CHROME,
           showGrid &&
             'xl:grid xl:grid-cols-[minmax(0,1fr)_22.5rem] xl:items-start xl:gap-4',
         )}
@@ -407,7 +413,7 @@ export function CalendarView({
           >
             {docked && panelProps ? (
               <LoadBoundary
-                key={panelProps.event.interviewId}
+                key={eventIdOf(panelProps.event)}
                 fallback={<CalendarChunkFailed />}
               >
                 <Suspense fallback={<Skeleton className="size-full" />}>
