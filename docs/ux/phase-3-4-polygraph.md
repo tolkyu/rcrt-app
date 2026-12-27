@@ -147,7 +147,7 @@ File: `polygraph/review-dialogs.tsx`. Refused pass on a non-open vacancy shows t
 
 ## 7. «Головна», tasks
 
-New `home/polygraph-queue.tsx`, lazy, only for HR and Head HR, under «Мої задачі».
+New `home/polygraph-queue.tsx`, imported statically (a lazy chunk moves the rows below on a phone), only for HR and Head HR, under «Мої задачі».
 
 ```
 Поліграф

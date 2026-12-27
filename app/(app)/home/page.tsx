@@ -5,7 +5,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations } from 'next-intl/server';
 import { KpiRow } from '@/components/dashboard/kpi-row';
 import { MyTasks } from '@/components/home/my-tasks';
-import { PolygraphQueueBlock } from '@/components/home/polygraph-queue-block';
+import PolygraphQueue from '@/components/home/polygraph-queue';
 import { PageHeader } from '@/components/shell/page-header';
 import {
   polygraphQueueMessages,
@@ -99,7 +99,7 @@ export default async function HomePage() {
                     timeZone="Europe/Kyiv"
                     messages={queueMessages}
                   >
-                    <PolygraphQueueBlock />
+                    <PolygraphQueue />
                   </NextIntlClientProvider>
                 )}
               </div>
