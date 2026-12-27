@@ -1153,6 +1153,43 @@ test.describe('cancellation text for the head of HR on the board [POLY-02, D244,
   });
 });
 
+test.describe('cancellation text after a late read on the board [POLY-02, D244]', () => {
+  test.use({ storageState: sessionFile(RECRUITER) });
+
+  test('keeps the success toast off a text that arrives after the write', async ({
+    page,
+  }, info) => {
+    await freezeGalleryClock(page, { wallClock: true });
+    const item = await atScheduledPolygraph(info, 'пізнє читання');
+    await openPolygraphColumn(page);
+    let markRead = () => {};
+    const read = new Promise<void>((resolve) => (markRead = resolve));
+    let markWritten = () => {};
+    const written = new Promise<void>((resolve) => (markWritten = resolve));
+    await page.route('**/polygraph?includePlanning=true', async (route) => {
+      const response = await route.fetch();
+      markRead();
+      await written;
+      await route.fulfill({ response });
+    });
+    await cardOf(page, item).scrollIntoViewIfNeeded();
+    await chooseMenu(page, item, messages.candidates.close.withdraw);
+    await read;
+    await dialogOf(page)
+      .getByRole('button', {
+        name: messages.candidates.close.withdrawConfirm,
+        exact: true,
+      })
+      .click();
+    const success = toast(page, messages.candidates.close.withdrawn);
+    await expect(success).toBeVisible();
+    markWritten();
+    await expect(cancellationNotice(page)).toContainText(CANCEL_TEXT);
+    await expect(success).toHaveCount(1);
+    expect(await success.isVisible()).toBe(false);
+  });
+});
+
 test.describe('cancellation text after a drag on the board [POLY-02, D244]', () => {
   test.use({ storageState: sessionFile('admin@demo') });
 

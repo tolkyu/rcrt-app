@@ -32,6 +32,7 @@ export default function PolygraphCancellationDialog({
     >
       <DialogContent
         aria-describedby={undefined}
+        data-replaces-stage-toast=""
         closeLabel={common('close')}
         onInteractOutside={(event) => event.preventDefault()}
         {...(onCloseAutoFocus ? { onCloseAutoFocus } : {})}
