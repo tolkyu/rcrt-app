@@ -1,5 +1,12 @@
 # PROGRESS
 
+## 2026-12-27 — Polygraph C1 calendar and .ics [UI-04, D249, D253, D242, D258]
+
+- `GET /calendar` adds polygraph sessions in the same statement (`UNION ALL`); the server scope is the interview scope. New `GET /polygraphs/{polygraphId}/ics`. No migration: `polygraph_scheduled_idx` serves the range.
+- Checked: unit tests, calendar and calendar-plan integration tests on PostgreSQL 17, tsc, eslint, prettier.
+- Gaps: production build, route sizes, E2E, captures 409 (the gallery script lists them and fails until they exist), new 313 captures for the subtitle and Newman are not run.
+- A browser tab loaded before this change rejects a period that holds a session until it is reloaded.
+
 ## 2026-12-27 — U1 HR assignment slice [POLY-01, D246, D255]
 
 - Head HR and Admin open a lazy HR assignment/reassignment dialog from the candidate stage menu when the current projection grants `ASSIGN`. The scoped assignees API supplies the radio list; the current HR is checked.
