@@ -3,6 +3,7 @@
 ## 2026-12-27 — Polygraph C1 calendar and .ics [UI-04, D249, D253, D242, D258]
 
 - `GET /calendar` adds polygraph sessions in the same statement (`UNION ALL`); the server scope is the interview scope. New `GET /polygraphs/{polygraphId}/ics`. No migration: `polygraph_scheduled_idx` serves the range.
+- Review round: participants are the HR and the active Head HR of the vertical (D260); the list statement limits a narrow union before it reads the columns; the session file is `polygraph.ics`.
 - Checked: unit tests, calendar and calendar-plan integration tests on PostgreSQL 17, tsc, eslint, prettier.
 - Gaps: production build, route sizes, E2E, captures 409 (the gallery script lists them and fails until they exist), new 313 captures for the subtitle and Newman are not run.
 - A browser tab loaded before this change rejects a period that holds a session until it is reloaded.

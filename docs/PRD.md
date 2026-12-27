@@ -646,6 +646,7 @@ Side states: `CANCELLED` (trigger never reached, e.g. probation failed before tr
 | D256 | Part 3.4: return, audit and queue texts | **Approved by owner 2026-12-26.** «Повернути на виправлення», «Повернуто на виправлення», «Результат поліграфа повернуто на виправлення», «Змінено місця для поліграфа», «Немає результатів на перевірку». |
 | D257 | Part 3.4: new texts | **Approved by owner 2026-12-25.** The texts and ready messages of `docs/stories/phase-3-4.md` §7, except the texts of D256. |
 | D258 | Part 3.4: visibility of correction and directions | **Approved by owner 2026-12-26.** Recruiter, Head Recruiter and Team Lead see «Очікує висновку» during correction. Only authorized HR, Head HR and Admin see the return and second-file history rows. Show and send «Як знайти» only while both city and address match the catalog place. |
+| D260 | Part 3.4: polygraph participants in the calendar | **Approved by owner 2026-12-27.** The participants of a polygraph in the calendar are its HR-менеджер and the Head HR of the vertical. The filter «Учасник» by a recruiter or Team Lead does not show polygraphs. Recruiter, Head Recruiter and Team Lead see the outcome without the PDF, as in D243 and POLY-04. The calendar event shows no outcome. |
 
 ---
 
