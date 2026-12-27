@@ -43,6 +43,7 @@ export default function CandidatePipelineHost({
   onClose,
   onMessage,
   onCommitted,
+  onWriteFailed,
 }: {
   opening: PipelineOpening;
   candidate: { id: string; fullName: string };
@@ -52,6 +53,7 @@ export default function CandidatePipelineHost({
   onClose: () => void;
   onMessage: (change: CandidateMessageChange, version: number) => void;
   onCommitted?: () => boolean;
+  onWriteFailed?: () => void;
 }) {
   const completed = useRef(false);
   const shared = {
@@ -62,6 +64,7 @@ export default function CandidatePipelineHost({
     onClose,
     onMessage,
     onCommitted,
+    onWriteFailed,
     onDone: () => {
       completed.current = true;
       if (opening.kind === 'start') onMessage('invite', 0);

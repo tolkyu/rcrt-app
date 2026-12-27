@@ -63,6 +63,7 @@ import {
 import { focusTargetAfterClose } from './candidate-card-action-focus';
 import { useArrivalInput } from './use-arrival-input';
 import { useCandidateCardAccess } from './use-candidate-card-access';
+import { PolygraphCancellationFallback } from './polygraph-cancellation-fallback';
 import { usePolygraphCancellation } from './use-polygraph-cancellation';
 
 const loadPipelinePanel = () => import('./candidate-pipeline-panel');
@@ -397,13 +398,16 @@ function CandidateCardBody({
   const captureCancellation = (
     application: CandidateCard['applications'][number],
     leaving: boolean,
-  ) =>
+  ) => {
+    setChosen(application.id);
     cancellation.capture({
       applicationId: application.id,
       version: application.version,
+      scheduledAt: application.polygraph?.scheduledAt,
       telegram: data.contacts?.telegram ?? null,
       leaving,
     });
+  };
   const notice =
     cancellation.notice &&
     !cancellation.notice.leaving &&
@@ -526,6 +530,7 @@ function CandidateCardBody({
               return access.capture();
             }}
             onCommitted={cancellation.commit}
+            onWriteFailed={cancellation.release}
             root={root}
             onClose={() => setPipelining(null)}
             onMessage={(change, version) =>
@@ -875,31 +880,35 @@ export interface CandidateCardViewProps {
 }
 
 function CandidateCardFlow(props: CandidateCardViewProps) {
-  const t = useTranslations('applications.pipeline.error');
   const cancellation = usePolygraphCancellation(
     props.candidateId,
     props.refresh,
   );
   return (
     <>
+      {cancellation.notice?.leaving && (
+        <LoadBoundary
+          fallback={
+            <PolygraphCancellationFallback
+              scheduledAt={cancellation.notice.scheduledAt}
+              onClose={cancellation.dismiss}
+            />
+          }
+        >
+          <Suspense fallback={null}>
+            <PolygraphCancellationDialog
+              scheduledAt={cancellation.notice.scheduledAt}
+              telegram={cancellation.notice.telegram}
+              onClose={cancellation.dismiss}
+            />
+          </Suspense>
+        </LoadBoundary>
+      )}
       <CandidateCardBody
         {...props}
         refresh={cancellation.refresh}
         cancellation={cancellation}
       />
-      {cancellation.notice?.leaving && (
-        <LazyDialog
-          open
-          failedMessage={t('loadFailed')}
-          onFailed={cancellation.dismiss}
-        >
-          <PolygraphCancellationDialog
-            scheduledAt={cancellation.notice.scheduledAt}
-            telegram={cancellation.notice.telegram}
-            onClose={cancellation.dismiss}
-          />
-        </LazyDialog>
-      )}
     </>
   );
 }

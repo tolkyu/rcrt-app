@@ -14,5 +14,6 @@ export interface PipelineDialogProps {
   onDone: () => void;
   keepRoute?: boolean;
   onCommitted?: () => boolean;
+  onWriteFailed?: () => void;
   onMessage?: (change: CandidateMessageChange, version: number) => void;
 }

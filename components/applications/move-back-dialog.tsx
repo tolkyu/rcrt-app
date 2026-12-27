@@ -28,6 +28,7 @@ export default function MoveBackDialog({
   onDone,
   keepRoute = false,
   onCommitted,
+  onWriteFailed,
 }: PipelineDialogProps) {
   const routeHeld = useRef(false);
   const t = useTranslations('applications.pipeline.moveBack');
@@ -52,6 +53,7 @@ export default function MoveBackDialog({
     vacancyId: application.vacancy.id,
     capture,
     retire,
+    onWriteFailed,
     onCommitted: () => {
       routeHeld.current = onCommitted?.() === true;
     },

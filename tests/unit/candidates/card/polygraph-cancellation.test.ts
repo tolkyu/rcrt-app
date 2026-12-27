@@ -1,23 +1,36 @@
-import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import {
   act,
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
-import { NextIntlClientProvider } from 'next-intl';
-import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CandidateCardView } from '@/components/candidates/candidate-card-view';
 import { candidatePolygraphPlanningQuery } from '@/lib/queries/candidate-polygraph';
-import { makeQueryClient } from '@/lib/query-client';
 import { queryKeys } from '@/lib/query-keys';
-import { candidateCardSchema } from '@/lib/schemas/candidate-card';
-import { meSchema, type Me } from '@/lib/schemas/me';
 import messages from '@/messages/uk.json';
+import {
+  APPLICATION,
+  applicationResponse,
+  AT,
+  client,
+  close,
+  dialog,
+  ID,
+  KINDS,
+  mount,
+  noNotice,
+  open,
+  refresh,
+  resetServer,
+  server,
+  settled,
+  share,
+  TEXT,
+  TITLE,
+  WAIT,
+} from './polygraph-cancellation-harness';
 
 const router = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock('next/navigation', () => ({
@@ -29,269 +42,7 @@ vi.mock('@/lib/toast', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
 
-const ID = 'abcdefab-abcd-4abc-8abc-abcdefabcdef';
-const PERSON = '00000000-0000-4000-8000-000000000001';
-const APPLICATION = '00000000-0000-4000-8000-000000000011';
-const VACANCY = '00000000-0000-4000-8000-000000000012';
-const AT = '2099-01-14T09:00:00.000Z';
-const TEXT = 'Добрий день! Поліграф 14.01.2099 о 11:00 (за Києвом) скасовано.';
-const TITLE = messages.applications.pipeline.cancellation.title;
-const share = messages.applications.pipeline.message;
-const close = messages.candidates.close;
-const stages = messages.candidates.stages;
-const moveLabel = messages.applications.pipeline.menu.moveBackTo.replace(
-  '{stage}',
-  stages.TL_INTERVIEW,
-);
-const WAIT = { timeout: 10_000 };
-
-type Kind = 'reject' | 'withdraw' | 'moveBack';
-const KINDS: readonly Kind[] = ['reject', 'withdraw', 'moveBack'];
-
-const application = (version: number, stage: string, losesAccess: boolean) => ({
-  id: APPLICATION,
-  stage,
-  reachedStage: 'POLYGRAPH',
-  version,
-  canReject: stage === 'POLYGRAPH',
-  canWithdraw: stage === 'POLYGRAPH',
-  canReactivate: false,
-  canManageInterview: false,
-  subState: null,
-  meetLinkStored: false,
-  onBehalf: false,
-  actions:
-    stage === 'POLYGRAPH'
-      ? [
-          {
-            action: 'MOVE_BACK',
-            to: 'TL_INTERVIEW',
-            onBehalf: false,
-            undoWindow: null,
-            losesAccess,
-          },
-        ]
-      : [],
-  stageEnteredAt: '2026-11-01T09:00:00.000Z',
-  closedAt: null,
-  vacancy: { id: VACANCY, number: 'V-0001', title: 'Вакансія' },
-  owner: { id: PERSON, fullName: 'Відповідальний', isActive: true },
-  polygraph: { state: 'SCHEDULED', scheduledAt: AT },
-});
-
-const card = (version: number, stage: string, losesAccess: boolean) =>
-  candidateCardSchema.parse({
-    id: ID,
-    publicNo: '1',
-    version: 1,
-    photoFileId: null,
-    canEdit: false,
-    fullName: 'Ігор Бондаренко',
-    currentTitle: null,
-    currentCompany: null,
-    location: null,
-    linkedinUrl: null,
-    portfolioUrls: [],
-    tags: [],
-    sourceChannel: 'REFERRAL',
-    expectedSalary: null,
-    owner: { id: PERSON, fullName: 'Відповідальний', isActive: true },
-    lastActivityAt: '2026-12-07T10:00:00.000Z',
-    contacts: { email: null, phone: null, telegram: '@test_handle' },
-    status: 'ACTIVE',
-    canDelete: false,
-    canTransfer: false,
-    canSetFormerEmployee: false,
-    canClearFormerEmployee: false,
-    canMerge: false,
-    verticalId: '00000000-0000-4000-8000-000000000002',
-    canAddToVacancy: false,
-    canSubmitToPosition: false,
-    applications: [application(version, stage, losesAccess)],
-  });
-
-interface Options {
-  losesAccess?: boolean;
-  session?: string | null;
-  write?: () => Promise<Response>;
-}
-
-let client: QueryClient;
-let written = false;
-let cardGone = false;
-const posts: string[] = [];
-const refresh = vi.fn<() => void>();
-
-function mount({ losesAccess = false, session = AT, write }: Options = {}) {
-  const answerWrite =
-    write ??
-    (() => {
-      written = true;
-      cardGone = losesAccess;
-      return Promise.resolve(
-        Response.json({
-          id: APPLICATION,
-          candidateId: ID,
-          vacancyId: VACANCY,
-          verticalId: VACANCY,
-          positionId: null,
-          stage: 'REJECTED',
-          ownerId: PERSON,
-          sourcerId: PERSON,
-          sourceType: 'DIRECT',
-          version: 5,
-          stageEnteredAt: '2026-12-27T09:00:00.000Z',
-          createdAt: '2026-12-27T09:00:00.000Z',
-        }),
-      );
-    });
-  vi.stubGlobal(
-    'fetch',
-    vi.fn<typeof fetch>(async (input, init) => {
-      const url = new URL(String(input), 'https://example.org');
-      const path = url.pathname;
-      if (init?.method === 'POST') {
-        posts.push(path);
-        return answerWrite();
-      }
-      if (path.endsWith('/polygraph'))
-        return Response.json({
-          latest: null,
-          actions: [],
-          ...(session && !written
-            ? { cancellation: { scheduledAt: session } }
-            : {}),
-        });
-      if (path.endsWith('/rejection-reasons'))
-        return Response.json({
-          items: [
-            { code: 'OTHER', label: 'Інша причина', requiresComment: false },
-          ],
-        });
-      if (path.endsWith('/files'))
-        return Response.json({
-          canUpload: false,
-          cvVersions: [],
-          attachments: [],
-        });
-      if (path.endsWith('/private-notes')) return Response.json({ items: [] });
-      if (path.endsWith('/comments'))
-        return Response.json({
-          items: [],
-          nextCursor: null,
-          closedNotice: false,
-        });
-      if (path.endsWith('/history'))
-        return Response.json({ items: [], nextCursor: null });
-      if (cardGone)
-        return Response.json({ code: 'NOT_FOUND' }, { status: 404 });
-      return Response.json(
-        written
-          ? card(5, 'REJECTED', false)
-          : card(4, 'POLYGRAPH', losesAccess),
-      );
-    }),
-  );
-  const grants: Me['grants'] = [];
-  client = makeQueryClient(null);
-  client.setDefaultOptions({ queries: { retry: false } });
-  client.setQueryData(
-    queryKeys.me(),
-    meSchema.parse({
-      user: {
-        id: PERSON,
-        email: 'actor@fixture.test',
-        fullName: 'Actor',
-        timezone: 'Europe/Kyiv',
-      },
-      roles: [],
-      mfaRequired: false,
-      grants,
-    }),
-  );
-  return render(
-    createElement(QueryClientProvider, {
-      client,
-      children: createElement(NextIntlClientProvider, {
-        locale: 'uk',
-        timeZone: 'Europe/Kyiv',
-        messages,
-        children: createElement(CandidateCardView, {
-          candidateId: ID,
-          grants,
-          onDeleted: () => undefined,
-          onMerged: () => undefined,
-          refresh,
-        }),
-      }),
-    }),
-  );
-}
-
-const planningLoaded = () =>
-  waitFor(
-    () =>
-      expect(
-        client.getQueryData(
-          candidatePolygraphPlanningQuery(ID, APPLICATION).queryKey,
-        ),
-      ).toBeDefined(),
-    WAIT,
-  );
-const button = async (name: string) =>
-  (await screen.findAllByRole('button', { name }, WAIT))[0]!;
-const dialog = () => screen.findByRole('alertdialog', {}, WAIT);
-
-async function open(kind: Kind) {
-  await planningLoaded();
-  if (kind === 'moveBack') {
-    fireEvent.keyDown(
-      await button(messages.applications.pipeline.actions.more),
-      { key: 'Enter' },
-    );
-    fireEvent.click(
-      await screen.findByRole('menuitem', { name: moveLabel }, WAIT),
-    );
-    const box = await dialog();
-    fireEvent.change(within(box).getByRole('textbox'), {
-      target: { value: 'Причина' },
-    });
-    return within(box).getByRole('button', { name: moveLabel });
-  }
-  fireEvent.click(await button(close[kind]));
-  const box = await dialog();
-  if (kind === 'reject') {
-    const field = await within(box).findByRole('combobox', {}, WAIT);
-    await waitFor(() =>
-      expect((field as HTMLButtonElement).disabled).toBe(false),
-    );
-    fireEvent.keyDown(field, { key: 'Enter' });
-    fireEvent.click(
-      await screen.findByRole('option', { name: 'Інша причина' }),
-    );
-  }
-  return within(box).getByRole('button', {
-    name: close[`${kind}Confirm`],
-  });
-}
-
-const settled = async () => {
-  await waitFor(() => expect(posts).toHaveLength(1), WAIT);
-  await waitFor(() => expect(client.isMutating()).toBe(0));
-  await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
-};
-const noNotice = () => {
-  expect(screen.queryByText(TITLE)).toBeNull();
-  expect(screen.queryByText(TEXT)).toBeNull();
-};
-
-beforeEach(() => {
-  written = false;
-  cardGone = false;
-  posts.length = 0;
-  Element.prototype.scrollIntoView = () => undefined;
-  Element.prototype.hasPointerCapture = () => false;
-});
+beforeEach(resetServer);
 afterEach(() => {
   cleanup();
   client.clear();
@@ -299,6 +50,27 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
 });
+
+const closeCard = async () => {
+  server.cardGone = true;
+  await act(() =>
+    client.invalidateQueries({ queryKey: queryKeys.candidate(ID) }),
+  );
+  await screen.findByText(messages.errors.notFoundTitle, {}, WAIT);
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+};
+const offline = () => Promise.reject(new TypeError('offline'));
+const held = () => {
+  const answer: {
+    resolve?: (response: Response) => void;
+    reject?: (error: Error) => void;
+  } = {};
+  const write = () =>
+    new Promise<Response>((resolve, reject) => {
+      Object.assign(answer, { resolve, reject });
+    });
+  return { answer, write };
+};
 
 describe('polygraph cancellation text [POLY-02, D244]', () => {
   it.each(KINDS)(
@@ -386,6 +158,7 @@ describe('polygraph cancellation text [POLY-02, D244]', () => {
       })[0]!,
     );
     expect(router.push).toHaveBeenCalledWith('/candidates');
+    expect(refresh).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(screen.queryByText(TEXT)).toBeNull());
   }, 30_000);
 
@@ -400,31 +173,102 @@ describe('polygraph cancellation text [POLY-02, D244]', () => {
     });
     fireEvent.click(await open('moveBack'));
     await waitFor(() => expect(answer).toBeDefined(), WAIT);
-    written = true;
-    cardGone = true;
+    server.written = true;
+    server.cardGone = true;
     await act(() =>
       client.invalidateQueries({ queryKey: queryKeys.candidate(ID) }),
     );
     await screen.findByText(messages.errors.notFoundTitle, {}, WAIT);
     expect(refresh).not.toHaveBeenCalled();
-    act(() =>
-      answer?.(
-        Response.json({
-          id: APPLICATION,
-          candidateId: ID,
-          vacancyId: VACANCY,
-          verticalId: VACANCY,
-          positionId: null,
-          stage: 'TL_INTERVIEW',
-          ownerId: PERSON,
-          sourcerId: PERSON,
-          sourceType: 'DIRECT',
-          version: 5,
-          stageEnteredAt: '2026-12-27T09:00:00.000Z',
-          createdAt: '2026-12-27T09:00:00.000Z',
-        }),
-      ),
-    );
+    act(() => answer?.(applicationResponse('TL_INTERVIEW')));
     expect(await screen.findByText(TEXT, {}, WAIT)).toBeTruthy();
   }, 30_000);
+
+  it.each(['reject', 'withdraw'] as const)(
+    'keeps the closed application selected after %s when another is open',
+    async (kind) => {
+      mount({ second: true });
+      fireEvent.click(await open(kind));
+      expect(await screen.findByText(TEXT, {}, WAIT)).toBeTruthy();
+      await settled();
+      expect(screen.getByText(TEXT)).toBeTruthy();
+    },
+    30_000,
+  );
+
+  it('keeps the card usable after a failed write with two applications', async () => {
+    mount({ second: true, write: offline });
+    fireEvent.click(await open('withdraw'));
+    await settled();
+    noNotice();
+    fireEvent.click(
+      within(await dialog()).getByRole('button', {
+        name: messages.common.cancel,
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(
+      screen.getAllByRole('button', { name: close.withdraw }).length,
+    ).toBeGreaterThan(0);
+  }, 30_000);
+
+  it('refreshes the route on access loss after a failed move back', async () => {
+    mount({ losesAccess: true, write: offline });
+    fireEvent.click(await open('moveBack'));
+    await settled();
+    expect(refresh).not.toHaveBeenCalled();
+    await closeCard();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    noNotice();
+  }, 30_000);
+
+  it('replays the held refresh when the response of a move back is lost', async () => {
+    const { answer, write } = held();
+    mount({ losesAccess: true, write });
+    fireEvent.click(await open('moveBack'));
+    await waitFor(() => expect(answer.reject).toBeDefined(), WAIT);
+    server.written = true;
+    await closeCard();
+    expect(refresh).not.toHaveBeenCalled();
+    await act(async () => {
+      answer.reject?.(new TypeError('offline'));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(refresh).toHaveBeenCalledTimes(1);
+    noNotice();
+  }, 30_000);
+
+  it('keeps the text for the retry of a lost response', async () => {
+    let attempts = 0;
+    mount({
+      write: () => {
+        attempts += 1;
+        if (attempts > 1)
+          return Promise.resolve(applicationResponse('REJECTED'));
+        server.written = true;
+        return offline();
+      },
+    });
+    const confirm = await open('withdraw');
+    fireEvent.click(confirm);
+    await settled();
+    const planning = candidatePolygraphPlanningQuery(ID, APPLICATION).queryKey;
+    await act(() => client.refetchQueries({ queryKey: planning }));
+    expect(client.getQueryData(planning)?.cancellation).toBeUndefined();
+    fireEvent.click(confirm);
+    expect(await screen.findByText(TEXT, {}, WAIT)).toBeTruthy();
+  }, 30_000);
+
+  it.each(KINDS)(
+    'shows no time after %s when the planning read names another session',
+    async (kind) => {
+      mount({ permitted: '2099-01-15T09:00:00.000Z' });
+      expect(AT).not.toBe('2099-01-15T09:00:00.000Z');
+      fireEvent.click(await open(kind));
+      await settled();
+      noNotice();
+      expect(screen.queryByText(/скасовано\./)).toBeNull();
+    },
+    30_000,
+  );
 });
