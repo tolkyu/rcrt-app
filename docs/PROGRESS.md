@@ -1,5 +1,12 @@
 # PROGRESS
 
+## 2026-12-27 — U1 polygraph cancellation text [POLY-02, D244]
+
+- Card: after reject, withdraw or move back of a future session, the actor gets «Повідомте кандидата» (approved §7 text). State is in memory only. A move back that removes access shows it in a dialog that outlives the card; closing it opens the candidate list.
+- Planning read: new `cancellation.scheduledAt` under the `message` rule, also on a cancelled vacancy. OpenAPI and ADR-028 updated.
+- Validation: targeted units, ESLint, Prettier and `tsc --noEmit` passed. Integration and E2E (series 412) are written, not run. Build and `perf:size` not run (card limit 185 kB, last 183.13).
+- Gap: the board dialogs show no cancellation text, the same as for interviews there. STORY-POLY-02-4 needs it on the board too.
+
 ## 2026-12-27 — U1 no-show and ready message [POLY-02, T12b, D244, D255, D258]
 
 - Card: «Кандидат не зʼявився» in the block and in «Дії з кандидатурою» (lazy dialog, comment 1–2000, counted like the server); ready invitation or new-time message from the planning read; take, schedule and no-show share one write hook.
