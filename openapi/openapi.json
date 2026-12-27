@@ -642,6 +642,8 @@
                         "comment": { "type": ["string", "null"] },
                         "fileId": { "type": "string", "format": "uuid" },
                         "recordedBy": { "type": "string", "format": "uuid" },
+                        "recordedByName": { "type": "string" },
+                        "recordedByActive": { "type": "boolean" },
                         "recordedAt": {
                           "type": "string",
                           "format": "date-time"
@@ -663,6 +665,8 @@
                         "comment",
                         "fileId",
                         "recordedBy",
+                        "recordedByName",
+                        "recordedByActive",
                         "recordedAt",
                         "returnedBy",
                         "returnedAt",
@@ -761,6 +765,8 @@
                           "comment": { "type": ["string", "null"] },
                           "fileId": { "type": "string", "format": "uuid" },
                           "recordedBy": { "type": "string", "format": "uuid" },
+                          "recordedByName": { "type": "string" },
+                          "recordedByActive": { "type": "boolean" },
                           "recordedAt": {
                             "type": "string",
                             "format": "date-time"
@@ -782,6 +788,8 @@
                           "comment",
                           "fileId",
                           "recordedBy",
+                          "recordedByName",
+                          "recordedByActive",
                           "recordedAt",
                           "returnedBy",
                           "returnedAt",
@@ -10489,6 +10497,8 @@
                                 "type": "string",
                                 "format": "uuid"
                               },
+                              "recordedByName": { "type": "string" },
+                              "recordedByActive": { "type": "boolean" },
                               "recordedAt": {
                                 "type": "string",
                                 "format": "date-time"
@@ -10510,6 +10520,8 @@
                               "comment",
                               "fileId",
                               "recordedBy",
+                              "recordedByName",
+                              "recordedByActive",
                               "recordedAt",
                               "returnedBy",
                               "returnedAt",
@@ -10617,6 +10629,8 @@
                                   "type": "string",
                                   "format": "uuid"
                                 },
+                                "recordedByName": { "type": "string" },
+                                "recordedByActive": { "type": "boolean" },
                                 "recordedAt": {
                                   "type": "string",
                                   "format": "date-time"
@@ -10638,6 +10652,8 @@
                                 "comment",
                                 "fileId",
                                 "recordedBy",
+                                "recordedByName",
+                                "recordedByActive",
                                 "recordedAt",
                                 "returnedBy",
                                 "returnedAt",
