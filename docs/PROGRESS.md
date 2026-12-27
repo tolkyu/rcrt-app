@@ -4,7 +4,8 @@
 
 - Card: after reject, withdraw or move back of a future session, the actor gets «Повідомте кандидата» (approved §7 text). State is in memory only. A move back that removes access shows it in a dialog that outlives the card; closing it opens the candidate list.
 - Planning read: new `cancellation.scheduledAt` under the `message` rule, also on a cancelled vacancy. OpenAPI and ADR-028 updated.
-- Validation: targeted units, ESLint, Prettier and `tsc --noEmit` passed. Integration and E2E (series 412) are written, not run. Build and `perf:size` not run (card limit 185 kB, last 183.13).
+- Review fixes: the closed application stays selected; the route refresh is held only during the write and the open dialog; the text uses the card session time with the planning read as the permission; a failed dialog chunk falls back to inline text.
+- Validation: card, polygraph, pipeline and board units (78 files, 2069 tests), ESLint, Prettier and `tsc --noEmit` passed. Integration and E2E (series 412) are written, not run. Build and `perf:size` not run (card limit 185 kB, last 183.13).
 - Gap: the board dialogs show no cancellation text, the same as for interviews there. STORY-POLY-02-4 needs it on the board too.
 
 ## 2026-12-27 — U1 no-show and ready message [POLY-02, T12b, D244, D255, D258]
