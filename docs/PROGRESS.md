@@ -7,7 +7,9 @@
 - All times are fixed. The future session is 15.06.2027, so that it is still ahead on the real clock of local dev.
 - Without a reachable local Storage the step finishes, warns, and leaves six candidates at «Очікує висновку»; a later run completes them. A run never changes an application that someone changed after the seed.
 - Validation: unit 10372/10372 (456 files); integration 4334/4334 (175 files, 2 shards) before the review fixes, which ran their targeted tests; ESLint on changed files, Prettier and `tsc --noEmit` passed. No build or browser run.
-- Gap: the upload to a real Supabase Storage and «відкрити PDF» are tested with the fake storage only; QA must check them. Q1 E2E and screenshots are not done.
+- QA (2026-12-28, stack `hris-recruiting-u1`, real Storage): the first run gave no storage warning and added 1 vacancy, 2 places, 12 candidates and applications, 13 attempts, 7 results with 7 files; the second run changed nothing. The run also recounts the stage counters of all vacancies.
+- QA: each card shows the state from the table for `hr@demo` and `head.hr@demo`; 7 PDFs open with the seeded bytes. `recruiter1.gambling@demo` and `vasyl.tl@demo` see no outcome before the Head HR decision and no file (file link 404); demo places show in the scheduling dialog and in the Admin list. The seed rows and files were removed after the check.
+- Gap: no committed E2E or screenshots for the seed.
 
 | Candidate         | State                                         | Open as                                           |
 | ----------------- | --------------------------------------------- | ------------------------------------------------- |
