@@ -55,6 +55,7 @@ export default function ReviewDialog({
   candidateName,
   version,
   access,
+  onPending,
   onClose,
   onDone,
   onStale,
@@ -77,6 +78,7 @@ export default function ReviewDialog({
     access,
     onDone,
     onStale,
+    onPending,
     codeFailures: {
       VACANCY_ON_HOLD: 'onHold',
       VACANCY_NOT_OPEN: 'notOpen',

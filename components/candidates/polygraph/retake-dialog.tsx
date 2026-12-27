@@ -21,6 +21,7 @@ export default function RetakeDialog({
   candidateName,
   version,
   access,
+  onPending,
   onClose,
   onDone,
   onStale,
@@ -41,6 +42,7 @@ export default function RetakeDialog({
       access,
       onDone,
       onStale,
+      onPending,
       fieldFailures: { not_eligible: 'notEligible' },
       codeFailures: {
         VACANCY_ON_HOLD: 'onHold',

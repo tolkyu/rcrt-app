@@ -138,6 +138,17 @@ describe('Head HR review [POLY-05, T14]', () => {
     expect(screen.getByRole('dialog')).toBeTruthy();
   });
 
+  it('keeps the vacancy refusal in the block when the action is gone', async () => {
+    const view = await openAction({ ...waiting, latest: passed }, copy.confirm);
+    view.replies.write = () => {
+      view.serve({ latest: passed, actions: ['RETURN', 'NOT_CONFIRM'] });
+      return Promise.resolve(json({ code: 'VACANCY_ON_HOLD' }, 409));
+    };
+    fireEvent.click(confirmIn(view, copy.confirm));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByRole('alert').textContent).toBe(pipelineError.onHold);
+  });
+
   it.each([403, 404, 409])('closes as stale after %i', async (status) => {
     const view = await openAction(waiting, copy.confirm);
     view.replies.write = () =>

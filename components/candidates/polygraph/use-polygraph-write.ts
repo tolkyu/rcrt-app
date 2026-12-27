@@ -15,6 +15,7 @@ export interface PolygraphWriteTarget<Failure extends string> {
   access: PolygraphAccess;
   onDone: () => void;
   onStale?: (() => void) | undefined;
+  onPending?: ((pending: boolean, refusal?: Failure) => void) | undefined;
   fieldFailures?: Readonly<Record<string, Failure>>;
   codeFailures?: Readonly<Record<string, Failure>>;
 }
@@ -35,6 +36,7 @@ export function usePolygraphWrite<Failure extends string = never>(
     access,
     onDone,
     onStale,
+    onPending,
     fieldFailures,
     codeFailures,
   }: PolygraphWriteTarget<Failure>,
@@ -52,6 +54,8 @@ export function usePolygraphWrite<Failure extends string = never>(
     const current = () => mountedRef.current && capture.isCurrent();
     setPending(true);
     setFailure(null);
+    onPending?.(true);
+    let refusal: Failure | undefined;
     try {
       const { applicationSchema } = await import('@/lib/schemas/application');
       if (!current()) return;
@@ -77,8 +81,10 @@ export function usePolygraphWrite<Failure extends string = never>(
               .map(({ code }) => fieldFailures?.[code])
               .find((value) => value !== undefined))
           : undefined;
-      if (field !== undefined) setFailure(field);
-      else if (
+      if (field !== undefined) {
+        refusal = field;
+        setFailure(field);
+      } else if (
         error instanceof ApiError &&
         [403, 404, 409].includes(error.status)
       ) {
@@ -88,7 +94,10 @@ export function usePolygraphWrite<Failure extends string = never>(
     } finally {
       refreshApplicationCaches(client, candidateId, vacancyId);
       release();
-      if (mountedRef.current) setPending(false);
+      if (mountedRef.current) {
+        setPending(false);
+        onPending?.(false, refusal);
+      }
     }
   };
   return { pending, failure, submit, clearFailure: () => setFailure(null) };

@@ -23,6 +23,8 @@ import {
   fileId,
   json,
   mountBlock,
+  mountWithAccess,
+  saved,
   newFileId,
   pdf,
   pick,
@@ -293,18 +295,58 @@ describe('polygraph result dialog [POLY-03, T13]', () => {
     expect(document.activeElement).toBe(view.button);
   });
 
-  it('keeps the earlier file when a replacement fails', async () => {
-    const view = await openDialog();
-    await fill();
-    pick(pdf('new.pdf'));
-    const request = await sent(2);
-    await act(async () => request.finish(500));
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      uploadCopy.failed,
+  it.each([
+    ['fails to upload', pdf('new.pdf'), uploadCopy.failed],
+    ['is the wrong one', pdf('new.docx'), copy.wrongFile],
+  ])(
+    'blocks the earlier file when a replacement %s until another pick',
+    async (_name, file, text) => {
+      const view = await openDialog();
+      await fill();
+      pick(file);
+      if (file.name.endsWith('.pdf')) {
+        const request = await sent(2);
+        await act(async () => request.finish(500));
+      }
+      expect((await screen.findByRole('alert')).textContent).toBe(text);
+      expect(screen.getByText(copy.uploaded, { selector: 'p' })).toBeTruthy();
+      expect(blocked()).toBe(true);
+      expect(screen.getByText(copy.needFile)).toBeTruthy();
+      fireEvent.click(save());
+      expect(view.calls('write')).toHaveLength(0);
+      view.replies.complete = () =>
+        Promise.resolve(json({ fileId: newFileId, kind: 'POLYGRAPH' }));
+      await upload(pdf('third.pdf'));
+      expect(blocked()).toBe(false);
+      fireEvent.click(save());
+      await waitFor(() => expect(view.bodies()).toHaveLength(1));
+      expect(view.bodies()[0].fileId).toBe(newFileId);
+    },
+  );
+
+  it('moves the focus to Retry or Upload when an upload ends', async () => {
+    await openDialog();
+    pick(pdf());
+    const first = await sent();
+    await act(async () => first.finish(500));
+    await screen.findByRole('alert');
+    expect(document.activeElement?.textContent).toBe(retry);
+    fireEvent.click(document.activeElement!);
+    const second = await sent(2);
+    fireEvent.click(
+      within(screen.getByRole('progressbar').parentElement!).getByRole(
+        'button',
+        { name: messages.common.cancel },
+      ),
     );
-    fireEvent.click(save());
-    await waitFor(() => expect(view.bodies()).toHaveLength(1));
-    expect(view.bodies()[0].fileId).toBe(fileId);
+    await act(async () => second.finish());
+    expect(document.activeElement?.textContent).toBe(copy.upload);
+    pick(pdf());
+    const third = await sent(3);
+    await act(async () => third.finish());
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute('role')).toBe('radio'),
+    );
   });
 
   it.each([
@@ -543,4 +585,102 @@ describe('conclusion PDF [POLY-04, D242]', () => {
       expect(screen.queryByRole('button')).toBeNull();
     },
   );
+});
+
+describe('protected data after a lost or changed attempt [POLY-04, D242]', () => {
+  const inCache = (view: ReturnType<typeof mountWithAccess>) =>
+    JSON.stringify(
+      view.client
+        .getQueryCache()
+        .getAll()
+        .map((query) => query.state.data ?? null),
+    );
+
+  async function openOn() {
+    const [button] = await screen.findAllByRole('button', {
+      name: copy.recordResult,
+    });
+    await waitFor(() => expect(button!.hasAttribute('disabled')).toBe(false));
+    fireEvent.click(button!);
+    await screen.findByRole('dialog', {}, { timeout: 5000 });
+  }
+
+  it('drops the text from the DOM and the cache when the upload finds no access', async () => {
+    const view = mountWithAccess(returned);
+    await openOn();
+    expect(inCache(view)).toContain('Не той файл');
+    view.replies.intent = () =>
+      Promise.resolve(json({ code: 'NOT_FOUND' }, 404));
+    view.replies.read = () => Promise.resolve(json({ code: 'NOT_FOUND' }, 404));
+    pick(pdf());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(inCache(view)).not.toContain('Не той файл'));
+    expect(document.body.textContent).not.toContain('Не той файл');
+    expect(document.body.textContent).not.toContain(revision.comment);
+  });
+
+  it('reads the polygraph again after a stale upload', async () => {
+    const view = mountWithAccess(returned);
+    await openOn();
+    const before = view.calls('read').length;
+    view.replies.intent = () =>
+      Promise.resolve(json({ code: 'STALE_STATE' }, 409));
+    pick(pdf());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() =>
+      expect(view.calls('read').length).toBeGreaterThan(before),
+    );
+    expect(screen.getByText(copy.stale)).toBeTruthy();
+  });
+
+  it('closes the dialog and its prefilled text when the read turns neutral', async () => {
+    const view = await openDialog(returned);
+    view.serve({
+      latest: { ...reader, state: 'AWAITING_RESULT' },
+      actions: [],
+    });
+    await act(() => view.client.invalidateQueries());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.body.textContent).not.toContain(revision.comment);
+    expect(screen.getByRole('alert').textContent).toBe(copy.stale);
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute('role')).toBe('status'),
+    );
+  });
+
+  it('keeps the dialog while its own write is in flight', async () => {
+    const view = await openDialog(returned);
+    let answer: ((response: Response) => void) | undefined;
+    view.replies.write = () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      });
+    fireEvent.click(save());
+    await waitFor(() => expect(view.calls('write')).toHaveLength(1));
+    view.serve({ latest: waiting.latest, actions: [] });
+    await act(() => view.client.invalidateQueries());
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    await act(async () => answer?.(json(saved)));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(document.activeElement?.getAttribute('role')).toBe('status');
+  });
+});
+
+describe('file author [POLY-05-3]', () => {
+  it.each([
+    [true, ''],
+    [false, ` · ${messages.common.inactive}`],
+  ])('shows date and author, active %s', (recordedByActive, suffix) => {
+    mountBlock({
+      latest: {
+        ...waiting.latest!,
+        revisions: [{ ...revision, recordedByActive }],
+      },
+      actions: [],
+    });
+    expect(
+      screen.getByText(`14.01.2027, 13:00 · Ірина Коваль${suffix}`),
+    ).toBeTruthy();
+  });
 });

@@ -1,10 +1,12 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState } from 'react';
 import { PipelineFormDialog } from '@/components/applications/pipeline-form-dialog';
 import { FormField } from '@/components/ui/form-field';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { refreshApplicationCaches } from '@/lib/application-refresh';
 import {
   POLYGRAPH_OUTCOMES,
   POLYGRAPH_RESULT_COMMENT_MAX,
@@ -28,12 +30,14 @@ export default function ResultDialog({
   version,
   revision,
   access,
+  onPending,
   onClose,
   onDone,
   onStale,
   onCloseAutoFocus,
 }: PolygraphDialogProps & { revision?: Revision | undefined }) {
   const t = useTranslations('applications.polygraph');
+  const client = useQueryClient();
   const id = useId();
   const uploadButton = useRef<HTMLButtonElement>(null);
   const firstOutcome = useRef<HTMLButtonElement>(null);
@@ -45,7 +49,10 @@ export default function ResultDialog({
     applicationId,
     access,
     previous ? {} : null,
-    onStale,
+    () => {
+      refreshApplicationCaches(client, candidateId, vacancyId);
+      onStale();
+    },
   );
   const mutation = usePolygraphWrite<'needFile' | 'notStarted' | 'failed'>(
     'result',
@@ -56,6 +63,7 @@ export default function ResultDialog({
       access,
       onDone,
       onStale,
+      onPending,
       fieldFailures: { FILE_REQUIRED: 'needFile' },
       codeFailures: {
         POLYGRAPH_NOT_STARTED: 'notStarted',
@@ -73,7 +81,7 @@ export default function ResultDialog({
     true,
   );
   const blocker =
-    !upload.uploaded || upload.sending
+    !upload.uploaded || upload.sending || upload.failure
       ? t('needFile')
       : !outcome
         ? t('needOutcome')
@@ -92,7 +100,7 @@ export default function ResultDialog({
       onClose={onClose}
       onCloseAutoFocus={onCloseAutoFocus}
       onConfirm={() => {
-        if (!outcome || !upload.uploaded) return;
+        if (!outcome || !upload.uploaded || upload.failure) return;
         void mutation.submit({
           expectedVersion,
           ...(uploadedId ? { fileId: uploadedId } : {}),
@@ -102,7 +110,7 @@ export default function ResultDialog({
       }}
     >
       <PdfField
-        ref={uploadButton}
+        uploadRef={uploadButton}
         upload={upload}
         disabled={mutation.pending}
       />

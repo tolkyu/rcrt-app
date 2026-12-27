@@ -2,7 +2,7 @@
 
 import { Upload } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useId, useRef, type Ref } from 'react';
+import { useEffect, useId, useRef, type RefObject } from 'react';
 import { Button } from '@/components/ui/button';
 import { useFileSize } from '../use-file-meta';
 import type { usePdfUpload } from './use-pdf-upload';
@@ -10,11 +10,11 @@ import type { usePdfUpload } from './use-pdf-upload';
 export function PdfField({
   upload,
   disabled,
-  ref,
+  uploadRef,
 }: {
   upload: ReturnType<typeof usePdfUpload>;
   disabled: boolean;
-  ref?: Ref<HTMLButtonElement>;
+  uploadRef: RefObject<HTMLButtonElement | null>;
 }) {
   const t = useTranslations('applications.polygraph');
   const errors = useTranslations('candidates.cv.errors');
@@ -32,10 +32,20 @@ export function PdfField({
     if (!failure) return null;
     if (failure.reason === 'wrongFile') return t('wrongFile');
     if (failure.reason === 'notStarted') return t('notStarted');
-    if (failure.reason === 'stale') return t('stale');
     return errors(failure.reason);
   };
   const retry = failure?.file;
+  const retryButton = useRef<HTMLButtonElement>(null);
+  const wasSending = useRef(false);
+  useEffect(() => {
+    if (sending) {
+      wasSending.current = true;
+      return;
+    }
+    if (!wasSending.current) return;
+    wasSending.current = false;
+    (retryButton.current ?? uploadRef.current)?.focus();
+  }, [sending, uploadRef]);
   return (
     <div role="group" aria-labelledby={id} className="flex flex-col gap-2">
       <p id={id} className="text-sm font-medium">
@@ -91,7 +101,7 @@ export function PdfField({
               </div>
             )}
             <Button
-              ref={ref}
+              ref={uploadRef}
               type="button"
               variant="secondary"
               className="min-h-11"
@@ -116,6 +126,7 @@ export function PdfField({
           </p>
           {retry && (
             <Button
+              ref={retryButton}
               type="button"
               variant="outline"
               className="min-h-11"

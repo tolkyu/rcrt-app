@@ -51,6 +51,7 @@ export default function CandidatePolygraph({
   const t = useTranslations('applications.polygraph');
   const interview = useTranslations('applications.pipeline.interview');
   const common = useTranslations('common');
+  const pipelineError = useTranslations('applications.pipeline.error');
   const reject = useTranslations('candidates.close');
   const format = useFormatter();
   const id = useId();
@@ -79,8 +80,15 @@ export default function CandidatePolygraph({
   );
   const denied =
     query.error instanceof ApiError && [403, 404].includes(query.error.status);
+  const gone = Boolean(
+    dialog.open &&
+    !dialog.writing &&
+    query.data &&
+    !query.data.actions.includes(dialog.open.action),
+  );
+  if (gone) dialog.retire();
   const dialogs =
-    dialog.open && !closed && !denied ? (
+    dialog.open && !gone && !closed && !denied ? (
       <PolygraphDialogs
         action={dialog.open.action}
         attempt={query.data?.latest}
@@ -90,6 +98,7 @@ export default function CandidatePolygraph({
         candidateName={candidateName}
         version={dialog.open.version}
         access={access}
+        onPending={dialog.onPending}
         onClose={dialog.onClose}
         onDone={dialog.onDone}
         onStale={dialog.onStale}
@@ -233,9 +242,11 @@ export default function CandidatePolygraph({
             {t(take.failure)}
           </p>
         )}
-        {dialog.stale && (
+        {dialog.notice && (
           <p role="alert" className="text-error-text">
-            {t('stale')}
+            {dialog.notice === 'stale'
+              ? t('stale')
+              : pipelineError(dialog.notice)}
           </p>
         )}
         {primary && (

@@ -14,7 +14,11 @@ export function usePolygraphDialog<Action extends string>(
   } | null>(null);
   const opener = useRef<HTMLElement | null>(null);
   const finished = useRef(false);
-  const [stale, setStale] = useState(false);
+  const [notice, setNotice] = useState<'stale' | 'onHold' | 'notOpen' | null>(
+    null,
+  );
+  const [writing, setWriting] = useState(false);
+  const [refused, setRefused] = useState<'onHold' | 'notOpen' | null>(null);
   const finish = () => {
     finished.current = true;
     setOpen(null);
@@ -22,18 +26,32 @@ export function usePolygraphDialog<Action extends string>(
   };
   return {
     open: open?.isCurrent() ? open : null,
-    stale,
+    notice,
+    writing,
+    onPending: (pending: boolean, refusal?: string) => {
+      setWriting(pending);
+      if (!pending)
+        setRefused(
+          refusal === 'onHold' || refusal === 'notOpen' ? refusal : null,
+        );
+    },
+    retire: () => {
+      setOpen(null);
+      setNotice(refused ?? 'stale');
+    },
     show: (action: Action, version: number, from: HTMLElement) => {
       if (!access.enabled()) return;
       opener.current = from;
       finished.current = false;
-      setStale(false);
+      setNotice(null);
+      setWriting(false);
+      setRefused(null);
       setOpen({ action, version, ...access.capture() });
     },
     onClose: () => setOpen(null),
     onDone: finish,
     onStale: () => {
-      setStale(true);
+      setNotice('stale');
       finish();
     },
     onCloseAutoFocus: (event: Event) => {

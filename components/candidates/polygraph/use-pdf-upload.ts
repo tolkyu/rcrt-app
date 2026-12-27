@@ -27,7 +27,7 @@ export function usePdfUpload(
     percent: number;
   } | null>(null);
   const [failure, setFailure] = useState<{
-    reason: PolygraphUploadFailure;
+    reason: Exclude<PolygraphUploadFailure, 'stale'>;
     file: File | null;
   } | null>(null);
   const active = useRef<AbortController | null>(null);

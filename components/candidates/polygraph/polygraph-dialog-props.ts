@@ -7,6 +7,10 @@ export interface PolygraphDialogProps {
   candidateName: string;
   version: number;
   access: PolygraphAccess;
+  onPending: (
+    pending: boolean,
+    refusal?: 'onHold' | 'notOpen' | (string & {}),
+  ) => void;
   onClose: () => void;
   onDone: () => void;
   onStale: () => void;
