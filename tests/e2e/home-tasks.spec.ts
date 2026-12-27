@@ -468,7 +468,6 @@ for (const { user, role, tasks, queue, empty, state } of [
           name: new RegExp(`^${t.title}`),
         }),
       ).toBeVisible();
-      await waitForHydration(page);
       await queueBlock(page).getByRole('link').first().click();
       await expect(page).toHaveURL(/\/candidates\/[0-9a-f-]{36}\?app=/);
     });
