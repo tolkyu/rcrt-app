@@ -9,6 +9,7 @@ import {
   forEachTheme,
   viewportOf,
 } from './screens';
+import { withOwner } from '../support/vacancy-request-db';
 import {
   addPolygraphAttempt,
   advance,
@@ -761,12 +762,16 @@ test.describe('board states', () => {
     await forEachTheme(page, async (theme) => {
       await open();
       await expectNoWallClock(page);
+      const lines = columnOf(page, 'POLYGRAPH').locator(
+        '[data-board-interview]',
+      );
+      await columnOf(page, 'POLYGRAPH').scrollIntoViewIfNeeded();
+      await expect(lines.first()).toBeInViewport({ ratio: 1 });
       await captureScreen(
         page,
         info,
         `410-admin-board-polygraph-chips-${viewportOf(info)}-${theme}.png`,
         'phase-3',
-        { deviceViewport: true },
       );
     });
   });
@@ -926,6 +931,33 @@ test.describe('Head Recruiter board at the polygraph [POLY-05, PIPE-06]', () => 
         `[data-board-card="${item.applicationId}"]`,
       ),
     ).toHaveCount(1);
+  });
+});
+
+test.describe('Recruiter board during a polygraph correction [POLY-05, D258]', () => {
+  test.use({ storageState: sessionFile(RECRUITER) });
+
+  test('words a returned result as awaiting the conclusion', async ({
+    page,
+  }, info) => {
+    const item = await seed(info, 'виправлення поліграфа');
+    await advance(RECRUITER, item.applicationId, 'SUBMITTED_TO_TL');
+    await placeLate(item.applicationId, 'POLYGRAPH');
+    const attemptId = await addPolygraphAttempt(item.applicationId);
+    await withOwner(
+      (sql) => sql`
+        update app.polygraph
+        set status = 'RESULT_RETURNED', scheduled_at = '2026-11-12T10:00:00.000Z',
+          hr_user_id = (select id from app.app_user where email = 'hr@demo'),
+          city = 'Київ', address = 'вул. Хрещатик, 1',
+          review_comment = 'Уточніть висновок'
+        where id = ${attemptId}`,
+    );
+    await freezeGalleryClock(page, { wallClock: true });
+    await openBoard(page, `${BOARD}&stage=POLYGRAPH`);
+    await expect(
+      cardOf(page, item).locator('[data-board-interview]'),
+    ).toHaveText(messages.applications.polygraph.states.AWAITING_RESULT);
   });
 });
 

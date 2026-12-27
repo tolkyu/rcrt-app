@@ -94,7 +94,7 @@ test('filters the history to comment rows without their text [SHOT-01..03, CAND-
 });
 
 const OWNER = 'recruiter1.gambling@demo';
-const SCHEDULED_AT = '2026-12-07T10:00:00.000Z';
+const SCHEDULED_AT = '2026-11-12T10:00:00.000Z';
 const ROWS = [...POLYGRAPH_HISTORY_TYPES, 'polygraph.result_recorded'] as const;
 const PROTECTED_ROWS = 2;
 
@@ -105,7 +105,7 @@ async function addPolygraphHistory(applicationId: string, polygraphId: string) {
         insert into app.entity_event
           (occurred_at, actor_id, actor_kind, type, vertical_id, vacancy_id,
             candidate_id, application_id, subject_type, subject_id, payload)
-        select ${`2026-11-16T10:${String(index).padStart(2, '0')}:00.000Z`}::timestamptz,
+        select ${`2026-11-16T06:${String(index).padStart(2, '0')}:00.000Z`}::timestamptz,
           u.id, 'USER', ${type}, a.vertical_id, a.vacancy_id, a.candidate_id,
           a.id, 'polygraph', ${polygraphId},
           ${sql.json({ v: 1, polygraphId, attemptNo: 1, scheduledAt: SCHEDULED_AT })}
@@ -160,11 +160,14 @@ for (const [role, email, count] of [
         page.locator('[data-event-type="polygraph.result_returned"]'),
       ).toHaveCount(role === 'head-hr' ? 1 : 0);
       await expect(
+        page.locator('[data-event-type="polygraph.result_recorded"]'),
+      ).toHaveCount(role === 'head-hr' ? 2 : 1);
+      await expect(
         page.locator('[data-event-type="polygraph.scheduled"]'),
       ).toContainText(
         history.events.polygraphScheduled.replace(
           '{time}',
-          '07.12.2026, 12:00',
+          '12.11.2026, 12:00',
         ),
       );
       await checkAccessibility(page, testInfo);
