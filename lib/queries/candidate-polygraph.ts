@@ -45,3 +45,42 @@ export const candidatePolygraphAssigneesQuery = (
         },
       ),
   });
+
+export const candidatePolygraphPlanningQuery = (
+  candidateId: string,
+  applicationId: string,
+) =>
+  queryOptions({
+    queryKey: [
+      ...queryKeys.candidatePolygraph(candidateId, applicationId),
+      'planning',
+    ],
+    retry: retryServerErrors,
+    staleTime: 0,
+    queryFn: ({ signal }) =>
+      apiRequest(
+        `/applications/${encodeURIComponent(applicationId)}/polygraph?includePlanning=true`,
+        {
+          schema: async () =>
+            (await import('@/lib/schemas/polygraph-read'))
+              .polygraphPlanningReadSchema,
+          signal,
+          background: true,
+        },
+      ),
+  });
+
+export const polygraphPlacesQuery = () =>
+  queryOptions({
+    queryKey: queryKeys.polygraphLocations(),
+    retry: retryServerErrors,
+    staleTime: 0,
+    queryFn: ({ signal }) =>
+      apiRequest('/polygraph-locations', {
+        schema: async () =>
+          (await import('@/lib/schemas/polygraph-location'))
+            .polygraphLocationOptionsSchema,
+        signal,
+        background: true,
+      }),
+  });

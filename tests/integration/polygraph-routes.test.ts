@@ -16,7 +16,10 @@ import { POST as INTENT } from '../../app/api/v1/files/upload-intents/route';
 import { POST as SCHEDULE } from '../../app/api/v1/applications/[applicationId]/polygraph/schedule/route';
 import { applicationSchema } from '../../lib/schemas/application';
 import { polygraphAssigneesSchema } from '../../lib/schemas/polygraph';
-import { polygraphReadSchema } from '../../lib/schemas/polygraph-read';
+import {
+  polygraphPlanningReadSchema,
+  polygraphReadSchema,
+} from '../../lib/schemas/polygraph-read';
 import * as schema from '../../server/db/schema';
 import type * as storageModule from '../../server/integrations/storage';
 import { FakeFileStorage } from '../support/file-storage-fake';
@@ -162,6 +165,29 @@ describe('polygraph routes [POLY-01, POLY-02, ADR-028 §10]', () => {
     const scheduled = await post(SCHEDULE, 'schedule', session);
     expect(scheduled.status).toBe(200);
     expect(await scheduled.text()).not.toContain(ADDRESS);
+    const read = (query = '') =>
+      READ(
+        request('GET', `/applications/${applicationId}/polygraph${query}`),
+        on(),
+      );
+    const legacy = await read();
+    expect(polygraphReadSchema.safeParse(await legacy.json()).success).toBe(
+      true,
+    );
+    expect(
+      polygraphReadSchema.safeParse(
+        await (await read('?includePlanning=false')).json(),
+      ).success,
+    ).toBe(true);
+    const planning = await read('?includePlanning=true');
+    expect(planning.status).toBe(200);
+    expect(
+      polygraphPlanningReadSchema.parse(await planning.json()),
+    ).toMatchObject({
+      schedule: { locationId: null, city: session.city, address: ADDRESS },
+      message: { kind: 'INVITATION', address: ADDRESS },
+    });
+    expect((await read('?includePlanning=invalid')).status).toBe(400);
 
     const early = await post(NO_SHOW, 'no-show', {
       expectedVersion: 3,

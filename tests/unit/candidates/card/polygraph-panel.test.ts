@@ -10,7 +10,10 @@ import { NextIntlClientProvider } from 'next-intl';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import CandidatePolygraph from '@/components/candidates/polygraph/candidate-polygraph';
-import { candidatePolygraphQuery } from '@/lib/queries/candidate-polygraph';
+import {
+  candidatePolygraphQuery,
+  candidatePolygraphPlanningQuery,
+} from '@/lib/queries/candidate-polygraph';
 import { queryKeys } from '@/lib/query-keys';
 import type { PolygraphRead } from '@/lib/schemas/polygraph-read';
 import messages from '@/messages/uk.json';
@@ -56,7 +59,7 @@ function mount(data: PolygraphRead = read) {
     defaultOptions: { queries: { retry: false } },
   });
   client.setQueryData(queryKeys.me(), { user: { id: actor } });
-  client.setQueryData(queryKeys.candidatePolygraph(id, id), data);
+  client.setQueryData(candidatePolygraphPlanningQuery(id, id).queryKey, data);
   const current = vi.fn(() => true);
   const request = vi.fn<
     (path: RequestInfo | URL, init?: RequestInit) => Promise<Response>
@@ -100,6 +103,22 @@ afterEach(() => {
 });
 
 describe('candidate polygraph panel [POLY-01, POLY-02, D244, D258]', () => {
+  it('reuses the parent planning projection without another full GET on block mount', async () => {
+    const view = mount(assigned);
+    expect(
+      await screen.findByRole('region', { name: copy.title }),
+    ).toBeTruthy();
+    expect(screen.getByText('HR-менеджер: HR')).toBeTruthy();
+    expect(view.request).not.toHaveBeenCalled();
+    expect(
+      view.client
+        .getQueryCache()
+        .findAll({ queryKey: ['candidate', id, 'polygraph', id] }),
+    ).toHaveLength(1);
+    expect(
+      view.client.getQueryData(candidatePolygraphQuery(id, id).queryKey),
+    ).toBeUndefined();
+  });
   it.each(['PASSED', 'FAILED', 'NOT_CONFIRMED'] as const)(
     'shows only the authorized decision label %s',
     async (result) => {
@@ -151,7 +170,7 @@ describe('candidate polygraph panel [POLY-01, POLY-02, D244, D258]', () => {
     });
     expect(await screen.findByText(copy.states.AWAITING_RESULT)).toBeTruthy();
     expect(screen.queryByText(copy.states.RETURNED)).toBeNull();
-    view.client.setQueryData(queryKeys.candidatePolygraph(id, id), {
+    view.client.setQueryData(candidatePolygraphPlanningQuery(id, id).queryKey, {
       latest: null,
       actions: [],
     });
@@ -241,7 +260,7 @@ describe('candidate polygraph panel [POLY-01, POLY-02, D244, D258]', () => {
     expect(
       view.request.mock.calls.some(([path, init]) =>
         !init?.method || init.method === 'GET'
-          ? String(path).endsWith('/polygraph')
+          ? String(path).endsWith('/polygraph?includePlanning=true')
           : false,
       ),
     ).toBe(true);

@@ -363,6 +363,13 @@ The result is a separate field, `result: 'PASSED' | 'FAILED' | 'NOT_CONFIRMED'`,
 
 ## 16. Risks
 
+### U1 planning read compatibility (POLY-02, D244, D248, D250, D258)
+
+- `GET /applications/{applicationId}/polygraph?includePlanning=true` opts into optional `schedule` and `message`; the default response and the application card projection keep the B5 contract.
+- `schedule` contains `locationId`, city, address and scheduled time only when the server exposes `SCHEDULE`, using the existing permission and domain plan. The candidate version remains on the candidate card.
+- `message` contains invitation/rescheduled kind, time, city, address and filtered directions only for `polygraph.message` on this application, at «Поліграф», with a future scheduled session and a non-cancelled vacancy. No-show and start-time equality hide it. A saved `rescheduled_at` selects the rescheduled kind.
+- This read adds no inactive-place picker/write semantics or cancellation message. The existing write allows a switched-off place when its ID matches the attempt's saved `locationId`; other switched-off or missing IDs are refused (D259).
+
 | Risk                                                            | Mitigation                                                                         |
 | --------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | Outcome leaks through one of many readers                       | One `visibleAttempt` and one SQL predicate; snapshot tests                         |

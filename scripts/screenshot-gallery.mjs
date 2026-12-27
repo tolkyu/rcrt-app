@@ -2971,6 +2971,16 @@ const groups3 = [
     roles: ['HR-менеджер'],
     states: [
       {
+        file: '406-hr-candidate-polygraph-schedule-dialog',
+        dir: 'phase-3',
+        heading: 'Планування поліграфа: місце й київський час',
+      },
+      {
+        file: '406-hr-candidate-polygraph-reschedule-dialog',
+        dir: 'phase-3',
+        heading: 'Перенесення поліграфа: збережені дані',
+      },
+      {
         file: '403-hr-candidate-polygraph-unassigned',
         dir: 'phase-3',
         heading: 'Поліграф ще не призначено HR-менеджеру',

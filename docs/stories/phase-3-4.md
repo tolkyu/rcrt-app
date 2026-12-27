@@ -156,7 +156,7 @@ As an **Admin**, I want a list of polygraph places, so that HR does not type the
 - (negative) Head HR, HR and all other roles → 403. Admin without the second factor → MFA request. Finance → 404.
 
 **Data:** name ≤ 100, city ≤ 100, address ≤ 200, directions ≤ 500, active. **Events:** none on applications; audit of the change (label D256). **Notifications:** none. **Statistics:** none.
-**Edges:** place switched off while HR has the dialog open → the save is accepted with the values in the fields.
+**Edges:** place switched off after HR picked it, before the save → the save is refused with a field error on the place. A place already saved in the current attempt can stay when HR moves the session (D259).
 
 **Seed and real addresses**
 
