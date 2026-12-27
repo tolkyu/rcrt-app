@@ -1,5 +1,11 @@
 # PROGRESS
 
+## 2026-12-27 — U1 scheduling read preparation [POLY-02, D244, D248, D250, D258]
+
+- Added explicit `includePlanning=true` on the polygraph GET: schedule prefill follows server `SCHEDULE` eligibility; the ready-message descriptor follows the row-scoped `polygraph.message` permission, future scheduled time and vacancy rules. Default GET and application card projections keep the B5 contract.
+- Internal location/reschedule metadata stays out of attempt/stepper DTOs; directions retain D258 filtering. Candidate version, schedule writes, inactive-place behavior and cancellation messages are unchanged.
+- Validation: 193 focused units, focused lint, route type generation and TypeScript passed; OpenAPI/Postman regenerated. Added integration coverage for legacy/opt-in responses, role/vertical isolation, exact start, no-show, stage, vacancy and catalog edits; shared DB execution and independent review remain coordinator gates.
+
 ## 2026-12-26 — Polygraph B5 card and history [POLY-05, HIST-02, D258]
 
 - The board read model is in PR #149. The candidate stepper shares its neutral state and scheduled time.
