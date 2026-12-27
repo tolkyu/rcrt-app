@@ -1,15 +1,9 @@
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { MyTasks } from '../../lib/schemas/tasks';
-import {
-  polygraphQueueSchema,
-  type PolygraphQueue,
-} from '../../lib/schemas/polygraph-queue';
-import { polygraphQueueQuerySchema } from '../../lib/schemas/polygraph-queue';
+import { GET } from '../../app/api/v1/polygraph/queue/route';
+import type { PolygraphQueue } from '../../lib/schemas/polygraph-queue';
 import * as schema from '../../server/db/schema';
-import { createRouteFactory } from '../../server/http/define-route';
-import { createApiRegistry } from '../../server/http/openapi';
-import { listPolygraphQueue } from '../../server/services/polygraph-queue';
 import {
   addUser,
   type Args,
@@ -21,14 +15,30 @@ import { FUTURE, PAST, polygraphWorld } from '../support/polygraph-queue-world';
 import { at, tasksRoute } from '../support/tasks-world';
 import { startJwksFixture } from '../unit/auth/jwks-fixture';
 
+const holder = vi.hoisted(() => ({
+  db: undefined as unknown,
+  clock: undefined as unknown as { now: () => Date },
+  identity: null as unknown,
+}));
+vi.mock('../../server/context/app', () => ({
+  appContextDependencies: {
+    db: () => holder.db,
+    clock: { now: () => holder.clock.now() },
+    verifyIdentity: async () => holder.identity,
+  },
+}));
+
 let jwks: Awaited<ReturnType<typeof startJwksFixture>>;
 let fixture: ReturnType<typeof createAuthFixture>;
+let privileged: ReturnType<typeof createAuthFixture>;
 beforeAll(async () => {
+  process.env.APP_URL = TEST_APP_URL;
   jwks = await startJwksFixture();
   fixture = createAuthFixture(jwks);
+  privileged = createAuthFixture(jwks, 'migration');
 });
 afterAll(async () => {
-  await Promise.all([jwks.stop(), fixture.close()]);
+  await Promise.all([jwks.stop(), fixture.close(), privileged.close()]);
 });
 
 const NOW = '2026-11-16T09:00:00Z';
@@ -36,31 +46,11 @@ const SECRET =
   /PASSED|FAILED|NOT_CONFIRMED|outcome|comment|result|Прихована|fileId/;
 
 function queueRoute(args: Args, identity: Identity) {
-  const defineRoute = createRouteFactory({
-    db: () => args.ctx.db,
-    clock: args.ctx.clock,
-    appUrl: () => TEST_APP_URL,
-    registry: createApiRegistry(),
-    verifyIdentity: async () => identity,
-    onComplete: () => undefined,
-  });
-  const handler = defineRoute(
-    {
-      method: 'GET',
-      path: '/polygraph/queue',
-      operationId: 'listPolygraphQueue',
-      permission: 'application.read',
-      requireGrant: ['polygraph.assign', 'polygraph.assign.self'],
-      summary: 'Queue',
-      tags: ['Polygraph'],
-      query: polygraphQueueQuerySchema,
-      response: polygraphQueueSchema,
-      errors: [403, 404],
-    },
-    (ctx, { query }) => listPolygraphQueue(ctx, query),
-  );
   return async (cursor?: string) => {
-    const response = await handler(
+    holder.db = args.ctx.db;
+    holder.clock = args.ctx.clock;
+    holder.identity = identity;
+    const response = await GET(
       new Request(
         `${TEST_APP_URL}/api/v1/polygraph/queue${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`,
       ),
@@ -314,7 +304,7 @@ describe('GET /api/v1/polygraph/queue [UI-01, D252]', () => {
       ]);
       expect(body?.items[0]?.vacancyNumber).toMatch(/^V-\d{4,}$/);
       expect(body?.nextCursor).toBeNull();
-      expect(body?.nothingToReview).toBe(false);
+      expect(body?.emptyReason).toBeNull();
       expect(text).not.toMatch(SECRET);
     });
   });
@@ -327,13 +317,13 @@ describe('GET /api/v1/polygraph/queue [UI-01, D252]', () => {
       expect((await head()).body).toEqual({
         items: [],
         nextCursor: null,
-        nothingToReview: false,
+        emptyReason: 'NONE_AT_STAGE',
       });
       const waiting = await w.placed({
         status: 'PENDING_REVIEW',
         hrUserId: w.hr.id,
       });
-      const scheduled = await w.placed({
+      await w.placed({
         status: 'SCHEDULED',
         hrUserId: w.hr.id,
       });
@@ -350,9 +340,78 @@ describe('GET /api/v1/polygraph/queue [UI-01, D252]', () => {
       expect((await head()).body).toEqual({
         items: [],
         nextCursor: null,
-        nothingToReview: true,
+        emptyReason: 'NOTHING_TO_REVIEW',
       });
-      expect(scheduled.id).toBeTruthy();
+    });
+  });
+
+  it('tells an HR that others hold the candidates, only for verticals where the HR role is held [D262]', async () => {
+    await fixture.run(async (args) => {
+      const w = await polygraphWorld(args);
+      const other = await addUser(args, 'HR', w.verticalId);
+      const recruiterElsewhere = await addUser(args, 'HR', w.verticalId);
+      await w.grant(recruiterElsewhere.id, 'RECRUITER', w.otherVertical);
+      const foreign = {
+        vacancyId: w.foreignVacancy,
+        verticalId: w.otherVertical,
+        positionId: w.foreignPosition,
+        teamLeadId: w.foreignLead.id,
+        ownerId: recruiterElsewhere.id,
+      };
+      const theirs = await w.placed({}, foreign);
+      await args.ctx.db
+        .update(schema.polygraph)
+        .set({ status: 'ASSIGNED', hrUserId: other.id })
+        .where(eq(schema.polygraph.applicationId, theirs.id));
+      await at(args, NOW);
+      const emptyOf = async (identity: Identity) =>
+        (await queueRoute(args, identity)()).body?.emptyReason;
+      expect(await emptyOf(w.hr.identity)).toBe('NONE_AT_STAGE');
+      expect(await emptyOf(recruiterElsewhere.identity)).toBe('NONE_AT_STAGE');
+      await w.placed({ status: 'ASSIGNED', hrUserId: other.id });
+      expect(await emptyOf(w.hr.identity)).toBe('NONE_ASSIGNED');
+      expect(await emptyOf(recruiterElsewhere.identity)).toBe('NONE_ASSIGNED');
+    });
+  });
+
+  it('drops a rejected, a moved-back and a deleted application which still has an attempt row', async () => {
+    await privileged.run(async (args) => {
+      const w = await polygraphWorld(args);
+      const rejected = await w.placed({});
+      const movedBack = await w.placed({ status: 'FAILED', hrUserId: w.hr.id });
+      const deleted = await w.placed({
+        status: 'ASSIGNED',
+        hrUserId: w.hr.id,
+      });
+      await at(args, NOW);
+      const hr = tasksRoute(args, w.hr.identity);
+      const head = tasksRoute(args, w.headHr.identity);
+      const queue = queueRoute(args, w.hr.identity);
+      expect(polygraphTasks((await head()).body)).toHaveLength(2);
+      expect(polygraphTasks((await hr()).body)).toHaveLength(1);
+      expect(ids((await queue()).body)).toHaveLength(2);
+      const move = (
+        id: string,
+        values: Partial<typeof schema.application.$inferInsert>,
+      ) =>
+        args.ctx.db
+          .update(schema.application)
+          .set(values)
+          .where(eq(schema.application.id, id));
+      await move(rejected.id, {
+        stage: 'REJECTED',
+        closedAt: PAST,
+        closedReasonCode: 'DUPLICATE',
+      });
+      await move(movedBack.id, { stage: 'TL_INTERVIEW' });
+      await move(deleted.id, {
+        deletedAt: PAST,
+        deletedBy: w.head.id,
+        deleteReason: 'тест',
+      });
+      expect(polygraphTasks((await head()).body)).toEqual([]);
+      expect(polygraphTasks((await hr()).body)).toEqual([]);
+      expect(ids((await queue()).body)).toEqual([]);
     });
   });
 
@@ -383,7 +442,14 @@ describe('GET /api/v1/polygraph/queue [UI-01, D252]', () => {
         .where(eq(schema.vacancy.id, vacancyId));
       expect(ids((await hr()).body)).not.toContain(vacancyGone.id);
       expect(ids((await hr()).body)).toEqual([]);
-      expect((await hr('x')).status).toBe(400);
+      const id = '5d1d1b7a-1f47-4b8c-9d3f-0a4f0f2c1111';
+      const valid = '2027-01-14T09:00:00.000000Z';
+      for (const cursor of [
+        'x',
+        `0_2026-02-30T09:00:00.000000Z_${valid}_${id}`,
+        `0_infinity_0000-01-14T09:00:00.000000Z_${id}`,
+      ])
+        expect((await hr(cursor)).status).toBe(400);
     });
   });
 

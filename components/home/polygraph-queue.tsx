@@ -13,6 +13,12 @@ import { PolygraphQueueSkeleton } from './polygraph-queue-skeleton';
 const BLOCK = 'border-border bg-surface rounded-xl border';
 const HEADING_ID = 'polygraph-queue-heading';
 
+const EMPTY_TEXT = {
+  NONE_AT_STAGE: 'polygraph.emptyStage',
+  NOTHING_TO_REVIEW: 'polygraph.emptyReview',
+  NONE_ASSIGNED: 'polygraph.emptyAssigned',
+} as const;
+
 function QueueRow({ item }: { item: PolygraphQueueItem }) {
   const t = useTranslations('dashboard.tasks');
   const state = useTranslations('applications.polygraph.states');
@@ -77,11 +83,7 @@ export default function PolygraphQueue() {
       {heading}
       {items.length === 0 ? (
         <p className="text-muted-foreground border-t px-4 py-8 text-center text-sm">
-          {t(
-            query.data.pages[0]!.nothingToReview
-              ? 'polygraph.emptyReview'
-              : 'polygraph.emptyStage',
-          )}
+          {t(EMPTY_TEXT[query.data.pages[0]!.emptyReason ?? 'NONE_AT_STAGE'])}
         </p>
       ) : (
         <ul className="divide-border divide-y border-t">

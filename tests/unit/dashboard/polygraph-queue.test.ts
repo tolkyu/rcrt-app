@@ -48,7 +48,7 @@ const item = (
 const page = (overrides: Partial<Page> = {}): Page => ({
   items: [],
   nextCursor: null,
-  nothingToReview: false,
+  emptyReason: null,
   ...overrides,
 });
 
@@ -101,10 +101,11 @@ describe('«Поліграф» block on «Головна» [UI-01, D252, D256]',
   });
 
   it.each([
-    [false, 'Немає кандидатів на етапі поліграфа'],
-    [true, 'Немає результатів на перевірку'],
-  ])('shows the empty text (nothing to review: %s)', async (flag, text) => {
-    source.load = () => Promise.resolve(page({ nothingToReview: flag }));
+    ['NONE_AT_STAGE', 'Немає кандидатів на етапі поліграфа'],
+    ['NOTHING_TO_REVIEW', 'Немає результатів на перевірку'],
+    ['NONE_ASSIGNED', 'Немає поліграфів, призначених вам'],
+  ] as const)('shows the empty text of %s', async (emptyReason, text) => {
+    source.load = () => Promise.resolve(page({ emptyReason }));
     show();
     await screen.findByText(text);
   });

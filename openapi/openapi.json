@@ -4714,12 +4714,18 @@
             "maxItems": 30
           },
           "nextCursor": { "type": ["string", "null"] },
-          "nothingToReview": {
-            "type": "boolean",
-            "description": "The first page is empty while a Head HR still has candidates at the polygraph stage."
+          "emptyReason": {
+            "type": ["string", "null"],
+            "enum": [
+              "NONE_AT_STAGE",
+              "NOTHING_TO_REVIEW",
+              "NONE_ASSIGNED",
+              null
+            ],
+            "description": "Why the first page is empty; null when it has rows or for a later page. NOTHING_TO_REVIEW: a Head HR still has candidates at the polygraph stage. NONE_ASSIGNED: an HR still has candidates at the stage in their verticals, none for them (D262)."
           }
         },
-        "required": ["items", "nextCursor", "nothingToReview"],
+        "required": ["items", "nextCursor", "emptyReason"],
         "additionalProperties": false
       },
       "PolygraphQueueItem": {
@@ -19750,7 +19756,6 @@
             "schema": {
               "type": "string",
               "maxLength": 128,
-              "pattern": "^[01]_(infinity|\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z)_\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
               "description": "Opaque `nextCursor` from the previous page."
             },
             "required": false,

@@ -6,7 +6,10 @@ import type {
 import { formatVacancyNumber } from '../../lib/schemas/vacancy';
 import { requirePermission } from '../authz/can';
 import type { AuthContext } from '../authz/context';
-import { polygraphQueueScopes } from '../authz/task-scope';
+import {
+  polygraphQueueScopes,
+  type PolygraphQueueScopes,
+} from '../authz/task-scope';
 import type { RequestContext } from '../context/request-context';
 import { polygraphState } from '../domain/polygraph/state';
 import { ForbiddenError } from '../http/errors';
@@ -19,6 +22,17 @@ import {
 export function hasPolygraphQueue(auth: AuthContext): boolean {
   const { head, hr } = polygraphQueueScopes(auth);
   return head !== null || hr !== null;
+}
+
+async function emptyReason(
+  db: RequestContext['db'],
+  scopes: PolygraphQueueScopes,
+): Promise<NonNullable<PolygraphQueue['emptyReason']>> {
+  if (scopes.head && (await hasCandidatesAtPolygraph(db, scopes, scopes.head)))
+    return 'NOTHING_TO_REVIEW';
+  if (scopes.hr && (await hasCandidatesAtPolygraph(db, scopes, scopes.hr)))
+    return 'NONE_ASSIGNED';
+  return 'NONE_AT_STAGE';
 }
 
 export async function listPolygraphQueue(
@@ -59,9 +73,7 @@ export async function listPolygraphQueue(
       hrName: row.hr_name,
     })),
     nextCursor: rows.length > POLYGRAPH_QUEUE_PAGE ? page.at(-1)!.cursor : null,
-    nothingToReview:
-      !query.cursor && !page.length && scopes.head
-        ? await hasCandidatesAtPolygraph(ctx.db, scopes, scopes.head)
-        : false,
+    emptyReason:
+      query.cursor || page.length ? null : await emptyReason(ctx.db, scopes),
   };
 }

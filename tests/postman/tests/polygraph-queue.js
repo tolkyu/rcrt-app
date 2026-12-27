@@ -1,6 +1,6 @@
 pm.test('the queue row carries no result, comment, file or address', () => {
   const body = pm.response.json();
-  pm.expect(body).to.have.keys('items', 'nextCursor', 'nothingToReview');
+  pm.expect(body).to.have.keys('items', 'nextCursor', 'emptyReason');
   body.items.forEach((item) =>
     pm
       .expect(item)

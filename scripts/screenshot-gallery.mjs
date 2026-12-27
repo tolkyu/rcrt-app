@@ -2774,7 +2774,7 @@ const groups3 = [
       {
         file: '416-hr-home-tasks-queue-empty',
         dir: 'phase-3',
-        heading: 'Порожня черга',
+        heading: 'Немає поліграфів, призначених вам',
       },
     ],
   },

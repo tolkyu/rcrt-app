@@ -411,7 +411,9 @@ async function captureQueue(
     if (queue.items.length === 0)
       await expect(
         queueBlock(page).getByText(
-          queue.nothingToReview ? d.emptyReview : d.emptyStage,
+          queue.emptyReason === 'NOTHING_TO_REVIEW'
+            ? d.emptyReview
+            : d.emptyAssigned,
         ),
       ).toBeVisible();
     else
@@ -430,8 +432,8 @@ async function captureQueue(
 
 const page1 = (
   items: PolygraphQueueItem[],
-  nothingToReview = false,
-): PolygraphQueue => ({ items, nextCursor: null, nothingToReview });
+  emptyReason: PolygraphQueue['emptyReason'] = null,
+): PolygraphQueue => ({ items, nextCursor: null, emptyReason });
 
 for (const { user, role, tasks, queue, empty, state } of [
   {
@@ -439,7 +441,7 @@ for (const { user, role, tasks, queue, empty, state } of [
     role: 'hr',
     tasks: HR_TASKS,
     queue: page1(HR_QUEUE),
-    empty: page1([]),
+    empty: page1([], 'NONE_ASSIGNED'),
     state: 'queue-empty',
   },
   {
@@ -447,7 +449,7 @@ for (const { user, role, tasks, queue, empty, state } of [
     role: 'head-hr',
     tasks: HEAD_TASKS,
     queue: page1(HEAD_QUEUE),
-    empty: page1([], true),
+    empty: page1([], 'NOTHING_TO_REVIEW'),
     state: 'nothing-to-review',
   },
 ])
