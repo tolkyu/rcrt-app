@@ -895,7 +895,6 @@ function CandidateCardFlow(props: CandidateCardViewProps) {
           fallback={
             <PolygraphCancellationFallback
               scheduledAt={cancellation.notice.scheduledAt}
-              onClose={cancellation.dismiss}
             />
           }
         >
@@ -903,7 +902,6 @@ function CandidateCardFlow(props: CandidateCardViewProps) {
             <PolygraphCancellationDialog
               scheduledAt={cancellation.notice.scheduledAt}
               telegram={cancellation.notice.telegram}
-              onClose={cancellation.dismiss}
             />
           </Suspense>
         </LoadBoundary>

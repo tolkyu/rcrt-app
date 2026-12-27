@@ -14,19 +14,14 @@ import CandidatePolygraphMessage from './candidate-polygraph-message';
 export default function PolygraphCancellationDialog({
   scheduledAt,
   telegram,
-  onClose,
 }: {
   scheduledAt: string;
   telegram: string | null;
-  onClose: () => void;
 }) {
   const t = useTranslations('applications.pipeline.cancellation');
   const common = useTranslations('common');
   const router = useRouter();
-  const leave = () => {
-    onClose();
-    router.push('/candidates');
-  };
+  const leave = () => router.push('/candidates');
   return (
     <Dialog
       open

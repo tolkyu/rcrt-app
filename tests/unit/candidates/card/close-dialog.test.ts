@@ -179,6 +179,37 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe('close dialogs with a polygraph [PIPE-06]', () => {
+  const unfinished = messages.applications.polygraph.cancelConsequence;
+  const attempt = (state: string) =>
+    application({
+      stage: 'POLYGRAPH',
+      polygraph: { state, scheduledAt: null },
+    });
+
+  it.each(['reject', 'withdraw'] as const)(
+    '%s says that the unfinished polygraph will be cancelled',
+    (kind) => {
+      serve(closed);
+      mount(kind, attempt('AWAITING_REVIEW'));
+      expect(screen.getByText(unfinished)).toBeTruthy();
+    },
+  );
+
+  it.each(['reject', 'withdraw'] as const)(
+    '%s says nothing about a finished or absent polygraph',
+    (kind) => {
+      serve(closed);
+      mount(kind, attempt('DECIDED'));
+      expect(screen.queryByText(unfinished)).toBeNull();
+      cleanup();
+      client.clear();
+      mount(kind);
+      expect(screen.queryByText(unfinished)).toBeNull();
+    },
+  );
+});
+
 describe('withdraw dialog [STORY-CAND-03-4]', () => {
   it('sends the application version once on a double press, refreshes and reports success', async () => {
     serve(closed);

@@ -7,6 +7,7 @@ import { withOwner } from '../support/vacancy-request-db';
 import { addTeamFixture, type TeamFixture } from '../support/vacancy-team-db';
 import { freezeGalleryClock } from './support/vacancy-gallery';
 import {
+  addPolygraphAttempt,
   advance,
   button,
   candidateName,
@@ -214,6 +215,7 @@ test.describe('Head Recruiter at the Team Lead interview [PIPE-05, PIPE-06]', ()
     page,
   }, info) => {
     const name = await seedAt(info, 'назад з поліграфа', 'POLYGRAPH');
+    await addPolygraphAttempt(seeded!.applicationId);
     await freezeGalleryClock(page, { wallClock: true });
     await capture(
       page,
@@ -228,6 +230,9 @@ test.describe('Head Recruiter at the Team Lead interview [PIPE-05, PIPE-06]', ()
     await openCard(page, seeded!, name);
     await openMoveBack(page, stages.TL_INTERVIEW)();
     await expect(dialogOf(page)).toContainText(copy.moveBack.consequenceResult);
+    await expect(dialogOf(page)).toContainText(
+      messages.applications.polygraph.cancelConsequence,
+    );
   });
 
   test('explains why a closed vacancy blocks the move back', async ({
@@ -350,6 +355,7 @@ test.describe('Head HR at the polygraph [PIPE-06]', () => {
     page,
   }, info) => {
     const name = await seedAt(info, 'назад від Head HR', 'POLYGRAPH');
+    await addPolygraphAttempt(seeded!.applicationId);
     await freezeGalleryClock(page, { wallClock: true });
     await capture(
       page,
@@ -363,6 +369,9 @@ test.describe('Head HR at the polygraph [PIPE-06]', () => {
     );
     await openCard(page, seeded!, name);
     await openMoveBack(page, stages.TL_INTERVIEW)();
+    await expect(dialogOf(page)).toContainText(
+      messages.applications.polygraph.cancelConsequence,
+    );
     const dialog = dialogOf(page);
     await expect(dialog).toContainText(copy.moveBack.consequenceAccess);
     await checkAccessibility(page, info);

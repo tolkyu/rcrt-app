@@ -249,6 +249,17 @@ export async function placeLate(applicationId: string, stage: Late) {
   });
 }
 
+export async function addPolygraphAttempt(applicationId: string) {
+  const [row] = await withOwner(
+    (sql) => sql<{ id: string }[]>`
+      insert into app.polygraph (application_id, attempt_no, status, created_at, updated_at)
+      values (${applicationId}, 1, 'UNASSIGNED',
+        '2026-11-16T09:00:00.000Z', '2026-11-16T09:00:00.000Z')
+      returning id`,
+  );
+  return row!.id;
+}
+
 const GIVEN_NAMES = [
   'Андрій',
   'Ірина',
@@ -335,13 +346,14 @@ export async function capture(
   info: TestInfo,
   role: string,
   state: string,
-  seeded: Seeded,
+  seeded: Seeded | (() => Promise<Seeded>),
   prepare?: () => Promise<Locator | void>,
   options?: Parameters<typeof captureScreen>[4],
   series = '311',
 ) {
   await forEachTheme(page, async (theme) => {
-    await openHydrated(page, `/candidates/${seeded.candidateId}`);
+    const target = typeof seeded === 'function' ? await seeded() : seeded;
+    await openHydrated(page, `/candidates/${target.candidateId}`);
     await prepare?.();
     await expectNoWallClock(page);
     await expectCvSettled(page);

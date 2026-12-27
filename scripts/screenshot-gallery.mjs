@@ -2779,6 +2779,53 @@ const groups3 = [
     ],
   },
   {
+    screen: 'Дошка: стан поліграфа на картці',
+    role: 'Адміністратор',
+    roles: ['Адміністратор'],
+    states: [
+      {
+        file: '410-admin-board-polygraph-chips',
+        dir: 'phase-3',
+        heading: 'Усі стани поліграфа в колонці',
+      },
+    ],
+  },
+  {
+    screen: 'Дошка: переходи з «Поліграф»',
+    role: 'Керівник рекрутингу',
+    roles: ['Керівник рекрутингу'],
+    states: [
+      {
+        file: '410-head-recruiter-board-polygraph-move-back-dialog',
+        dir: 'phase-3',
+        heading: 'Повернення скасовує незавершений поліграф',
+      },
+      {
+        file: '410-head-recruiter-board-polygraph-offer-refusal',
+        dir: 'phase-3',
+        heading: 'Перетягування на «Офер» заборонене',
+        variants: ['desktop-light', 'desktop-dark'],
+      },
+    ],
+  },
+  {
+    screen: 'Історія кандидата: поліграф',
+    role: 'Керівник HR і Рекрутер',
+    roles: ['Керівник HR', 'Рекрутер'],
+    states: [
+      {
+        file: '411-head-hr-history-polygraph',
+        dir: 'phase-3',
+        heading: 'Керівник HR: усі події поліграфа',
+      },
+      {
+        file: '411-recruiter-history-polygraph',
+        dir: 'phase-3',
+        heading: 'Рекрутер: без повернення та другого файлу',
+      },
+    ],
+  },
+  {
     screen: 'Делеговані запрошення: картка користувача',
     role: 'Адміністратор',
     roles: ['Адміністратор'],

@@ -31,6 +31,7 @@ import {
   TITLE,
   WAIT,
 } from './polygraph-cancellation-harness';
+import { toast } from '@/lib/toast';
 
 const router = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock('next/navigation', () => ({
@@ -152,14 +153,16 @@ describe('polygraph cancellation text [POLY-02, D244]', () => {
     expect(screen.getByText(TEXT)).toBeTruthy();
     expect(router.push).not.toHaveBeenCalled();
     expect(refresh).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
     fireEvent.click(
       within(screen.getByRole('dialog')).getAllByRole('button', {
         name: messages.common.close,
       })[0]!,
     );
     expect(router.push).toHaveBeenCalledWith('/candidates');
-    expect(refresh).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(screen.queryByText(TEXT)).toBeNull());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    expect(screen.getByRole('dialog', { name: TITLE })).toBeTruthy();
+    expect(screen.getByText(TEXT)).toBeTruthy();
   }, 30_000);
 
   it('keeps the text when the card closes before the write answers', async () => {

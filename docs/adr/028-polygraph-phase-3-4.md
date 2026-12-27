@@ -212,6 +212,8 @@ A per-role snapshot test of card, board, history, calendar and task responses as
 | `DECIDED`         | `PASSED`, `FAILED`, `NOT_CONFIRMED`                             | no board chip; stepper: time      |
 | `CANCELLED`       | `CANCELLED`                                                     | «Поліграф скасовано»              |
 
+Board chip words follow STORY-HIST-02-1: `SCHEDULED` shows only the date and time, `AWAITING_REVIEW` is «Очікує перевірки».
+
 The result is a separate field, `result: 'PASSED' | 'FAILED' | 'NOT_CONFIRMED'`, present only in the card block and `getApplication` after the decision (D243), or before it as `outcome` for restricted readers. Board and stepper DTOs have neither field.
 
 ## 10. API (`/api/v1`, Zod `.strict()`, `Idempotency-Key` on writes, all bodies carry `expectedVersion`)
