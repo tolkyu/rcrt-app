@@ -17,6 +17,7 @@ import {
   type CloseKind,
 } from '@/lib/candidate-close';
 import { refreshApplicationCaches } from '@/lib/application-refresh';
+import { isUnfinishedPolygraph } from '@/lib/polygraph-options';
 import { queryKeys } from '@/lib/query-keys';
 import type { RejectionReasonOptions } from '@/lib/schemas/application';
 import { APPLICATION_CLOSE_COMMENT_MAX } from '@/lib/schemas/application';
@@ -55,6 +56,7 @@ export default function CloseApplicationDialog({
 }: CloseApplicationDialogProps) {
   const t = useTranslations('candidates.close');
   const common = useTranslations('common');
+  const tPolygraph = useTranslations('applications.polygraph');
   const queryClient = useQueryClient();
   const reasonId = useId();
   const commentId = useId();
@@ -196,6 +198,9 @@ export default function CloseApplicationDialog({
         t('consequence', { vacancy: application.vacancy.title }),
         ...(application.stage === 'SUBMITTED_TO_TL'
           ? [t('consequenceDecision')]
+          : []),
+        ...(isUnfinishedPolygraph(application.polygraph)
+          ? [tPolygraph('cancelConsequence')]
           : []),
       ]}
       confirmLabel={t(rejecting ? 'rejectConfirm' : 'withdrawConfirm')}

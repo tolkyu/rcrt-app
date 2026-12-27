@@ -9,7 +9,9 @@ import {
   forEachTheme,
   viewportOf,
 } from './screens';
+import { withOwner } from '../support/vacancy-request-db';
 import {
+  addPolygraphAttempt,
   advance,
   bumpVersion,
   candidateName,
@@ -661,6 +663,47 @@ const emptyBoard = () => ({
   columns: fullBoard().columns.map(({ stage }) => column(stage, [])),
 });
 
+const CHIP_TIME = '2026-11-18T12:30:00.000Z';
+const POLYGRAPH_CHIPS = [
+  ['UNASSIGNED', null, messages.applications.polygraph.states.UNASSIGNED],
+  ['SCHEDULED', CHIP_TIME, '18.11, 14:30'],
+  [
+    'NEEDS_NEW_TIME',
+    CHIP_TIME,
+    messages.applications.polygraph.states.NEEDS_NEW_TIME,
+  ],
+  [
+    'AWAITING_REVIEW',
+    CHIP_TIME,
+    messages.applications.polygraph.boardAwaitingReview,
+  ],
+  ['RETURNED', CHIP_TIME, messages.applications.polygraph.states.RETURNED],
+  [
+    'AWAITING_RESULT',
+    CHIP_TIME,
+    messages.applications.polygraph.states.AWAITING_RESULT,
+  ],
+] as const;
+const chipBoard = () => ({
+  columns: emptyBoard().columns.map((item) =>
+    item.stage === 'POLYGRAPH'
+      ? column(
+          'POLYGRAPH',
+          POLYGRAPH_CHIPS.map(([state, scheduledAt], index) =>
+            mockCard(
+              20 + index,
+              'POLYGRAPH',
+              `Кандидат поліграфа ${index + 1}`,
+              {
+                polygraph: { state, scheduledAt },
+              },
+            ),
+          ),
+        )
+      : item,
+  ),
+});
+
 test.describe('board states', () => {
   test.use({ storageState: sessionFile('admin@demo') });
 
@@ -700,6 +743,37 @@ test.describe('board states', () => {
       .getByRole('button', { name: messages.candidates.list.loadMore })
       .click();
     await expect(page.getByText('Лука Верещагін')).toBeVisible();
+  });
+
+  test('words every polygraph state on the card [POLY-05, D242]', async ({
+    page,
+  }, info) => {
+    await freezeGalleryClock(page, { wallClock: true });
+    await serve(page, chipBoard);
+    const open = async () => {
+      await openBoard(page, '/candidates/board?stage=POLYGRAPH');
+      const lines = columnOf(page, 'POLYGRAPH').locator(
+        '[data-board-interview]',
+      );
+      await expect(lines).toHaveText(POLYGRAPH_CHIPS.map(([, , text]) => text));
+    };
+    await open();
+    await checkAccessibility(page, info);
+    await forEachTheme(page, async (theme) => {
+      await open();
+      await expectNoWallClock(page);
+      const lines = columnOf(page, 'POLYGRAPH').locator(
+        '[data-board-interview]',
+      );
+      await columnOf(page, 'POLYGRAPH').scrollIntoViewIfNeeded();
+      await expect(lines.first()).toBeInViewport({ ratio: 1 });
+      await captureScreen(
+        page,
+        info,
+        `410-admin-board-polygraph-chips-${viewportOf(info)}-${theme}.png`,
+        'phase-3',
+      );
+    });
   });
 
   test('renders filtered empty, empty, loading, error and stale states', async ({
@@ -778,6 +852,112 @@ test.describe('board states', () => {
           .filter({ hasText: board.staleBanner.split('.')[0]! }),
       ).toBeVisible({ timeout: 30_000 });
     });
+  });
+});
+
+test.describe('Head Recruiter board at the polygraph [POLY-05, PIPE-06]', () => {
+  test.use({ storageState: sessionFile(HEAD) });
+
+  async function atPolygraph(page: Page, info: TestInfo, label: string) {
+    const item = await seed(info, label);
+    await advance(RECRUITER, item.applicationId, 'SUBMITTED_TO_TL');
+    await placeLate(item.applicationId, 'POLYGRAPH');
+    await addPolygraphAttempt(item.applicationId);
+    await freezeGalleryClock(page, { wallClock: true });
+    await openBoard(page, `${BOARD}&stage=POLYGRAPH`);
+    return item;
+  }
+
+  async function openMoveBack(page: Page, item: Seeded) {
+    await cardOf(page, item).scrollIntoViewIfNeeded();
+    await chooseMenu(page, item, stages.TL_INTERVIEW);
+    await expect(dialogOf(page)).toContainText(
+      messages.applications.polygraph.cancelConsequence,
+    );
+  }
+
+  test('warns that the way back cancels the unfinished polygraph', async ({
+    page,
+  }, info) => {
+    const item = await atPolygraph(page, info, 'назад з поліграфа дошка');
+    await expect(cardOf(page, item)).toContainText(
+      messages.applications.polygraph.states.UNASSIGNED,
+    );
+    await moreOf(page, item).click();
+    await expect(page.getByText(board.drop.offerNeedsReview)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await forEachTheme(page, async (theme) => {
+      await openBoard(page, `${BOARD}&stage=POLYGRAPH`);
+      await openMoveBack(page, item);
+      await checkAccessibility(page, info);
+      await expectNoWallClock(page);
+      await captureScreen(
+        page,
+        info,
+        `410-head-recruiter-board-polygraph-move-back-dialog-${viewportOf(info)}-${theme}.png`,
+        'phase-3',
+        { deviceViewport: true },
+      );
+      await page.keyboard.press('Escape');
+    });
+  });
+
+  test('refuses a drag to the offer with the reason', async ({
+    page,
+  }, info) => {
+    desktopOnly(info);
+    const item = await atPolygraph(page, info, 'перетяг в офер');
+    await forEachTheme(page, async (theme) => {
+      await openBoard(page, `${BOARD}&stage=POLYGRAPH`);
+      await cardOf(page, item).scrollIntoViewIfNeeded();
+      await armDrag(page, item);
+      await dragOver(page, item, 'OFFER');
+      await expect(
+        columnOf(page, 'OFFER').getByText(board.drop.offerNeedsReview),
+      ).toBeVisible();
+      await expectNoWallClock(page);
+      await captureScreen(
+        page,
+        info,
+        `410-head-recruiter-board-polygraph-offer-refusal-${viewportOf(info)}-${theme}.png`,
+        'phase-3',
+        { deviceViewport: true, keepFocus: true },
+      );
+      await page.keyboard.press('Escape');
+      await page.mouse.up();
+    });
+    await expect(
+      columnOf(page, 'POLYGRAPH').locator(
+        `[data-board-card="${item.applicationId}"]`,
+      ),
+    ).toHaveCount(1);
+  });
+});
+
+test.describe('Recruiter board during a polygraph correction [POLY-05, D258]', () => {
+  test.use({ storageState: sessionFile(RECRUITER) });
+
+  test('words a returned result as awaiting the conclusion', async ({
+    page,
+  }, info) => {
+    const item = await seed(info, 'виправлення поліграфа');
+    await advance(RECRUITER, item.applicationId, 'SUBMITTED_TO_TL');
+    await placeLate(item.applicationId, 'POLYGRAPH');
+    const attemptId = await addPolygraphAttempt(item.applicationId);
+    await withOwner(
+      (sql) => sql`
+        update app.polygraph
+        set status = 'RESULT_RETURNED', scheduled_at = '2026-11-12T10:00:00.000Z',
+          hr_user_id = (select id from app.app_user where email = 'hr@demo'),
+          city = 'Київ', address = 'вул. Хрещатик, 1',
+          review_comment = 'Уточніть висновок'
+        where id = ${attemptId}`,
+    );
+    await freezeGalleryClock(page, { wallClock: true });
+    await openBoard(page, `${BOARD}&stage=POLYGRAPH`);
+    await expect(
+      cardOf(page, item).locator('[data-board-interview]'),
+    ).toHaveText(messages.applications.polygraph.states.AWAITING_RESULT);
   });
 });
 

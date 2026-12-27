@@ -13,6 +13,7 @@ import { BoardColumnView } from '@/components/applications/board/board-column';
 import { BoardStageTabs } from '@/components/applications/board/board-stage-tabs';
 import type { BoardCard, BoardColumn } from '@/lib/schemas/application-board';
 import messages from '@/messages/uk.json';
+import { polygraphState } from '@/server/domain/polygraph/state';
 
 const t = messages.candidates.board;
 const pipeline = messages.applications.pipeline;
@@ -287,4 +288,59 @@ describe('interview on the board [PIPE-08, RESCH-01..05]', () => {
       'pass',
     ]);
   });
+});
+
+describe('polygraph chip [POLY-05, D242, D258]', () => {
+  const t = messages.applications.polygraph;
+  const scheduledAt = '2026-12-07T10:00:00.000Z';
+  const at = (polygraph: BoardCard['polygraph']) =>
+    show({
+      column: column({
+        stage: 'POLYGRAPH',
+        items: [card({ stage: 'POLYGRAPH', polygraph })],
+      }),
+    });
+  const chip = () =>
+    document.querySelector('[data-board-interview]')?.textContent;
+
+  it.each([
+    ['UNASSIGNED', null, t.states.UNASSIGNED],
+    ['ASSIGNED', null, t.states.ASSIGNED],
+    ['SCHEDULED', scheduledAt, '07.12, 12:00'],
+    ['AWAITING_RESULT', scheduledAt, t.states.AWAITING_RESULT],
+    ['NEEDS_NEW_TIME', scheduledAt, t.states.NEEDS_NEW_TIME],
+    ['AWAITING_REVIEW', scheduledAt, t.boardAwaitingReview],
+    ['RETURNED', scheduledAt, t.states.RETURNED],
+    ['CANCELLED', null, t.states.CANCELLED],
+  ] as const)('shows %s', (state, time, text) => {
+    at({ state, scheduledAt: time });
+    expect(chip()).toBe(text);
+    expect(screen.getByRole('link').getAttribute('aria-label')).toContain(text);
+  });
+
+  it('shows no chip after the decision or without an attempt', () => {
+    at({ state: 'DECIDED', scheduledAt });
+    expect(chip()).toBeUndefined();
+    cleanup();
+    at(null);
+    expect(chip()).toBeUndefined();
+  });
+
+  it.each([
+    [true, t.states.RETURNED],
+    [false, t.states.AWAITING_RESULT],
+  ])(
+    'words a returned result by the right to see the return: %s',
+    (canReadReturn, text) => {
+      at({
+        state: polygraphState(
+          { status: 'RESULT_RETURNED', scheduledAt: new Date(scheduledAt) },
+          { now: () => new Date('2026-12-08T09:00:00.000Z') },
+          canReadReturn,
+        ),
+        scheduledAt,
+      });
+      expect(chip()).toBe(text);
+    },
+  );
 });
