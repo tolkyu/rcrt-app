@@ -57,7 +57,7 @@ const moved = card(1, 'POLYGRAPH', {
 });
 
 function Harness({ reveal }: { reveal: (stage: BoardStage) => void }) {
-  const actions = useBoardActions(filters, () => undefined, reveal);
+  const actions = useBoardActions(filters, () => undefined, reveal, false);
   return createElement(
     'div',
     null,

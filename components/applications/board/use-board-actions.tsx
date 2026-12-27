@@ -6,6 +6,7 @@ import {
   lazy,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -41,6 +42,11 @@ import type {
   BoardOpening,
   OpenBoardAction,
 } from './board-types';
+import {
+  readCancellation,
+  useBoardCancellation,
+  type CancellationTicket,
+} from './use-board-cancellation';
 
 const loadPipelineDialog = () =>
   import('@/components/applications/pipeline-dialog');
@@ -99,10 +105,25 @@ function targetOf({ kind, card }: BoardOpening): BoardStage | undefined {
   }
 }
 
+function focusAfter(
+  reveal: (stage: BoardStage) => void,
+  current: Active,
+  done: boolean,
+) {
+  const gone = done && losesAccess(current);
+  const target =
+    done && !gone
+      ? (targetOf(current.opening) ?? current.opening.card.stage)
+      : current.opening.card.stage;
+  reveal(target);
+  focusBoardCard(gone ? '' : current.opening.card.id, target);
+}
+
 interface Active {
   readonly opening: BoardOpening;
   readonly detail: ApplicationDetail;
   readonly token: number;
+  readonly cancellation: CancellationTicket | undefined;
 }
 
 export interface BoardGhost extends ColumnGhost {
@@ -113,9 +134,11 @@ export function useBoardActions(
   filters: BoardFilters,
   onMoved: () => void,
   reveal: (stage: BoardStage) => void,
+  closed: boolean,
 ): {
   open: OpenBoardAction;
   dialog: ReactNode;
+  notice: ReactNode;
   ghost: BoardGhost | null;
   pending: BoardOpening | null;
 } {
@@ -179,7 +202,12 @@ export function useBoardActions(
       });
       completed.current = false;
       counter.current += 1;
-      setActive({ opening, detail, token: counter.current });
+      setActive({
+        opening,
+        detail,
+        token: counter.current,
+        cancellation: readCancellation(opening, detail),
+      });
       return true;
     },
     [client, refresh, t, tBoard],
@@ -201,6 +229,19 @@ export function useBoardActions(
   );
 
   const key = queryKeys.applicationBoard(filters);
+  const {
+    notice: cancelled,
+    commit,
+    dismiss,
+  } = useBoardCancellation(client.getQueryData<ApplicationBoard>(key), closed);
+  const latestReveal = useRef(reveal);
+  useLayoutEffect(() => {
+    latestReveal.current = reveal;
+  });
+  const revealNow = useCallback(
+    (stage: BoardStage) => latestReveal.current(stage),
+    [],
+  );
   const close = () => setActive(null);
   const finish = (current: Active) => {
     completed.current = true;
@@ -225,14 +266,14 @@ export function useBoardActions(
   };
   const autoFocus = (current: Active) => (event: Event) => {
     event.preventDefault();
-    const gone = completed.current && losesAccess(current);
-    const target =
-      completed.current && !gone
-        ? (targetOf(current.opening) ?? current.opening.card.stage)
-        : current.opening.card.stage;
-    reveal(target);
-    focusBoardCard(gone ? '' : current.opening.card.id, target);
+    focusAfter(reveal, current, completed.current === true);
   };
+  const committed = (current: Active) => () =>
+    commit(current.cancellation, {
+      applicationId: current.detail.id,
+      version: current.detail.version + 1,
+      restoreFocus: () => focusAfter(revealNow, current, true),
+    });
 
   const retired = () => {
     close();
@@ -261,6 +302,7 @@ export function useBoardActions(
             capture={capture}
             onClose={close}
             onClosed={() => finish(active)}
+            onCommitted={committed(active)}
             onRetired={retired}
             onCloseAutoFocus={autoFocus(active)}
           />
@@ -289,6 +331,7 @@ export function useBoardActions(
             capture={capture}
             onClose={close}
             onDone={() => finish(active)}
+            onCommitted={committed(active)}
             onRetired={retired}
             onCloseAutoFocus={autoFocus(active)}
           />
@@ -297,10 +340,20 @@ export function useBoardActions(
     );
   }
   const opening = active?.opening ?? pending;
+  const notice = !active && !pending && cancelled && (
+    <cancelled.Notice
+      key={`${cancelled.applicationId}:${cancelled.version}`}
+      scheduledAt={cancelled.scheduledAt}
+      telegram={cancelled.telegram}
+      restoreFocus={cancelled.restoreFocus}
+      onClose={() => dismiss(cancelled)}
+    />
+  );
   const target = opening?.ghost ? targetOf(opening) : undefined;
   return {
     open,
     dialog,
+    notice,
     pending,
     ghost:
       opening && target

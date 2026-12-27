@@ -1,5 +1,7 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
+
 import {
   useInfiniteQuery,
   useQueryClient,
@@ -886,6 +888,35 @@ export interface CandidateCardViewProps {
   refresh: () => void | Promise<void>;
 }
 
+function LeavingCancellation({
+  scheduledAt,
+  telegram,
+}: {
+  scheduledAt: string;
+  telegram: string | null;
+}) {
+  const router = useRouter();
+  const leave = () => router.push('/candidates');
+  return (
+    <LoadBoundary
+      fallback={
+        <PolygraphCancellationFallback
+          scheduledAt={scheduledAt}
+          onClose={leave}
+        />
+      }
+    >
+      <Suspense fallback={null}>
+        <PolygraphCancellationDialog
+          scheduledAt={scheduledAt}
+          telegram={telegram}
+          onClose={leave}
+        />
+      </Suspense>
+    </LoadBoundary>
+  );
+}
+
 function CandidateCardFlow(props: CandidateCardViewProps) {
   const cancellation = usePolygraphCancellation(
     props.candidateId,
@@ -894,20 +925,10 @@ function CandidateCardFlow(props: CandidateCardViewProps) {
   return (
     <>
       {cancellation.notice?.leaving && (
-        <LoadBoundary
-          fallback={
-            <PolygraphCancellationFallback
-              scheduledAt={cancellation.notice.scheduledAt}
-            />
-          }
-        >
-          <Suspense fallback={null}>
-            <PolygraphCancellationDialog
-              scheduledAt={cancellation.notice.scheduledAt}
-              telegram={cancellation.notice.telegram}
-            />
-          </Suspense>
-        </LoadBoundary>
+        <LeavingCancellation
+          scheduledAt={cancellation.notice.scheduledAt}
+          telegram={cancellation.notice.telegram}
+        />
       )}
       <CandidateCardBody
         {...props}

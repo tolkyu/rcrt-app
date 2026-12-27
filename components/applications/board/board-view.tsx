@@ -133,10 +133,11 @@ export function BoardView({
   const reveal = (stage: BoardStage) => {
     if (window.matchMedia(PHONE).matches) apply({ stage });
   };
-  const { open, dialog, ghost, pending } = useBoardActions(
+  const { open, dialog, notice, ghost, pending } = useBoardActions(
     filters,
     () => setAnnouncement(t('moved')),
     reveal,
+    closed !== null,
   );
   const dnd = useBoardDnd({
     board,
@@ -314,6 +315,7 @@ export function BoardView({
         {announcement}
       </p>
       {dialog}
+      {notice}
       {dnd.layer}
       {sheet && (
         <LoadBoundary fallback={null} onError={() => setSheet(false)}>
