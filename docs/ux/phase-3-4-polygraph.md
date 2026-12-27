@@ -138,12 +138,12 @@ File: `polygraph/review-dialogs.tsx`. Refused pass on a non-open vacancy shows t
 
 ## 6. Ready message, close, move back
 
-| Item         | Spec                                                                                                                             |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| Message      | `candidates/candidate-screening-message.tsx` with a new kind `POLYGRAPH` (invitation, new time, «Як знайти» line)                |
-| Visibility   | D244; not after the start, after a no-show or on a cancelled vacancy                                                             |
-| Cancellation | `candidates/candidate-cancellation-notice.tsx`, «Повідомте кандидата»; before the card closes if access is lost                  |
-| Move back    | `applications/move-back-dialog.tsx`: «Незавершений поліграф буде скасовано.»; from «Офер» «Буде створено нову спробу поліграфа.» |
+| Item         | Spec                                                                                                                                                                       |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Message      | `candidates/candidate-screening-message.tsx` with a new kind `POLYGRAPH` (invitation, new time, «Як знайти» line)                                                          |
+| Visibility   | D244; not after the start, after a no-show or on a cancelled vacancy                                                                                                       |
+| Cancellation | `candidates/candidate-cancellation-notice.tsx`, «Повідомте кандидата»; before the card closes if access is lost; on the board a dialog after reject, withdraw or move back |
+| Move back    | `applications/move-back-dialog.tsx`: «Незавершений поліграф буде скасовано.»; from «Офер» «Буде створено нову спробу поліграфа.»                                           |
 
 ## 7. «Головна», tasks
 

@@ -1,12 +1,17 @@
 # PROGRESS
 
+## 2026-12-27 — U3 cancellation text on the board [POLY-02, D244]
+
+- Board: after reject, withdraw or move back (menu and drag) of a future session, the actor gets «Повідомте кандидата» in a dialog, with «Скопіювати» and «Відкрити Telegram». This closes the U1 board gap. All new logic except the small queue hook is in a lazy chunk; no server change. Interviews on the board are unchanged.
+- The read starts when the dialog opens and never blocks the write. Nothing shows on a failed read, another time, a started session or no permission. If the controller chunk itself fails, the text is not shown (same as a failed read).
+- Validation: unit projects, ESLint, Prettier and `tsc --noEmit`. New E2E in `candidates-board.spec.ts` (series 417) is written, not run. Build, `perf:size` (board 177.9 of 180 kB before this slice), browser checks and screenshots are not done.
+
 ## 2026-12-27 — U1 polygraph cancellation text [POLY-02, D244]
 
 - Card: after reject, withdraw or move back of a future session, the actor gets «Повідомте кандидата» (approved §7 text). State is in memory only. A move back that removes access shows it in a dialog that outlives the card; closing it opens the candidate list.
 - Planning read: new `cancellation.scheduledAt` under the `message` rule, also on a cancelled vacancy. OpenAPI and ADR-028 updated.
 - Review fixes: the closed application stays selected; the route refresh is held only during the write and the open dialog; the text uses the card session time with the planning read as the permission; a failed dialog chunk falls back to inline text.
 - Validation: card, polygraph, pipeline and board units (78 files, 2069 tests), ESLint, Prettier and `tsc --noEmit` passed. Integration and E2E (series 412) are written, not run. Build and `perf:size` not run (card limit 185 kB, last 183.13).
-- Gap: the board dialogs show no cancellation text, the same as for interviews there. STORY-POLY-02-4 needs it on the board too.
 
 ## 2026-12-27 — U1 no-show and ready message [POLY-02, T12b, D244, D255, D258]
 
