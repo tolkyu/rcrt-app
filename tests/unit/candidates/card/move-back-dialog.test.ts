@@ -29,7 +29,11 @@ vi.mock('@/components/applications/use-pipeline-action', () => ({
 const copy = messages.applications.pipeline;
 const stages = messages.candidates.stages;
 
-const mount = (stage: keyof typeof stages, losesAccess: boolean) =>
+const mount = (
+  stage: keyof typeof stages,
+  losesAccess: boolean,
+  polygraph?: PipelineApplication['polygraph'],
+) =>
   render(
     createElement(NextIntlClientProvider, {
       locale: 'uk',
@@ -42,6 +46,7 @@ const mount = (stage: keyof typeof stages, losesAccess: boolean) =>
           version: 3,
           stage,
           vacancy: { id: 'vacancy' },
+          polygraph,
           actions: [{ action: 'MOVE_BACK', losesAccess }],
         } as unknown as PipelineApplication,
         capture: () => ({ isCurrent: () => true }),
@@ -100,5 +105,33 @@ describe('move back dialog by source stage', () => {
     expect(screen.getByText(copy.moveBack.consequenceAccess)).toBeTruthy();
     act(() => mocks.done.current());
     expect(mocks.push).toHaveBeenCalledWith('/candidates');
+  });
+
+  const unfinished = messages.applications.polygraph.cancelConsequence;
+
+  it.each([
+    'UNASSIGNED',
+    'ASSIGNED',
+    'SCHEDULED',
+    'AWAITING_RESULT',
+    'NEEDS_NEW_TIME',
+    'AWAITING_REVIEW',
+    'RETURNED',
+  ] as const)('says that a %s polygraph will be cancelled', (state) => {
+    mount('POLYGRAPH', false, { state, scheduledAt: null });
+    expect(screen.getByText(unfinished)).toBeTruthy();
+  });
+
+  it.each(['DECIDED', 'CANCELLED'] as const)(
+    'says nothing about a %s polygraph',
+    (state) => {
+      mount('POLYGRAPH', false, { state, scheduledAt: null });
+      expect(screen.queryByText(unfinished)).toBeNull();
+    },
+  );
+
+  it('says nothing without an attempt', () => {
+    mount('POLYGRAPH', false);
+    expect(screen.queryByText(unfinished)).toBeNull();
   });
 });

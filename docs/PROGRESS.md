@@ -14,6 +14,18 @@
 - Validation: targeted card and i18n units, ESLint and `tsc --noEmit` passed. New E2E `candidate-polygraph-noshow-message.spec.ts` (series 407, 408) is written, not run. Build, `perf:size`, browser checks and screenshots are not done.
 - Gap: the cancellation text «Повідомте кандидата» after reject, withdraw or move back (STORY-POLY-02-4) is a separate slice.
 
+## 2026-12-27 — Polygraph U3: board and close texts [POLY-05, HIST-02, PIPE-06, D242, D258]
+
+- Board cards in «Поліграф» show the neutral state or the Kyiv date and time; no chip after the decision; no result.
+- Drag and «Перемістити в…» from «Поліграф» to «Офер» give the approved reason, derived from `POLYGRAPH_CONFIRM` in the state machine.
+- Reject, withdraw and move-back dialogs on board and card say «Незавершений поліграф буде скасовано.» while an unfinished attempt exists. The candidate panel needs no change.
+- History rows for all nine polygraph events were already present from B5; U3 adds E2E coverage only.
+- Targeted unit tests (1352), ESLint, Prettier and `tsc --noEmit` passed.
+- QA: production build and all route limits passed; board 177922 B of 180000, candidate card 183071 B of 185000.
+- QA: 11 affected specs passed on desktop (91 passed, 2 skipped, 1 one-off failure in the recruiter screening walk; `candidates-pipeline.spec.ts` then passed 16/16 alone) and on mobile (89 passed, 5 skipped).
+- QA fixes in tests only: history event times stay before the fixed clock; the second result row and a Recruiter chip during correction («Очікує висновку») are asserted on real data; the card move-back tests seed an attempt and assert the new line; capture 410 chips scrolls the column into view.
+- Captures 410, 411 and the refreshed 314 move-back-polygraph dialogs are in `screenshots/phase-3` and `screenshots/latest`; the galleries are regenerated.
+
 ## 2026-12-27 — U1 scheduling UI slice [POLY-02, D244, D255, D258]
 
 - Baseline `2ccc9b31` merges tested assignment `995a34bf` and planning read through `0190c19e`, preserving both progress entries.
@@ -83,7 +95,7 @@
 | Deploy               | Closes the B3a release block on the API level                                                                                                                                                                                                        |
 | No attempt change    | Vacancy deletion closes only «Новий» and «В роботі». Vacancy status, routing and hand-over do not close applications                                                                                                                                 |
 | Screens at «Офер»    | Fixed after review. Before the fix the board dialog from «Офер» said «У тімліда» → «В роботі», that the Team Lead decision is cancelled, and the toast said «В роботі»; the card had no move-back button. The target now comes from `moveBackTarget` |
-| Still open (U3)      | Move back from «Поліграф» does not say «Незавершений поліграф буде скасовано.» (story text, not added)                                                                                                                                               |
+| Closed in U3         | Move back from «Поліграф» says «Незавершений поліграф буде скасовано.»                                                                                                                                                                               |
 | Notifier             | The future notifier must not show a move-back comment to an HR who lost access to the application                                                                                                                                                    |
 | Read access          | Head HR and HR relying on HR-stage access lose it on return to «Співбесіда». Another role may still grant access                                                                                                                                     |
 | Follow-up            | Narrow the shared polygraph writer's scope-loss response so unrelated role or visibility changes return 404 rather than the concurrent pipeline conflict                                                                                             |

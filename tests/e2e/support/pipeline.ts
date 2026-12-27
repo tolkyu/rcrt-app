@@ -249,6 +249,17 @@ export async function placeLate(applicationId: string, stage: Late) {
   });
 }
 
+export async function addPolygraphAttempt(applicationId: string) {
+  const [row] = await withOwner(
+    (sql) => sql<{ id: string }[]>`
+      insert into app.polygraph (application_id, attempt_no, status, created_at, updated_at)
+      values (${applicationId}, 1, 'UNASSIGNED',
+        '2026-11-16T09:00:00.000Z', '2026-11-16T09:00:00.000Z')
+      returning id`,
+  );
+  return row!.id;
+}
+
 const GIVEN_NAMES = [
   'Андрій',
   'Ірина',

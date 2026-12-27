@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useRef } from 'react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { isUnfinishedPolygraph } from '@/lib/polygraph-options';
 import { reasonLength } from '@/lib/reason-length';
 import { APPLICATION_CLOSE_COMMENT_MAX } from '@/lib/schemas/application';
 import { toast } from '@/lib/toast';
@@ -34,6 +35,7 @@ export default function MoveBackDialog({
   const t = useTranslations('applications.pipeline.moveBack');
   const tMenu = useTranslations('applications.pipeline.menu');
   const tStages = useTranslations('candidates.stages');
+  const tPolygraph = useTranslations('applications.polygraph');
   const tHistory = useTranslations('candidates.history.events');
   const router = useRouter();
   const { stage } = application;
@@ -80,7 +82,13 @@ export default function MoveBackDialog({
       clampDescription
       consequence={
         consequence
-          ? [t(consequence), ...(losesAccess ? [t('consequenceAccess')] : [])]
+          ? [
+              t(consequence),
+              ...(isUnfinishedPolygraph(application.polygraph)
+                ? [tPolygraph('cancelConsequence')]
+                : []),
+              ...(losesAccess ? [t('consequenceAccess')] : []),
+            ]
           : [t('consequenceStage'), t('consequenceDecision')]
       }
       confirmLabel={label || t('confirm')}
