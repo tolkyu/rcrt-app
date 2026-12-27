@@ -339,6 +339,42 @@ test.describe('hour grid', () => {
     await expect(page).toHaveURL(/view=list/);
   });
 
+  test('keeps the hour column, the header row and the grid above the bottom bar on a phone [A-46, UI-04]', async ({
+    page,
+  }, info) => {
+    test.skip(viewportOf(info) !== 'mobile', 'mobile layout');
+    const scroller = page.locator('#main div.overflow-auto:has([data-day])');
+    const clearOfBottomBar = () =>
+      scroller.evaluate((node) => {
+        const box = node.getBoundingClientRect();
+        return node.contains(
+          document.elementFromPoint(box.left + box.width / 2, box.bottom - 2),
+        );
+      });
+    for (const view of ['week', 'day']) {
+      await openHydrated(page, `/calendar?view=${view}&date=${DAY}&weekends=1`);
+      await expect(scroller).toBeVisible();
+      expect(await clearOfBottomBar()).toBe(true);
+    }
+    await openHydrated(page, `/calendar?view=week&date=2026-11-20&weekends=1`);
+    await expect(scroller).toBeVisible();
+    expect(
+      await scroller.evaluate((node) => {
+        node.scrollLeft = node.scrollWidth;
+        return (
+          node.firstElementChild!.firstElementChild!.getBoundingClientRect()
+            .left - node.getBoundingClientRect().left
+        );
+      }),
+    ).toBeGreaterThanOrEqual(0);
+    await page.setViewportSize({ width: 320, height: 700 });
+    const subtitle = (await page.getByText(t.subtitle).boundingBox())!;
+    const swap = (await page
+      .getByRole('button', { name: t.list, exact: true })
+      .boundingBox())!;
+    expect(swap.y).toBeLessThan(subtitle.y + subtitle.height);
+  });
+
   test('offers a retry when the grid chunk fails [PERF-04]', async ({
     page,
   }, info) => {

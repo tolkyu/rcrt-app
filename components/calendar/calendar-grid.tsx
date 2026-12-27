@@ -347,7 +347,7 @@ export function CalendarGrid({
         )}
       >
         <div
-          className="grid"
+          className="grid min-w-fit"
           style={{
             gridTemplateColumns: `3.5rem ${tracks}`,
           }}

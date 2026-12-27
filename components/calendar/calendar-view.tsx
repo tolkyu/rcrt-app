@@ -28,7 +28,7 @@ import { queryKeys } from '@/lib/query-keys';
 import type { CalendarEventItem } from '@/lib/schemas/calendar';
 import { CalendarChunkFailed } from './calendar-chunk-failed';
 import { CalendarFilterControls } from './calendar-filters';
-import { dayTitle, rangeTitle } from './calendar-format';
+import { toolbarTitle } from './calendar-format';
 import {
   addDays,
   candidateHref,
@@ -53,6 +53,7 @@ import {
   CalendarBodySkeleton,
   CalendarGridSkeleton,
   CalendarListSkeleton,
+  DAY_CHROME,
   GRID_HEIGHT,
 } from './calendar-skeleton';
 import { CalendarToolbar } from './calendar-toolbar';
@@ -292,12 +293,7 @@ export function CalendarView({
       </div>
     );
 
-  const range = single
-    ? {
-        text: dayTitle(selected).slice(0, -5),
-        year: selected.slice(0, 4),
-      }
-    : rangeTitle(week.days[0]!, week.days[6]!);
+  const range = toolbarTitle(selected, week.days, single);
   const step = single ? 1 : 7;
   const other = view === 'week' ? 'list' : 'week';
 
@@ -306,6 +302,7 @@ export function CalendarView({
       <PageHeader
         title={t('title')}
         subtitle={t('subtitle')}
+        inlineActions
         actions={
           <Button
             variant="outline"
@@ -399,6 +396,7 @@ export function CalendarView({
       )}
       <div
         className={cn(
+          single && DAY_CHROME,
           showGrid &&
             'xl:grid xl:grid-cols-[minmax(0,1fr)_22.5rem] xl:items-start xl:gap-4',
         )}

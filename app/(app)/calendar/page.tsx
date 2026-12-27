@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { Suspense } from 'react';
 import { parseCalendarUrl, weekOf } from '@/components/calendar/calendar-model';
 import { CalendarBodySkeleton } from '@/components/calendar/calendar-skeleton';
+import { CalendarToolbarSkeleton } from '@/components/calendar/calendar-toolbar';
 import { CalendarView } from '@/components/calendar/calendar-view';
 import { PageHeader } from '@/components/shell/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -31,16 +32,26 @@ const readUrl = (params: SearchParams) =>
     return (Array.isArray(value) ? value[0] : value) ?? null;
   });
 
-async function CalendarFallback({ view }: { view: string | undefined }) {
-  const [t, tStates] = await Promise.all([
+async function CalendarFallback({ params }: { params: SearchParams }) {
+  const [t, tStates, ctx] = await Promise.all([
     getTranslations('calendar'),
     getTranslations('states'),
+    requireSession(),
   ]);
+  const { view, date } = readUrl(params);
   return (
     <div role="status" className="skeleton-delayed">
       <span className="sr-only">{tStates('loading')}</span>
-      <PageHeader title={t('title')} subtitle={t('subtitle')} />
-      <Skeleton className="mb-3 h-11 w-full max-w-md md:h-10" />
+      <PageHeader
+        title={t('title')}
+        subtitle={t('subtitle')}
+        inlineActions
+        actions={<span className="-my-2 size-11 md:hidden" />}
+      />
+      <CalendarToolbarSkeleton
+        date={date ?? kyivDate(ctx.clock.now())}
+        view={view}
+      />
       <Skeleton className="mb-3 h-11 w-32 md:mb-4 md:h-15 md:w-full md:max-w-2xl" />
       {view !== 'week' && <Skeleton className="mb-4 h-14 w-full md:hidden" />}
       <CalendarBodySkeleton view={view} />
@@ -90,7 +101,7 @@ export default async function CalendarPage({
 }) {
   const params = await searchParams;
   return (
-    <Suspense fallback={<CalendarFallback view={readUrl(params).view} />}>
+    <Suspense fallback={<CalendarFallback params={params} />}>
       <CalendarContent params={params} />
     </Suspense>
   );
