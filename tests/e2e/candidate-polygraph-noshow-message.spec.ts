@@ -119,7 +119,7 @@ test('HR copies the ready message of a future session [POLY-02, D244, D258, SHOT
   page,
   context,
 }, info) => {
-  const name = await seed(info, 'запрошення', '2027-03-01T12:30:00.000Z');
+  const name = await seed(info, 'запрошення', '2030-03-01T12:30:00.000Z');
   const handle = `pg_${seeded!.candidateId.slice(0, 8)}`;
   await withOwner(
     (sql) => sql`
@@ -133,7 +133,7 @@ test('HR copies the ready message of a future session [POLY-02, D244, D258, SHOT
   const open = async () => {
     await region(page).getByRole('button', { name: share.title }).click();
     await expect(region(page)).toContainText(
-      'Запрошуємо на поліграф 01.03.2027 о 14:30',
+      'Запрошуємо на поліграф 01.03.2030 о 14:30',
     );
   };
   await capture(
