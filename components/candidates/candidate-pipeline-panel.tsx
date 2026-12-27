@@ -1,8 +1,10 @@
 'use client';
 
+import { useQuery } from '@tanstack/react-query';
+import { candidatePolygraphQuery } from '@/lib/queries/candidate-polygraph';
 import { Link2Off, TriangleAlert } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { lazy, Suspense, useId, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useId, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { LoadBoundary } from '@/components/ui/load-boundary';
 import { StickyActionBar } from '@/components/ui/sticky-action-bar';
@@ -57,6 +59,9 @@ const Routing = createRouting();
 const createPolygraph = () =>
   lazy(() => import('./polygraph/candidate-polygraph'));
 const Polygraph = createPolygraph();
+const createAssignPolygraph = () =>
+  lazy(() => import('./polygraph/assign-hr-dialog'));
+const AssignPolygraph = createAssignPolygraph();
 
 function LazyPart<T>({
   initial,
@@ -217,7 +222,9 @@ function PipelineActions({
   onClose,
   onReactivate,
   routing,
+  onAssignPolygraph,
 }: {
+  onAssignPolygraph?: (() => void) | undefined;
   routing: RoutingActions;
   onReactivate: () => void;
   candidateId: string;
@@ -280,6 +287,7 @@ function PipelineActions({
     ...(!folded && primary && canWithdraw ? (['withdraw'] as const) : []),
   ];
   const select = (item: PipelineMenuItem) => {
+    if (item === 'assignPolygraph') return onAssignPolygraph?.();
     if (item === 'reject' || item === 'withdraw') return onClose(item);
     if (
       item === 'changeScreening' ||
@@ -472,15 +480,19 @@ function PipelineActions({
       'focus-visible:ring-ring outline-none focus-visible:ring-2',
     ),
   } as const;
-  const moveBackMenu = moveBackLabel && (
+  const lateMenu: PipelineMenuItem[] = [
+    ...(onAssignPolygraph ? (['assignPolygraph'] as const) : []),
+    ...(moveBackLabel ? (['moveBack'] as const) : []),
+  ];
+  const moveBackMenu = lateMenu.length > 0 && (
     <LazyPart initial={Menu} create={createMenu}>
       {(Part) => (
         <Part
-          desktop={['moveBack']}
-          phone={['moveBack']}
+          desktop={lateMenu}
+          phone={lateMenu}
           label={t('actions.more')}
           title={t('actions.moreTitle')}
-          moveBackLabel={moveBackLabel}
+          moveBackLabel={moveBackLabel || undefined}
           onSelect={select}
         />
       )}
@@ -681,15 +693,101 @@ const CANCELLABLE: readonly Application['stage'][] = [
 export function CandidatePipelinePanel({
   telegram,
   access,
+  candidateName,
   ...props
 }: Parameters<typeof PipelineActions>[0] & {
   telegram?: string | null | undefined;
   access?: PolygraphAccess;
+  candidateName?: string;
 }) {
   const { application } = props;
+  const t = useTranslations('applications.polygraph');
+  const [assignOpen, setAssignOpen] = useState<string | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const statusAfterClose = useRef(false);
+  const [assignStale, setAssignStale] = useState(false);
+  const polygraph = useQuery({
+    ...candidatePolygraphQuery(props.candidateId, application.id),
+    enabled: () => Boolean(application.polygraph && access?.enabled()),
+    subscribed: access?.state.kind !== 'unavailable',
+  });
+  const canAssign = Boolean(
+    application.polygraph &&
+    !polygraph.isError &&
+    access?.state.kind === 'readable' &&
+    polygraph.data?.actions.includes('ASSIGN'),
+  );
+  const focusStatus = () =>
+    panel.current
+      ?.querySelector<HTMLElement>('[data-polygraph-panel] [role=status]')
+      ?.focus();
+  const restoreFocus = (event: Event) => {
+    event.preventDefault();
+    if (statusAfterClose.current) {
+      statusAfterClose.current = false;
+      focusStatus();
+      return;
+    }
+    const buttons =
+      panel.current?.querySelectorAll<HTMLButtonElement>('button');
+    const trigger = Array.from(buttons ?? []).find(
+      (button) =>
+        button.getAttribute('aria-haspopup') &&
+        button.getClientRects().length > 0,
+    );
+    if (trigger) trigger.focus();
+    else focusStatus();
+  };
   return (
-    <>
-      <PipelineActions {...props} telegram={telegram} />
+    <div ref={panel} className="contents">
+      <PipelineActions
+        {...props}
+        telegram={telegram}
+        onAssignPolygraph={
+          canAssign
+            ? () => {
+                statusAfterClose.current = false;
+                setAssignStale(false);
+                setAssignOpen(application.id);
+              }
+            : undefined
+        }
+      />
+      {assignStale && (
+        <p role="alert" className="text-error-text text-sm">
+          {t('stale')}
+        </p>
+      )}
+      {assignOpen === application.id && canAssign && access && (
+        <LazyPart initial={AssignPolygraph} create={createAssignPolygraph}>
+          {(Part) => (
+            <Part
+              key={application.id}
+              candidateId={props.candidateId}
+              applicationId={application.id}
+              vacancyId={application.vacancy.id}
+              candidateName={candidateName ?? t('title')}
+              version={application.version}
+              hrUserId={polygraph.data?.latest?.hrUserId ?? null}
+              access={access}
+              refreshing={polygraph.isFetching}
+              onCloseAutoFocus={restoreFocus}
+              onClose={() => setAssignOpen(null)}
+              onDone={() => {
+                statusAfterClose.current = true;
+                setAssignOpen(null);
+                focusStatus();
+              }}
+              onStale={() => {
+                statusAfterClose.current = true;
+                setAssignOpen(null);
+                setAssignStale(true);
+                focusStatus();
+              }}
+            />
+          )}
+        </LazyPart>
+      )}
       {application.polygraph && access && (
         <LazyPart
           key={application.id}
@@ -716,6 +814,6 @@ export function CandidatePipelinePanel({
             )}
           </LazyPart>
         )}
-    </>
+    </div>
   );
 }

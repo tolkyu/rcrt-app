@@ -1,5 +1,11 @@
 # PROGRESS
 
+## 2026-12-27 — U1 HR assignment slice [POLY-01, D246, D255]
+
+- Head HR and Admin open a lazy HR assignment/reassignment dialog from the candidate stage menu when the current projection grants `ASSIGN`. The scoped assignees API supplies the radio list; the current HR is checked.
+- Confirmation captures the application version, uses a stable retry key and the ordinary assignment API without `handover`. Authority loss and duplicate submissions are blocked. Empty, loading, retry and error states use Ukrainian copy; the shared responsive dialog provides keyboard and mobile controls.
+- Focused dialog and existing panel tests, scoped lint and generated Next.js TypeScript checks passed. Independent review, affected-screen E2E, captures and route-size measurement remain with the orchestrator before acceptance.
+
 ## 2026-12-27 — Polygraph U1 candidate card, first slice [POLY-01, POLY-02, D244, D246, D255, D258]
 
 - Lazy candidate-card panel reads the selected application's B5 projection: state, Kyiv date/time, HR, city, address and permitted directions. Authorized final decisions use the projected result label; protected comments, revisions and files remain for U2.

@@ -22,3 +22,26 @@ export const candidatePolygraphQuery = (
         },
       ),
   });
+
+export const candidatePolygraphAssigneesQuery = (
+  candidateId: string,
+  applicationId: string,
+) =>
+  queryOptions({
+    queryKey: [
+      ...queryKeys.candidatePolygraph(candidateId, applicationId),
+      'assignees',
+    ],
+    retry: retryServerErrors,
+    staleTime: 0,
+    queryFn: ({ signal }) =>
+      apiRequest(
+        `/applications/${encodeURIComponent(applicationId)}/polygraph/assignees`,
+        {
+          schema: async () =>
+            (await import('@/lib/schemas/polygraph')).polygraphAssigneesSchema,
+          signal,
+          background: true,
+        },
+      ),
+  });

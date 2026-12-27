@@ -16,17 +16,21 @@ export function useTakePolygraph(
   vacancyId: string,
   access: PolygraphAccess,
   onDone: () => void,
+  onStale?: () => void,
 ) {
   const client = useQueryClient();
   const { mountedRef, tryLock, release } = useSubmissionLock();
   const [pending, setPending] = useState(false);
-  const [failure, setFailure] = useState<'stale' | 'failed' | null>(null);
+  const [failure, setFailure] = useState<
+    'stale' | 'notEligible' | 'failed' | null
+  >(null);
   const attempts = useRef(createAttemptKeys());
-  const submit = async (expectedVersion: number) => {
+  const submit = async (expectedVersion: number, hrUserId?: string) => {
     if (!access.enabled() || !tryLock()) return;
     const capture = access.capture();
     const current = () => mountedRef.current && capture.isCurrent();
-    const actorId = client.getQueryData<Me>(queryKeys.me())?.user.id;
+    const actorId =
+      hrUserId ?? client.getQueryData<Me>(queryKeys.me())?.user.id;
     if (!actorId) {
       release();
       return;
@@ -51,11 +55,21 @@ export function useTakePolygraph(
     } catch (error) {
       if (error instanceof ApiError && error.status < 500)
         attempts.current.reset();
+      if (
+        current() &&
+        error instanceof ApiError &&
+        [403, 404, 409].includes(error.status)
+      )
+        onStale?.();
       if (current())
         setFailure(
-          error instanceof ApiError && [403, 404, 409].includes(error.status)
-            ? 'stale'
-            : 'failed',
+          error instanceof ApiError &&
+            error.fieldErrors.some(({ code }) => code === 'not_eligible')
+            ? 'notEligible'
+            : error instanceof ApiError &&
+                [403, 404, 409].includes(error.status)
+              ? 'stale'
+              : 'failed',
         );
     } finally {
       refreshApplicationCaches(client, candidateId, vacancyId);
