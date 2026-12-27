@@ -6,7 +6,11 @@
 - Drag and «Перемістити в…» from «Поліграф» to «Офер» give the approved reason, derived from `POLYGRAPH_CONFIRM` in the state machine.
 - Reject, withdraw and move-back dialogs on board and card say «Незавершений поліграф буде скасовано.» while an unfinished attempt exists. The candidate panel needs no change.
 - History rows for all nine polygraph events were already present from B5; U3 adds E2E coverage only.
-- Targeted unit tests (1352), ESLint, Prettier and `tsc --noEmit` passed. Not run: build, `perf:size`, Playwright. Captures 410-411 are registered in the gallery but not generated, so the gallery script fails until QA captures them.
+- Targeted unit tests (1352), ESLint, Prettier and `tsc --noEmit` passed.
+- QA: production build and all route limits passed; board 177922 B of 180000, candidate card 183071 B of 185000.
+- QA: 11 affected specs passed on desktop (91 passed, 2 skipped, 1 one-off failure in the recruiter screening walk; `candidates-pipeline.spec.ts` then passed 16/16 alone) and on mobile (89 passed, 5 skipped).
+- QA fixes in tests only: history event times stay before the fixed clock; the second result row and a Recruiter chip during correction («Очікує висновку») are asserted on real data; the card move-back tests seed an attempt and assert the new line; capture 410 chips scrolls the column into view.
+- Captures 410, 411 and the refreshed 314 move-back-polygraph dialogs are in `screenshots/phase-3` and `screenshots/latest`; the galleries are regenerated.
 
 ## 2026-12-27 — U1 HR assignment slice [POLY-01, D246, D255]
 
