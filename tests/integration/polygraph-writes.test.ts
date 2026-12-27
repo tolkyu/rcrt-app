@@ -924,7 +924,27 @@ describe('no new exposure outside the command [D242, HIST-02]', () => {
               items: history.items.filter((item) => !isApproved(item)),
             };
           },
-          () => listCalendar(ctx(), { from: '2027-01-01', to: '2027-01-31' }),
+          async () => {
+            const calendar = await listCalendar(ctx(), {
+              from: '2027-01-01',
+              to: '2027-01-31',
+            });
+            const isSession = (item: (typeof calendar.items)[number]) =>
+              item.kind === 'POLYGRAPH' && item.applicationId === app.id;
+            const sessions = calendar.items.filter(isSession);
+            expect(sessions).toHaveLength(changed ? 1 : 0);
+            for (const session of sessions)
+              expect(session).toMatchObject({
+                status: 'NO_SHOW_CANDIDATE',
+                startsAt: new Date(FUTURE).toISOString(),
+                place: `${CITY}, ${ADDRESS}`,
+                participants: [{ userId: users.hr.id, role: 'HR' }],
+              });
+            return {
+              ...calendar,
+              items: calendar.items.filter((item) => !isSession(item)),
+            };
+          },
           () => listMyTasks(ctx()),
         ];
         for (const read of reads)

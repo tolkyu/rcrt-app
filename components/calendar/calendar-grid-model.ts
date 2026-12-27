@@ -1,6 +1,6 @@
 import type { CalendarEventItem } from '@/lib/schemas/calendar';
 import { clockTime } from './calendar-format';
-import { endsAt } from './calendar-model';
+import { endsAt, eventIdOf } from './calendar-model';
 import { kyivDate } from '@/lib/kyiv-date';
 
 export const FIRST_HOUR = 8;
@@ -60,7 +60,7 @@ function clusterBlocks(
     : cluster;
   const blocks: GridBlock[] = shown.map((item) => ({
     ...item,
-    id: item.event.interviewId,
+    id: eventIdOf(item.event),
     columns: shownColumns,
   }));
   if (!crowded) return blocks;

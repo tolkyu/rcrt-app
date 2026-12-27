@@ -29,14 +29,17 @@ export function useIcsDownload() {
     attempt.current += 1;
     setFailedId(null);
   }, []);
-  const download = async (interviewId: string) => {
+  const download = async (
+    eventId: string,
+    source: 'interviews' | 'polygraphs' = 'interviews',
+  ) => {
     if (lock.current) return;
     lock.current = true;
-    setBusyId(interviewId);
+    setBusyId(eventId);
     setFailedId(null);
     const current = ++attempt.current;
     try {
-      const response = await fetch(`/api/v1/interviews/${interviewId}/ics`, {
+      const response = await fetch(`/api/v1/${source}/${eventId}/ics`, {
         credentials: 'same-origin',
       });
       if (ACCESS_LOST.has(response.status))
@@ -46,7 +49,7 @@ export function useIcsDownload() {
       if (!response.ok) throw new Error('download refused');
       saveFile(await response.blob());
     } catch {
-      if (attempt.current === current) setFailedId(interviewId);
+      if (attempt.current === current) setFailedId(eventId);
     } finally {
       lock.current = false;
       setBusyId(null);

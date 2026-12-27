@@ -39,7 +39,7 @@ async function CalendarFallback({ view }: { view: string | undefined }) {
   return (
     <div role="status" className="skeleton-delayed">
       <span className="sr-only">{tStates('loading')}</span>
-      <PageHeader title={t('title')} />
+      <PageHeader title={t('title')} subtitle={t('subtitle')} />
       <Skeleton className="mb-3 h-11 w-full max-w-md md:h-10" />
       <Skeleton className="mb-3 h-11 w-32 md:mb-4 md:h-15 md:w-full md:max-w-2xl" />
       {view !== 'week' && <Skeleton className="mb-4 h-14 w-full md:hidden" />}

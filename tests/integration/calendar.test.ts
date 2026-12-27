@@ -6,8 +6,10 @@ import {
   calendarQuerySchema,
   calendarSchema,
   interviewParamsSchema,
+  polygraphParamsSchema,
   type Calendar,
 } from '../../lib/schemas/calendar';
+import { eventIdOf } from '../../components/calendar/calendar-model';
 import * as schema from '../../server/db/schema';
 import { appendEvent } from '../../server/events';
 import { createRouteFactory } from '../../server/http/define-route';
@@ -15,6 +17,7 @@ import { createApiRegistry } from '../../server/http/openapi';
 import {
   interviewCalendarFile,
   listCalendar,
+  polygraphCalendarFile,
 } from '../../server/services/calendar';
 import {
   addApplication,
@@ -90,7 +93,33 @@ function routes(args: Args, identity: Identity | null) {
     },
     (ctx, { params }) => interviewCalendarFile(ctx, params.interviewId),
   );
+  const sessionFileRoute = defineRoute(
+    {
+      method: 'GET',
+      path: '/polygraphs/{polygraphId}/ics',
+      operationId: 'downloadPolygraphCalendar',
+      permission: 'application.read',
+      summary: 'File',
+      tags: ['Calendar'],
+      params: polygraphParamsSchema,
+      response: z.string(),
+      download: { mediaType: 'text/calendar', fileName: 'interview.ics' },
+      errors: [404],
+    },
+    (ctx, { params }) => polygraphCalendarFile(ctx, params.polygraphId),
+  );
   return {
+    async session(polygraphId: string) {
+      const response = await sessionFileRoute(
+        new Request(`${TEST_APP_URL}/api/v1/polygraphs/${polygraphId}/ics`),
+        { params: Promise.resolve({ polygraphId }) },
+      );
+      return {
+        status: response.status,
+        headers: response.headers,
+        text: await response.text(),
+      };
+    },
     async list(query: Record<string, string> = WEEK) {
       const response = await list(
         new Request(
@@ -339,8 +368,7 @@ async function populated(args: Args) {
   };
 }
 
-const idsOf = (body: Calendar | null) =>
-  body?.items.map((item) => item.interviewId).sort();
+const idsOf = (body: Calendar | null) => body?.items.map(eventIdOf).sort();
 
 describe('GET /api/v1/calendar and .ics scope [UI-04, VIS-01, VIS-02, D200-17]', () => {
   it('returns to every role exactly its own interviews and serves the file for the same set', async () => {
@@ -500,9 +528,9 @@ describe('GET /api/v1/calendar and .ics scope [UI-04, VIS-01, VIS-02, D200-17]',
         recruiterSummary: SUMMARY,
       };
       const all = await routes(args, w.admin.identity).list();
-      expect(
-        all.body?.items.filter(({ interviewId }) => interviewId === id),
-      ).toEqual([expected]);
+      expect(all.body?.items.filter((item) => eventIdOf(item) === id)).toEqual([
+        expected,
+      ]);
       for (const person of [w.head, w.teamLead, w.hr, w.headHr]) {
         const { body } = await routes(args, person.identity).list();
         expect(body).toEqual({ items: [expected], truncated: false });
@@ -574,10 +602,7 @@ describe('GET /api/v1/calendar range [UI-04, D200-17]', () => {
         from: day,
         to: day,
       });
-      expect(body?.items.map((item) => item.interviewId)).toEqual([
-        ids[1],
-        ids[2],
-      ]);
+      expect(body?.items.map(eventIdOf)).toEqual([ids[1], ids[2]]);
     });
   });
 
@@ -675,6 +700,317 @@ describe('GET /api/v1/interviews/{interviewId}/ics [UI-04, D200-16]', () => {
       expect(file.status).toBe(200);
       expect(file.text).not.toMatch(/^(LOCATION|URL):/m);
       expect(file.text).toContain('BEGIN:VEVENT');
+    });
+  });
+});
+
+type PolygraphValues = typeof schema.polygraph.$inferInsert;
+
+const SESSION = '2026-11-19T09:00:00Z';
+const PLACE = { city: 'Київ', address: 'вул. Хрещатик, 1' };
+const RESULT_COMMENT = 'Секретний коментар поліграфолога';
+const DIRECTIONS = 'Вхід з двору';
+
+async function sessions(args: Args) {
+  const w = await world(args);
+  const foreignHr = await addUser(args, 'HR', w.otherVertical);
+  const foreignHeadHr = await addUser(args, 'HEAD_HR', w.otherVertical);
+  const session = async (
+    applicationId: string,
+    values: Partial<PolygraphValues> = {},
+  ) => {
+    const [row] = await args.ctx.db
+      .insert(schema.polygraph)
+      .values({
+        applicationId,
+        attemptNo: 1,
+        status: 'SCHEDULED',
+        hrUserId: w.hr.id,
+        scheduledAt: new Date(SESSION),
+        directions: DIRECTIONS,
+        ...PLACE,
+        ...values,
+      })
+      .returning({ id: schema.polygraph.id });
+    return row!.id;
+  };
+  const atPolygraph = () => w.place('POLYGRAPH', 5);
+  return { ...w, foreignHr, foreignHeadHr, session, atPolygraph };
+}
+
+const sessionsOf = (body: Calendar | null) =>
+  body?.items.filter((item) => item.kind === 'POLYGRAPH') ?? [];
+
+describe('polygraph sessions in the calendar [UI-04, D249, D253, VIS-01]', () => {
+  it('gives each role only the sessions of the applications it reads, on the list and the file', async () => {
+    await fixture.run(async (args) => {
+      const w = await sessions(args);
+      const own = await w.session((await w.atPolygraph()).id);
+      const foreign = await w.session(
+        (
+          await w.place('POLYGRAPH', 5, {
+            foreign: true,
+            ownerId: w.colleague.id,
+            vacancyId: w.foreignVacancy,
+            teamLeadId: w.foreignLead.id,
+          })
+        ).id,
+        { hrUserId: w.foreignHr.id },
+      );
+      const cases: [string, Identity, string[]][] = [
+        ['admin', w.admin.identity, [own, foreign]],
+        ['head recruiter', w.head.identity, [own]],
+        ['owner recruiter', args.identity, [own]],
+        ['recruiter without the candidate', w.colleague.identity, []],
+        ['team lead', w.teamLead.identity, [own]],
+        ['another team lead', w.otherTeamLead.identity, []],
+        ['head hr', w.headHr.identity, [own]],
+        ['hr', w.hr.identity, [own]],
+        ['head hr of another vertical', w.foreignHeadHr.identity, [foreign]],
+        ['hr of another vertical', w.foreignHr.identity, [foreign]],
+        ['foreign head recruiter', w.foreignHead.identity, [foreign]],
+        ['foreign team lead', w.foreignLead.identity, [foreign]],
+      ];
+      for (const [name, identity, expected] of cases) {
+        const route = routes(args, identity);
+        const { status, body } = await route.list();
+        expect(status, name).toBe(200);
+        expect(sessionsOf(body).map(eventIdOf).sort(), name).toEqual(
+          [...expected].sort(),
+        );
+        for (const id of [own, foreign]) {
+          const file = await route.session(id);
+          expect(file.status, `${name} ${id}`).toBe(
+            expected.includes(id) ? 200 : 404,
+          );
+        }
+      }
+      for (const [identity, status] of [
+        [w.finance.identity, 404],
+        [null, 401],
+      ] as const) {
+        const route = routes(args, identity);
+        expect((await route.list()).status).toBe(status);
+        expect((await route.session(own)).status).toBe(status);
+      }
+    });
+  });
+
+  it('unites the scopes of two roles in different verticals', async () => {
+    await fixture.run(async (args) => {
+      const w = await sessions(args);
+      const person = await addUser(args, 'HR', w.verticalId);
+      await args.ctx.db.insert(schema.userRole).values({
+        userId: person.id,
+        role: 'RECRUITER',
+        verticalId: w.otherVertical,
+      });
+      const asHr = await w.session((await w.atPolygraph()).id);
+      const foreignPlace = (ownerId: string) =>
+        w.place('POLYGRAPH', 5, {
+          foreign: true,
+          ownerId,
+          vacancyId: w.foreignVacancy,
+          teamLeadId: w.foreignLead.id,
+        });
+      const asRecruiter = await w.session((await foreignPlace(person.id)).id, {
+        hrUserId: w.foreignHr.id,
+      });
+      const hidden = await w.session((await foreignPlace(w.colleague.id)).id, {
+        hrUserId: w.foreignHr.id,
+      });
+      const early = await w.session(
+        (await w.place('TL_INTERVIEW', 4, { ownerId: w.colleague.id })).id,
+      );
+      const route = routes(args, person.identity);
+      const { body } = await route.list();
+      expect(sessionsOf(body).map(eventIdOf).sort()).toEqual(
+        [asHr, asRecruiter].sort(),
+      );
+      for (const id of [hidden, early])
+        expect((await route.session(id)).status).toBe(404);
+    });
+  });
+
+  it('shows a neutral state for every finished attempt and hides the rest', async () => {
+    await fixture.run(async (args) => {
+      const w = await sessions(args);
+      const expected = new Map<string, string>();
+      for (const [status, state] of [
+        ['SCHEDULED', 'SCHEDULED'],
+        ['NO_SHOW', 'NO_SHOW_CANDIDATE'],
+        ['PENDING_REVIEW', 'COMPLETED'],
+        ['RESULT_RETURNED', 'COMPLETED'],
+        ['PASSED', 'COMPLETED'],
+        ['FAILED', 'COMPLETED'],
+        ['NOT_CONFIRMED', 'COMPLETED'],
+      ] as const)
+        expected.set(
+          await w.session((await w.atPolygraph()).id, {
+            status,
+            reviewComment: RESULT_COMMENT,
+            noShowComment: RESULT_COMMENT,
+          }),
+          state,
+        );
+      const hidden = [
+        await w.session((await w.atPolygraph()).id, {
+          status: 'CANCELLED',
+          cancelledAt: new Date(SESSION),
+        }),
+        await w.session((await w.atPolygraph()).id, {
+          status: 'ASSIGNED',
+          scheduledAt: null,
+        }),
+        await w.session((await w.atPolygraph()).id, {
+          status: 'UNASSIGNED',
+          hrUserId: null,
+          scheduledAt: null,
+        }),
+      ];
+      const removed = await w.atPolygraph();
+      hidden.push(await w.session(removed.id));
+      await args.ctx.db
+        .update(schema.candidate)
+        .set({
+          deletedAt: args.ctx.clock.now(),
+          deletedBy: w.head.id,
+          deleteReason: 'Запит',
+        })
+        .where(eq(schema.candidate.id, removed.candidateId));
+      for (const identity of [
+        args.identity,
+        w.head.identity,
+        w.teamLead.identity,
+        w.hr.identity,
+        w.headHr.identity,
+        w.admin.identity,
+      ]) {
+        const route = routes(args, identity);
+        const { body, text } = await route.list();
+        const seen = new Map(
+          sessionsOf(body).map((item) => [eventIdOf(item), item.status]),
+        );
+        for (const [id, state] of expected) expect(seen.get(id)).toBe(state);
+        for (const id of hidden) {
+          expect(seen.has(id)).toBe(false);
+          expect((await route.session(id)).status).toBe(404);
+        }
+        const files = await Promise.all(
+          [...expected.keys()].map((id) => route.session(id)),
+        );
+        for (const content of [text, ...files.map((file) => file.text)])
+          for (const secret of [
+            RESULT_COMMENT,
+            DIRECTIONS,
+            EMAIL,
+            PHONE,
+            'PASS',
+            'FAIL',
+            'CONFIRMED',
+            'RETURNED',
+            'REVIEW',
+          ])
+            expect(content, secret).not.toContain(secret);
+      }
+    });
+  });
+
+  it('gives the session its field set and moves it with a new date', async () => {
+    await fixture.run(async (args) => {
+      const w = await sessions(args);
+      const application = await w.atPolygraph();
+      const id = await w.session(application.id);
+      const route = routes(args, args.identity);
+      const expected = {
+        polygraphId: id,
+        applicationId: application.id,
+        candidateId: application.candidateId,
+        candidateName: 'Катерина Бойко',
+        kind: 'POLYGRAPH',
+        status: 'SCHEDULED',
+        reschedulePending: false,
+        startsAt: '2026-11-19T09:00:00.000Z',
+        durationMinutes: 60,
+        meetUrl: null,
+        recruiterSummary: null,
+        place: 'Київ, вул. Хрещатик, 1',
+        vacancy: {
+          id: w.ownVacancy,
+          title: 'Медіабаєр — Facebook',
+          workFormat: 'REMOTE',
+        },
+        vertical: { id: w.verticalId, name: `Вертикаль ${w.verticalId}` },
+        participants: [
+          {
+            userId: w.hr.id,
+            name: 'Користувач HR',
+            role: 'HR',
+            organiser: false,
+          },
+        ],
+      };
+      expect((await route.list()).body?.items).toEqual([expected]);
+      await args.ctx.db
+        .update(schema.polygraph)
+        .set({
+          scheduledAt: new Date('2026-11-25T09:00:00Z'),
+          rescheduledAt: new Date('2026-11-18T08:00:00Z'),
+        })
+        .where(eq(schema.polygraph.id, id));
+      expect((await route.list()).body?.items).toEqual([]);
+      const next = await route.list({ from: '2026-11-23', to: '2026-11-29' });
+      expect(next.body?.items.map(eventIdOf)).toEqual([id]);
+      const file = await route.session(id.toUpperCase());
+      expect(file.status).toBe(200);
+      expect(file.headers.get('content-type')).toBe(
+        'text/calendar; charset=utf-8',
+      );
+      expect(file.headers.get('cache-control')).toBe('private, no-store');
+      const lines = file.text.replaceAll('\r\n ', '').split('\r\n');
+      expect(lines).toEqual(
+        expect.arrayContaining([
+          `UID:${id}`,
+          `SEQUENCE:${Date.parse('2026-11-18T08:00:00Z') / 1000}`,
+          'DTSTART:20261125T090000Z',
+          'DTEND:20261125T100000Z',
+          'SUMMARY:Поліграф: Катерина Бойко\\, Медіабаєр — Facebook',
+          'LOCATION:Київ\\, вул. Хрещатик\\, 1',
+        ]),
+      );
+      expect(file.text).not.toContain('URL:');
+      expect(file.text).not.toContain('ATTENDEE');
+    });
+  });
+
+  it('orders interviews and sessions together and cuts Kyiv days at a clock change', async () => {
+    await fixture.run(async (args) => {
+      const w = await sessions(args);
+      const application = await w.atPolygraph();
+      const inside: string[] = [];
+      for (const instant of [
+        '2027-03-27T21:59:59Z',
+        '2027-03-27T22:00:00Z',
+        '2027-03-28T20:59:59Z',
+        '2027-03-28T21:00:00Z',
+      ])
+        inside.push(
+          await w.session((await w.atPolygraph()).id, {
+            scheduledAt: new Date(instant),
+          }),
+        );
+      const meeting = await w.meet(application.id, {
+        scheduledAt: new Date('2027-03-28T09:00:00Z'),
+      });
+      const { body } = await routes(args, w.head.identity).list({
+        from: '2027-03-28',
+        to: '2027-03-28',
+      });
+      expect(body?.items.map(eventIdOf)).toEqual([
+        inside[1],
+        meeting,
+        inside[2],
+      ]);
     });
   });
 });

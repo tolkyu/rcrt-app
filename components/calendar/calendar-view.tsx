@@ -34,6 +34,7 @@ import {
   candidateHref,
   canJoin,
   clampDay,
+  eventIdOf,
   eventsByDay,
   filterEvents,
   hasFilters,
@@ -180,8 +181,14 @@ export function CalendarView({
   const ics = useIcsDownload();
   const clearDownload = ics.clear;
   useEffect(() => clearDownload(), [url.event, week.from, clearDownload]);
-  const active = items.find((item) => item.interviewId === url.event);
-  usePanelFocus(active?.interviewId, url.event);
+  const active = items.find((item) => eventIdOf(item) === url.event);
+  const activeId = active && eventIdOf(active);
+  usePanelFocus(activeId, url.event);
+  const download = (event: CalendarEventItem) =>
+    void ics.download(
+      eventIdOf(event),
+      event.kind === 'POLYGRAPH' ? 'polygraphs' : 'interviews',
+    );
   const open = useCallback((event: string) => navigateCalendar({ event }), []);
   const showDay = useCallback(
     (date: string) => navigateCalendar({ view: 'day', date }, 'pushState'),
@@ -206,7 +213,7 @@ export function CalendarView({
     {
       id: 'ics',
       label: t('panel.addToCalendar'),
-      onSelect: () => void ics.download(event.interviewId),
+      onSelect: () => download(event),
     },
     {
       id: 'card',
@@ -221,9 +228,9 @@ export function CalendarView({
     event: active,
     day: kyivDate(new Date(active.startsAt)),
     now,
-    busy: ics.busyId === active.interviewId,
-    failed: ics.failedId === active.interviewId,
-    onDownload: () => void ics.download(active.interviewId),
+    busy: ics.busyId === activeId,
+    failed: ics.failedId === activeId,
+    onDownload: () => download(active),
     onClose: close,
   };
   const only = (className: string) => (auto ? className : undefined);
@@ -239,7 +246,7 @@ export function CalendarView({
                 days={week.days}
                 byDay={byDay}
                 selected={selected}
-                openId={active?.interviewId}
+                openId={activeId}
                 filtered={filtered}
                 actionsOf={actionsOf}
                 onOpen={open}
@@ -257,7 +264,7 @@ export function CalendarView({
                 today={today}
                 focusDay={selected}
                 now={hydrated ? now : undefined}
-                openId={active?.interviewId}
+                openId={activeId}
                 dialog={!docked}
                 emptyText={filtered ? t('emptyFiltered') : emptyGrid}
                 onOpen={open}
@@ -298,6 +305,7 @@ export function CalendarView({
     <>
       <PageHeader
         title={t('title')}
+        subtitle={t('subtitle')}
         actions={
           <Button
             variant="outline"
@@ -381,7 +389,7 @@ export function CalendarView({
       )}
       {hydrated && !docked && panelProps && (
         <LoadBoundary
-          key={panelProps.event.interviewId}
+          key={eventIdOf(panelProps.event)}
           fallback={<CalendarChunkFailed />}
         >
           <Suspense fallback={null}>
@@ -407,7 +415,7 @@ export function CalendarView({
           >
             {docked && panelProps ? (
               <LoadBoundary
-                key={panelProps.event.interviewId}
+                key={eventIdOf(panelProps.event)}
                 fallback={<CalendarChunkFailed />}
               >
                 <Suspense fallback={<Skeleton className="size-full" />}>

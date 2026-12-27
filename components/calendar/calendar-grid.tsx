@@ -30,7 +30,7 @@ import {
   type GridBlock,
 } from './calendar-grid-model';
 import { KIND_STYLE } from './calendar-kind';
-import { endsAt, eventState, isMuted } from './calendar-model';
+import { endsAt, eventIdOf, eventState, isMuted } from './calendar-model';
 import { GRID_HEIGHT } from './calendar-skeleton';
 
 const hourLabel = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
@@ -145,7 +145,7 @@ const GridItem = memo(function GridItem({
   open: boolean;
   onFocus: (id: string) => void;
   onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => void;
-  onOpen: (interviewId: string) => void;
+  onOpen: (eventId: string) => void;
   onShowDay: (day: string) => void;
 }) {
   const t = useTranslations('calendar');
@@ -196,7 +196,7 @@ const GridItem = memo(function GridItem({
     <li className="absolute p-px" style={position(block, first)}>
       <button
         {...common}
-        data-calendar-event={event.interviewId}
+        data-calendar-event={eventIdOf(event)}
         data-muted={muted || undefined}
         aria-current={open || undefined}
         aria-haspopup={dialog ? 'dialog' : undefined}
@@ -209,7 +209,7 @@ const GridItem = memo(function GridItem({
           muted ? 'bg-surface-subtle text-muted-foreground' : style.tile,
           open && 'ring-brand ring-2',
         )}
-        onClick={() => onOpen(event.interviewId)}
+        onClick={() => onOpen(eventIdOf(event))}
       >
         <span className="sr-only">{name}</span>
         <span
@@ -261,7 +261,7 @@ export function CalendarGrid({
   openId: string | undefined;
   dialog: boolean;
   emptyText: string;
-  onOpen: (interviewId: string) => void;
+  onOpen: (eventId: string) => void;
   onClose: () => void;
   onShowDay: (day: string) => void;
 }) {
@@ -428,7 +428,10 @@ export function CalendarGrid({
                     single={single}
                     dialog={dialog}
                     tabStop={block.id === tabStop}
-                    open={block.event?.interviewId === openId}
+                    open={
+                      block.event !== undefined &&
+                      eventIdOf(block.event) === openId
+                    }
                     onFocus={setFocused}
                     onKeyDown={onKeyDown}
                     onOpen={onOpen}

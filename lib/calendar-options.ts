@@ -1,3 +1,6 @@
+import { INTERVIEW_KINDS } from './interview-options';
+
+export const CALENDAR_KINDS = [...INTERVIEW_KINDS, 'POLYGRAPH'] as const;
 export const CALENDAR_MAX_DAYS = 42;
 export const CALENDAR_ROW_CAP = 500;
 export const CALENDAR_DATE_MIN = '2000-01-01';

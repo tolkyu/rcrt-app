@@ -34,33 +34,50 @@ export const calendarParticipantSchema = z
   .strictObject({
     userId: z.uuid(),
     name: z.string(),
-    role: z.enum(['RECRUITER', 'TEAM_LEAD']).nullable(),
+    role: z.enum(['RECRUITER', 'TEAM_LEAD', 'HR']).nullable(),
     organiser: z.boolean(),
   })
   .meta({ id: 'CalendarParticipant' });
 export type CalendarParticipant = z.output<typeof calendarParticipantSchema>;
 
+const eventShape = {
+  applicationId: z.uuid(),
+  candidateId: z.uuid(),
+  candidateName: z.string(),
+  startsAt: z.iso.datetime(),
+  durationMinutes: z.number().int(),
+  vacancy: z.strictObject({
+    id: z.uuid(),
+    title: z.string(),
+    workFormat: z.enum(['REMOTE', 'OFFICE', 'HYBRID']).nullable(),
+  }),
+  vertical: z.strictObject({ id: z.uuid(), name: z.string() }),
+  participants: z.array(calendarParticipantSchema),
+};
+
+const interviewEventSchema = z.strictObject({
+  ...eventShape,
+  interviewId: z.uuid(),
+  kind: z.enum(INTERVIEW_KINDS),
+  status: z.enum(INTERVIEW_STATUSES).exclude(['CANCELLED']),
+  reschedulePending: z.boolean(),
+  meetUrl: z.string().nullable(),
+  recruiterSummary: z.string().nullable(),
+});
+
+const polygraphEventSchema = z.strictObject({
+  ...eventShape,
+  polygraphId: z.uuid(),
+  kind: z.literal('POLYGRAPH'),
+  status: z.enum(['SCHEDULED', 'NO_SHOW_CANDIDATE', 'COMPLETED']),
+  reschedulePending: z.literal(false),
+  meetUrl: z.null(),
+  recruiterSummary: z.null(),
+  place: z.string().nullable(),
+});
+
 export const calendarEventSchema = z
-  .strictObject({
-    interviewId: z.uuid(),
-    applicationId: z.uuid(),
-    candidateId: z.uuid(),
-    candidateName: z.string(),
-    kind: z.enum(INTERVIEW_KINDS),
-    status: z.enum(INTERVIEW_STATUSES).exclude(['CANCELLED']),
-    reschedulePending: z.boolean(),
-    startsAt: z.iso.datetime(),
-    durationMinutes: z.number().int(),
-    meetUrl: z.string().nullable(),
-    vacancy: z.strictObject({
-      id: z.uuid(),
-      title: z.string(),
-      workFormat: z.enum(['REMOTE', 'OFFICE', 'HYBRID']).nullable(),
-    }),
-    vertical: z.strictObject({ id: z.uuid(), name: z.string() }),
-    participants: z.array(calendarParticipantSchema),
-    recruiterSummary: z.string().nullable(),
-  })
+  .discriminatedUnion('kind', [interviewEventSchema, polygraphEventSchema])
   .meta({ id: 'CalendarEvent' });
 export type CalendarEventItem = z.output<typeof calendarEventSchema>;
 
@@ -73,3 +90,4 @@ export const calendarSchema = z
 export type Calendar = z.output<typeof calendarSchema>;
 
 export const interviewParamsSchema = z.strictObject({ interviewId: z.uuid() });
+export const polygraphParamsSchema = z.strictObject({ polygraphId: z.uuid() });

@@ -1,4 +1,5 @@
 import { createTranslator } from 'use-intl/core';
+import { POLYGRAPH_DURATION_MINUTES } from '@/lib/polygraph-options';
 import { LINE_BREAKING_CHARS } from '@/lib/visible-text';
 import messages from '@/messages/uk.json';
 
@@ -56,8 +57,17 @@ type StaffEvent = Omit<CalendarEvent, 'meetUrl'> & {
   readonly meetUrl: string | null;
 };
 
-function calendar(summary: string, event: StaffEvent): string {
-  const meet = event.meetUrl?.replace(controls, '');
+interface Entry {
+  readonly uid: string;
+  readonly revision: number;
+  readonly startsAt: Date;
+  readonly durationMinutes: number;
+  readonly issuedAt: Date;
+  readonly location: string | null;
+  readonly url: string | null;
+}
+
+function calendar(summary: string, event: Entry): string {
   const end = new Date(
     event.startsAt.getTime() + event.durationMinutes * MINUTE,
   );
@@ -67,13 +77,14 @@ function calendar(summary: string, event: StaffEvent): string {
     'PRODID:-//Hiring//Interview//UK',
     'CALSCALE:GREGORIAN',
     'BEGIN:VEVENT',
-    `UID:${text(event.interviewId)}`,
+    `UID:${text(event.uid)}`,
     `SEQUENCE:${event.revision}`,
     `DTSTAMP:${utc(event.issuedAt)}`,
     `DTSTART:${utc(event.startsAt)}`,
     `DTEND:${utc(end)}`,
     `SUMMARY:${text(summary)}`,
-    ...(meet ? [`LOCATION:${text(meet)}`, `URL:${meet}`] : []),
+    ...(event.location ? [`LOCATION:${text(event.location)}`] : []),
+    ...(event.url ? [`URL:${event.url}`] : []),
     'END:VEVENT',
     'END:VCALENDAR',
   ]
@@ -87,11 +98,38 @@ export function staffCalendar(
     readonly vacancyTitle: string;
   },
 ): string {
+  const meet = event.meetUrl?.replace(controls, '') || null;
   return calendar(
     t('staffSummary', {
       candidate: event.candidateName,
       vacancy: event.vacancyTitle,
     }),
-    event,
+    { ...event, uid: event.interviewId, location: meet, url: meet },
+  );
+}
+
+export function polygraphCalendar(event: {
+  readonly polygraphId: string;
+  readonly revision: number;
+  readonly startsAt: Date;
+  readonly issuedAt: Date;
+  readonly place: string | null;
+  readonly candidateName: string;
+  readonly vacancyTitle: string;
+}): string {
+  return calendar(
+    t('polygraphSummary', {
+      candidate: event.candidateName,
+      vacancy: event.vacancyTitle,
+    }),
+    {
+      uid: event.polygraphId,
+      revision: event.revision,
+      startsAt: event.startsAt,
+      durationMinutes: POLYGRAPH_DURATION_MINUTES,
+      issuedAt: event.issuedAt,
+      location: event.place,
+      url: null,
+    },
   );
 }
