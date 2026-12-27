@@ -435,7 +435,7 @@ describe('no-show on the card [POLY-02, D255]', () => {
     fireEvent.click(screen.getByRole('button', { name: noShow }));
     expect(await screen.findByText(copy.states.NEEDS_NEW_TIME)).toBeTruthy();
     expect(
-      screen.getByText(copy.noShowComment.replace('{comment}', 'Не прийшов')),
+      screen.getByText(copy.commentLine.replace('{comment}', 'Не прийшов')),
     ).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByRole('button', { name: noShow })).toBeNull();
@@ -464,6 +464,7 @@ function mountBlock(data: PolygraphPlanningRead, telegram?: string) {
         candidateId: id,
         applicationId: id,
         vacancyId: id,
+        candidateName: 'Кандидат',
         version: 3,
         telegram,
         access: context.access,

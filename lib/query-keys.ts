@@ -112,6 +112,7 @@ export const queryKeys = {
   applicationBoard: (filters: BoardFilters) =>
     ['applications', 'board', filters] as const,
   tasksMe: () => ['tasks', 'me'] as const,
+  polygraphQueue: () => ['tasks', 'me', 'polygraph-queue'] as const,
   calendarAll: () => ['calendar'] as const,
   calendar: (from: string, to: string) => ['calendar', from, to] as const,
   timelineApplication: (id: string) =>

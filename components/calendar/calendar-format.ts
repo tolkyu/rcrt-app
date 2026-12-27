@@ -48,3 +48,12 @@ export const clockTime = (instant: number | string) =>
 
 export const timeRange = (start: string, end: number, gap = '') =>
   `${clockTime(start)}${gap}–${gap}${clockTime(end)}`;
+
+export const toolbarTitle = (
+  selected: string,
+  days: readonly string[],
+  single: boolean,
+) =>
+  single
+    ? { text: dayTitle(selected).slice(0, -5), year: selected.slice(0, 4) }
+    : rangeTitle(days[0]!, days[6]!);

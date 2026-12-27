@@ -33,3 +33,28 @@ export function polygraphState(
     ? 'SCHEDULED'
     : 'AWAITING_RESULT';
 }
+
+export function polygraphCalendarStatus(
+  status: PolygraphStatus,
+): 'SCHEDULED' | 'NO_SHOW_CANDIDATE' | 'COMPLETED' {
+  switch (status) {
+    case 'SCHEDULED':
+      return 'SCHEDULED';
+    case 'NO_SHOW':
+      return 'NO_SHOW_CANDIDATE';
+    case 'PENDING_REVIEW':
+    case 'RESULT_RETURNED':
+    case 'PASSED':
+    case 'FAILED':
+    case 'NOT_CONFIRMED':
+      return 'COMPLETED';
+    case 'UNASSIGNED':
+    case 'ASSIGNED':
+    case 'CANCELLED':
+      throw new Error('Polygraph attempt has no calendar event');
+    default: {
+      const unknown: never = status;
+      return unknown;
+    }
+  }
+}

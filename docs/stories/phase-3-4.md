@@ -317,6 +317,8 @@ As an **HR** or **Head HR**, I want to see what waits for me, so that no candida
 - Sort: by session time, then by date of entry to «Поліграф». Each row opens the card. 30 rows, then «Показати ще».
 - Empty queue and no candidate at «Поліграф» → «Немає кандидатів на етапі поліграфа».
 - Head HR queue empty while candidates are at «Поліграф» (sessions scheduled, nothing to check) → «Немає результатів на перевірку» (D256).
+- HR queue empty while other HR hold candidates at «Поліграф» in the vertical → «Немає поліграфів, призначених вам» (D262).
+- A user who is HR or Head HR and also Recruiter or Team Lead lands on «Головна» (D262).
 - Tasks have no inline buttons and no «Прострочено».
 
 | Task                                      | For         | Appears                           | Goes away               |

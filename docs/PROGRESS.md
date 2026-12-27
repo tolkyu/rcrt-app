@@ -24,6 +24,48 @@
 | Марко Лук’яненко  | Passed, stage «Офер», PDF                     | `hr@demo` or `head.hr@demo`                       |
 | Поліна Мартиненко | Cancelled: withdrawn with a scheduled session | `recruiter1.gambling@demo` or `hr@demo`           |
 
+## 2026-12-27 — U2 polygraph result and review [POLY-03, POLY-04, POLY-05, D183, D245, D254]
+
+- Card: HR enters the result (PDF, outcome, comment) with upload progress, cancel and retry, and corrects a returned one with or without a new file. Head HR and Admin confirm, refuse, return, order a retake and reject with «Поліграф не пройдено» in the existing close dialog. Earlier attempts and PDFs are listed for the roles the server projection allows.
+- Every control follows the server actions; ordinary readers get no outcome before the decision, no comment and no file row. The signed URL is requested on click and opens in a new tab.
+- The CV upload and the polygraph upload share `lib/signed-upload.ts`. No server change.
+- Validation: units of candidates, i18n, polygraph and authz (122 files, 4636 tests), ESLint, Prettier, `tsc --noEmit`. E2E `candidate-polygraph-result.spec.ts` and the build ran in QA, see below.
+- Review fixes: a stale upload refreshes the card; a failed or wrong replacement blocks save; a saved file shows date and author (`recordedByName`, restricted readers only; OpenAPI, Postman, ADR-028); a dialog closes when the read no longer grants its action; comment labels and the rejection toast follow D261.
+- Review validation: polygraph integration on a disposable PostgreSQL 17 (10 files, 391 tests); two cancellation assertions in `polygraph-routes.test.ts` of the earlier slice were repaired.
+- QA (production build, stack `hris-recruiting-u1`): build and all route limits passed; candidate card 184.57 kB of 185, board 178.10 kB of 180.
+- QA E2E: polygraph specs 17/17 mobile and 15 desktop plus the two new tests; card, close, pipeline, late-stage and board set 95 passed and 2 skipped on desktop, 92 passed and 5 skipped on mobile; polygraph settings 16/16; result, close and no-show rerun after the fix 36/36 (both viewports).
+- QA real storage: progress, cancel, offline and retry, renamed non-PDF, file over 15 MB, signed URL returns the same PDF, role reads and file URLs, confirm on on-hold and filled vacancy, return, replaced file, rejection, 320 and 390 px. Newman `Polygraph` folder: 78 requests, 436 assertions, 0 failed. OpenAPI and Postman regenerate without drift.
+- QA fix: after a rejection because of the polygraph the focus went to the candidate name; it now goes to the block status (design §0). Unit and E2E tests added.
+- Captures 413 (result dialog), 414 (confirm dialog), 415 (earlier attempt) on desktop and phone, light and dark; 407 desktop refreshed (new «Внести результат» button).
+- Gap: design §11 also lists captures of the uploading, uploaded, returned and retake states, and uses 414 and 415 for the home queue and calendar; renumber before those slices.
+- Gap: the label of the reserved rejection reason comes from `messages/uk.json`, not from the reason directory.
+
+## 2026-12-27 — Polygraph T1: HR screen and «Мої задачі» [UI-01, D88, D91, D208, D252, D256]
+
+- HR and Head HR land on «Головна»; six polygraph task types; queue block with `GET /api/v1/polygraph/queue` (30 rows, keyset cursor). Vertical HR and Head HR grants only. No migration.
+- Perf seed, best of 3: tasks HR 3.7 ms, Head HR 12.6 ms; queue HR 6.9 ms, Head HR 5.5 ms; no sequential scan of `application` or `polygraph`.
+- QA (2026-12-28): E2E `home-tasks`, `profile`, `dashboard-kpi`, `shell-navigation`, `shell` 98 passed, 2 skipped (desktop and mobile); `home-tasks-link` 5 passed, 1 skipped; `settings-verticals` 8 passed (desktop project only).
+- QA: production build and all route limits passed; `/home` 159.12 kB of 180. Newman: folder «Tasks» and the queue requests of «Polygraph», 10 requests, 52 assertions passed; the write requests of «Polygraph» run in CI only.
+- QA in the browser: landing, take and schedule with refresh after return, live update in a second session, three empty texts, 37-row queue, 320 and 390 px passed.
+- QA fix: the lazy queue chunk moved the KPI cards on a phone after client navigation (CLS 0.17 with a long queue, 0 after the static import). Test fix: the landing test waited for a control that HR «Головна» does not always have.
+- QA: captures 416 are in `screenshots/phase-3` and `screenshots/latest`; the galleries are regenerated. Older home and profile captures do not show «Календар» in the navigation; this slice did not change them.
+- Open (UX): a queue row of an assigned attempt without time reads «Не призначено · {HR}», as UX §7 and the card state say.
+- Review fixes: an impossible cursor date is 400; an HR with nothing assigned reads «Немає поліграфів, призначених вам» (D262); landing of a two-role user stays «Головна» (D262).
+- Decided by the coordinator: Admin has no queue (UX §7); tasks without a session sort by entry to the stage.
+
+## 2026-12-27 — Polygraph C1 calendar and .ics [UI-04, D249, D253, D242, D258]
+
+- `GET /calendar` adds polygraph sessions in the same statement (`UNION ALL`); the server scope is the interview scope. New `GET /polygraphs/{polygraphId}/ics`. No migration: `polygraph_scheduled_idx` serves the range.
+- Review round: participants are the HR and the active Head HR of the vertical (D260); the list statement limits a narrow union before it reads the columns; the session file is `polygraph.ics`.
+- Checked: unit tests, calendar and calendar-plan integration tests on PostgreSQL 17, tsc, eslint, prettier.
+- QA: production build passed; `/calendar` 164.69 kB of 180 (first load 144 kB).
+- QA: `calendar.spec` 26 passed, 6 skipped by viewport; `calendar-screens` and `shell-navigation` 32 passed; `candidates-interview-dialogs` 16 passed (desktop and mobile). Newman folder Calendar: 11 requests, 63 assertions, 0 failed.
+- QA: browser checks passed for D260 participants, the recruiter filter, neutral muted states, a Crypto-only HR (no rows, `.ics` 404) and the file name `polygraph.ics`.
+- QA fixes: the server skeleton toolbar takes the real toolbar height; the phone week and day grids end above the bottom bar; at 320 px the view switch stays in the header row; the hour column no longer scrolls away on a phone week (older defect). Skeleton and content positions match at 1440, 1024, 768, 390, 360 and 320 px.
+- QA: captures 409 (32) and 313 (132) regenerated and looked at.
+- Gaps: at 1440x900 the page still scrolls 38 px (bottom padding, same as before); at 320x700, in the 360x780 day view and at 1024x768 with a wrapped toolbar the grid minimum or offset goes below the fold; at 1280 px and wider the skeleton grid has no side-panel column.
+- A browser tab loaded before this change rejects a period that holds a session until it is reloaded.
+
 ## 2026-12-27 — U1 polygraph cancellation text [POLY-02, D244]
 
 - Card: after reject, withdraw or move back of a future session, the actor gets «Повідомте кандидата» (approved §7 text). State is in memory only. A move back that removes access shows it in a dialog that outlives the card; closing it opens the candidate list.

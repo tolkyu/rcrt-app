@@ -42,17 +42,17 @@ Reference: `reference/06-calendar.webp`. Adoption: A-09, A-16, A-24, A-25, A-26,
 - **Only pipeline events** (A-16): Скринінг, Співбесіда з тімлідом, Поліграф (from 3.4). No manual events, no «Підключити календар» in v1 (✅ A-09: post-launch).
 - **Details panel footer in 3.2 (every role that sees the event):** «Приєднатися» (only with a link, until the end) · «Додати в календар» (`.ics`) · «Відкрити картку». No other controls, no `⋯`. TL never sees candidate phone/email.
 - **Notes:** the panel shows existing data only (recruiter summary for TL, A-26).
-- **Subtitle:** «Усі події: скринінги, співбесіди та поліграфи» is shown from 3.4; hidden in 3.2.
+- **Subtitle:** «Усі події: скринінги, співбесіди та поліграфи» is shown from 3.4.
 
 **Later phases (kept from D64, not in 3.2):** panel footer by role: TL «Перенести» (D-06) · «Внести результат» (D-05); Recruiter «Підтвердити час» (D-07) · «Неявка» (D-08); HR «Внести результат» (D-10) for polygraph. Polygraph events show the place instead of Meet. In 3.2 these actions live on the card and in «Мої задачі».
 
 ## Filters (3.2)
 
-| Filter      | Options                                                         | Note                          |
-| ----------- | --------------------------------------------------------------- | ----------------------------- |
-| «Тип події» | «Усі типи», «Скринінг», «Співбесіда»                            | «Поліграф» from 3.4           |
-| «Вертикаль» | «Усі мої вертикалі», each vertical                              | hidden when the user has one  |
-| «Учасник»   | «Усі учасники», recruiters and Team Leads present in the period | never widens the server scope |
+| Filter      | Options                                                                                                       | Note                                                                                   |
+| ----------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| «Тип події» | «Усі типи», «Скринінг», «Співбесіда»                                                                          | «Поліграф» from 3.4                                                                    |
+| «Вертикаль» | «Усі мої вертикалі», each vertical                                                                            | hidden when the user has one                                                           |
+| «Учасник»   | «Усі учасники», recruiters, Team Leads, and for «Поліграф» its HR-менеджер and Head HR, present in the period | never widens the server scope; a recruiter or Team Lead choice hides polygraphs (D260) |
 
 - URL-synced with view and date. «Скинути фільтри» (existing) when any is set.
 - Filtered empty: «Подій за цим фільтром немає.» (existing `candidates` history text).

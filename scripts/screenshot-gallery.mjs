@@ -2762,6 +2762,40 @@ const groups3 = [
     ],
   },
   {
+    screen: 'Головна HR: поліграф і задачі',
+    role: 'HR-менеджер',
+    roles: ['HR-менеджер'],
+    states: [
+      {
+        file: '416-hr-home-tasks-with-tasks',
+        dir: 'phase-3',
+        heading: 'Черга поліграфа та мої задачі',
+      },
+      {
+        file: '416-hr-home-tasks-queue-empty',
+        dir: 'phase-3',
+        heading: 'Немає поліграфів, призначених вам',
+      },
+    ],
+  },
+  {
+    screen: 'Головна керівника HR: поліграф і задачі',
+    role: 'Керівник HR',
+    roles: ['Керівник HR'],
+    states: [
+      {
+        file: '416-head-hr-home-tasks-with-tasks',
+        dir: 'phase-3',
+        heading: 'Без HR-менеджера та на перевірці',
+      },
+      {
+        file: '416-head-hr-home-tasks-nothing-to-review',
+        dir: 'phase-3',
+        heading: 'Немає результатів на перевірку',
+      },
+    ],
+  },
+  {
     screen: 'Повернення з «Офер»',
     role: 'Керівник рекрутингу',
     roles: ['Керівник рекрутингу'],
@@ -3056,6 +3090,21 @@ const groups3 = [
         file: '408-hr-candidate-polygraph-message',
         dir: 'phase-3',
         heading: 'Повідомлення для кандидата про поліграф',
+      },
+      {
+        file: '413-hr-candidate-polygraph-result-dialog',
+        dir: 'phase-3',
+        heading: 'Результат поліграфа: PDF, оцінка й коментар',
+      },
+      {
+        file: '414-head-hr-candidate-polygraph-review-dialog',
+        dir: 'phase-3',
+        heading: 'Перевірка результату керівником HR',
+      },
+      {
+        file: '415-head-hr-candidate-polygraph-attempts',
+        dir: 'phase-3',
+        heading: 'Нова спроба й попередні висновки',
       },
       {
         file: '412-recruiter-candidate-polygraph-cancelled',
@@ -3833,6 +3882,24 @@ const groups3 = [
       dir: 'phase-3',
       heading,
       variants,
+    })),
+  })),
+  ...[
+    ['hr', 'HR'],
+    ['recruiter', 'Рекрутер'],
+  ].map(([role, title]) => ({
+    screen: 'Календар: поліграф',
+    role: title,
+    roles: [title],
+    states: [
+      ['list', 'Список із поліграфами: запланований, завершений, неявка'],
+      ['week', 'Тиждень із поліграфом'],
+      ['day', 'День із поліграфом'],
+      ['panel', 'Деталі поліграфа: місце, HR-менеджер і керівник HR'],
+    ].map(([state, heading]) => ({
+      file: `409-${role}-calendar-polygraph-${state}`,
+      dir: 'phase-3',
+      heading,
     })),
   })),
 ];

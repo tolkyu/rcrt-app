@@ -16,6 +16,8 @@ export const polygraphRevisionSchema = z.strictObject({
   comment: z.string().nullable(),
   fileId: z.uuid(),
   recordedBy: z.uuid(),
+  recordedByName: z.string(),
+  recordedByActive: z.boolean(),
   recordedAt: z.iso.datetime(),
   returnedBy: z.uuid().nullable(),
   returnedAt: z.iso.datetime().nullable(),

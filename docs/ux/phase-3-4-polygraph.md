@@ -5,19 +5,19 @@
 
 ## 0. Common
 
-| Topic    | Rule                                                                                                 |
-| -------- | ---------------------------------------------------------------------------------------------------- |
-| Actions  | From the server. No right → no control, no request                                                   |
-| Privacy  | Result, comments, PDF and file name: hidden, not disabled. Never in toast, URL, board, calendar      |
-| Lazy     | Every new card part, dialog, queue and settings screen is its own chunk. Card 180.7 of 185 kB        |
-| Dialogs  | `applications/pipeline-form-dialog.tsx`: description = candidate name; bottom sheet below 768        |
-| Targets  | 44 px or more. No hover-only information                                                             |
-| Pending  | Button spinner at once. No optimistic update for polygraph writes                                    |
-| Success  | No toast. Focus goes to the block status                                                             |
-| Conflict | «Кандидатуру вже змінили. Ми оновили картку — перевірте її стадію.»; dialog closes, data reloads     |
-| Errors   | Dialog `error` slot; fields and uploaded file stay                                                   |
-| Look     | Tokens only, so dark theme follows. Stage accent = polygraph stage token; state is always also words |
-| Times    | Europe/Kyiv                                                                                          |
+| Topic    | Rule                                                                                                     |
+| -------- | -------------------------------------------------------------------------------------------------------- |
+| Actions  | From the server. No right → no control, no request                                                       |
+| Privacy  | Result, comments, PDF and file name: hidden, not disabled. Never in toast, URL, board, calendar          |
+| Lazy     | Every new card part, dialog, queue and settings screen is its own chunk. Card 180.7 of 185 kB            |
+| Dialogs  | `applications/pipeline-form-dialog.tsx`: description = candidate name; bottom sheet below 768            |
+| Targets  | 44 px or more. No hover-only information                                                                 |
+| Pending  | Button spinner at once. No optimistic update for polygraph writes                                        |
+| Success  | No toast, except «Відмову зафіксовано» of the reused close dialog (D261). Focus goes to the block status |
+| Conflict | «Кандидатуру вже змінили. Ми оновили картку — перевірте її стадію.»; dialog closes, data reloads         |
+| Errors   | Dialog `error` slot; fields and uploaded file stay                                                       |
+| Look     | Tokens only, so dark theme follows. Stage accent = polygraph stage token; state is always also words     |
+| Times    | Europe/Kyiv                                                                                              |
 
 ## 1. Card block
 
@@ -29,7 +29,7 @@ New `candidates/candidate-pipeline-polygraph.tsx`, lazy, mounted in `candidate-p
 │ 14.01.2027, 11:00 · Київ, вул. …                    │
 │ HR-менеджер: Ірина Коваль                           │
 │ Результат: Не пройдено          ← HR roles only     │
-│ Коментар: …                     ← HR roles only     │
+│ Коментар HR: …                  ← HR roles only     │
 │ [Відкрити висновок] · 14.01, 12:10 · Ірина Коваль   │
 │ [Підтвердити] [Повернути на виправлення]            │
 │ [Не підтверджено]                                   │
@@ -53,6 +53,7 @@ New `candidates/candidate-pipeline-polygraph.tsx`, lazy, mounted in `candidate-p
 
 | Item             | Spec                                                                                                                                                                                                                                                                                                                        |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Comment labels   | Result comment «Коментар HR:»; review and return comments «Коментар Head HR:» (D261)                                                                                                                                                                                                                                        |
 | Outcome hidden   | No «Результат» row, comment, file row or placeholder for other roles                                                                                                                                                                                                                                                        |
 | Later stages     | At «Офер», later and «Відмова» the block stays: status of the last attempt, files and history for HR roles                                                                                                                                                                                                                  |
 | Earlier attempts | `details` per attempt, closed by default: outcome, time, HR, comments, files                                                                                                                                                                                                                                                |
@@ -147,7 +148,7 @@ File: `polygraph/review-dialogs.tsx`. Refused pass on a non-open vacancy shows t
 
 ## 7. «Головна», tasks
 
-New `home/polygraph-queue.tsx`, lazy, only for HR and Head HR, under «Мої задачі».
+New `home/polygraph-queue.tsx`, imported statically (a lazy chunk moves the rows below on a phone), only for HR and Head HR, under «Мої задачі».
 
 ```
 Поліграф
@@ -155,13 +156,13 @@ New `home/polygraph-queue.tsx`, lazy, only for HR and Head HR, under «Мої з
 14.01.2027, 11:00 · Ірина Коваль
 ```
 
-| Item   | Spec                                                                                                                                                                     |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Rows   | Whole row links to the card (44 px+): name, vacancy, state words, time, HR or «Не призначено». No result                                                                 |
-| Order  | Server order (stories UI-01-1). 30, then «Показати ще»                                                                                                                   |
-| Phone  | Three stacked lines, name first                                                                                                                                          |
-| States | 3 skeleton rows · «Немає кандидатів на етапі поліграфа» · Head HR with candidates at the stage but nothing to check: «Немає результатів на перевірку» · error with retry |
-| Tasks  | Present `home/my-task-row.tsx` with the six titles of the stories; no inline buttons, no «Прострочено»                                                                   |
+| Item   | Spec                                                                                                                                                                                                                                                                         |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rows   | Whole row links to the card (44 px+): name, vacancy, state words, time, HR or «Не призначено». No result                                                                                                                                                                     |
+| Order  | Server order (stories UI-01-1). 30, then «Показати ще»                                                                                                                                                                                                                       |
+| Phone  | Three stacked lines, name first                                                                                                                                                                                                                                              |
+| States | 3 skeleton rows · «Немає кандидатів на етапі поліграфа» · Head HR with candidates at the stage but nothing to check: «Немає результатів на перевірку» · HR with candidates at the stage, none assigned to him: «Немає поліграфів, призначених вам» (D262) · error with retry |
+| Tasks  | Present `home/my-task-row.tsx` with the six titles of the stories; no inline buttons, no «Прострочено»                                                                                                                                                                       |
 
 ## 8. Board, stepper, history, calendar
 
@@ -172,7 +173,7 @@ New `home/polygraph-queue.tsx`, lazy, only for HR and Head HR, under «Мої з
 | History | Texts of §7 stories. A return: «Результат поліграфа повернуто на виправлення», for HR, Head HR, Admin only. Recruiter, Head Recruiter and Team Lead see neither that row nor the second-file row (D258) |
 | Audit   | File link: existing «Видано посилання на файл кандидата»; other polygraph actions reuse history texts                                                                                                   |
 
-`calendar/calendar-event-panel.tsx` and `calendar-row.tsx`, `calendar-grid.tsx`: event «Поліграф», 60 min, stage accent; type filter «Поліграф»; subtitle «Усі події: скринінги, співбесіди та поліграфи». Panel: time, «Місце» (city, address, wraps), «HR-менеджер», «Відкрити картку», «Додати в календар». No-show and finished: muted with `calendar-state-badge`; cancelled hidden. No result.
+`calendar/calendar-event-panel.tsx` and `calendar-row.tsx`, `calendar-grid.tsx`: event «Поліграф», 60 min, stage accent; type filter «Поліграф»; subtitle «Усі події: скринінги, співбесіди та поліграфи». Panel: time, «Місце» (city, address, wraps), «Учасники» (HR-менеджер and the Head HR of the vertical, each with the role, D260), «Відкрити картку», «Додати в календар». No-show and finished: muted with `calendar-state-badge`; cancelled hidden. No result.
 
 ## 9. Admin: places
 

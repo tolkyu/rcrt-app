@@ -108,6 +108,8 @@ async function expectNumbers(
     .toEqual(newestFirst(expected));
 }
 
+const LANDS_ELSEWHERE = new Set(['admin@demo', 'head.hr@demo', 'hr@demo']);
+
 for (const user of USERS) {
   test.describe(user, () => {
     test.use({ storageState: sessionFile(user) });
@@ -118,7 +120,7 @@ for (const user of USERS) {
       isMobile,
     }) => {
       const response = await page.goto(
-        user === 'admin@demo' ? '/vacancies' : '/',
+        LANDS_ELSEWHERE.has(user) ? '/vacancies' : '/',
       );
       expect(response?.status()).toBe(200);
       await expect(page).toHaveURL(/\/vacancies$/);

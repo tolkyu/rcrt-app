@@ -364,6 +364,7 @@ const VACANCY_TABLE_MODULES = [
   'server/repositories/candidate.ts',
   'server/repositories/dashboard-kpi.ts',
   'server/repositories/polygraph.ts',
+  'server/repositories/polygraph-queue.ts',
   'server/repositories/position.ts',
   'server/repositories/routing-group.ts',
   'server/repositories/routing-submit.ts',

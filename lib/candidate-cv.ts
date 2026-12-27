@@ -6,6 +6,7 @@ import {
   CV_MAX_BYTES,
   cvExtension,
 } from '@/lib/file-content';
+import { uploadSignedFile } from '@/lib/signed-upload';
 
 export type FilePurpose = 'cv' | 'attachment';
 
@@ -81,9 +82,8 @@ export async function uploadCandidateFile(
   const extension = RULES[purpose].extensionOf(file.name);
   if (!extension) throw new CvUploadError('typeNotAllowed');
   const mime = ATTACHMENT_TYPES[extension].mime;
-  const intent = await apiRequest('/files/upload-intents', {
-    method: 'POST',
-    body: {
+  return uploadSignedFile(
+    {
       purpose,
       entityType: 'candidate',
       entityId: candidateId,
@@ -91,20 +91,8 @@ export async function uploadCandidateFile(
       size: file.size,
       mime,
     },
-    schema: async () => (await schemas()).uploadIntentResponseSchema,
-  });
-  const sent = await fetch(intent.uploadUrl, {
-    method: 'PUT',
-    headers: { 'Content-Type': intent.contentType },
-    body: file,
-    credentials: 'omit',
-    referrerPolicy: 'no-referrer',
-  });
-  if (!sent.ok) throw new CvUploadError('failed');
-  return apiRequest(`/files/${intent.fileId}/complete`, {
-    method: 'POST',
-    schema: async () => (await schemas()).fileCompleteResponseSchema,
-  });
+    file,
+  );
 }
 
 export const mintCvUrl = (

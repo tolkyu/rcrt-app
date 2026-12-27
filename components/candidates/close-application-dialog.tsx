@@ -17,7 +17,11 @@ import {
   type CloseKind,
 } from '@/lib/candidate-close';
 import { refreshApplicationCaches } from '@/lib/application-refresh';
-import { isUnfinishedPolygraph } from '@/lib/polygraph-options';
+import {
+  isUnfinishedPolygraph,
+  POLYGRAPH_FAILED_REASON,
+} from '@/lib/polygraph-options';
+import { hasOnlyReasonChars } from '@/lib/reason-text';
 import { queryKeys } from '@/lib/query-keys';
 import type { RejectionReasonOptions } from '@/lib/schemas/application';
 import { APPLICATION_CLOSE_COMMENT_MAX } from '@/lib/schemas/application';
@@ -57,12 +61,14 @@ export default function CloseApplicationDialog({
   onCloseAutoFocus,
 }: CloseApplicationDialogProps) {
   const t = useTranslations('candidates.close');
+  const form = useTranslations('candidates.form.errors');
   const common = useTranslations('common');
   const tPolygraph = useTranslations('applications.polygraph');
   const queryClient = useQueryClient();
   const reasonId = useId();
   const commentId = useId();
   const rejecting = kind === 'reject';
+  const afterPolygraph = rejecting && initialReason === POLYGRAPH_FAILED_REASON;
   const { mountedRef, busyRef, tryLock } = useSubmissionLock();
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<CloseFailure | null>(null);
@@ -79,18 +85,32 @@ export default function CloseApplicationDialog({
     [],
   );
 
-  const reason = reasons.data?.items.find((item) => item.code === reasonCode);
+  const offered = [
+    ...(afterPolygraph && reasons.data
+      ? [
+          {
+            code: POLYGRAPH_FAILED_REASON,
+            label: t('polygraphFailed'),
+            requiresComment: true,
+          },
+        ]
+      : []),
+    ...(reasons.data?.items ?? []),
+  ];
+  const reason = offered.find((item) => item.code === reasonCode);
   const length = serverTextLength(comment);
   const tooLong = length > APPLICATION_CLOSE_COMMENT_MAX;
-  const commentRequired = reason?.requiresComment === true;
+  const commentRequired = afterPolygraph || reason?.requiresComment === true;
   const blocker =
     rejecting && !reason
       ? t('needReason')
       : commentRequired && !hasVisibleChar(comment)
         ? t('needComment')
-        : tooLong
-          ? t('commentTooLong', { max: APPLICATION_CLOSE_COMMENT_MAX })
-          : null;
+        : afterPolygraph && !hasOnlyReasonChars(comment)
+          ? form('invalidChars')
+          : tooLong
+            ? t('commentTooLong', { max: APPLICATION_CLOSE_COMMENT_MAX })
+            : null;
   const allowed = rejecting ? application.canReject : application.canWithdraw;
 
   const release = () => {
@@ -139,6 +159,7 @@ export default function CloseApplicationDialog({
         body,
         frozen.key,
         current,
+        afterPolygraph,
       );
     } catch (error) {
       if (!current()) {
@@ -244,7 +265,7 @@ export default function CloseApplicationDialog({
                   reasons.data ? 'reasonPlaceholder' : 'reasonsLoading',
                 )}
                 disabled={!reasons.data || pending}
-                options={(reasons.data?.items ?? []).map((item) => ({
+                options={offered.map((item) => ({
                   value: item.code,
                   label: item.label,
                 }))}

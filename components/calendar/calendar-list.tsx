@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/states/empty-state';
 import type { CalendarEventItem } from '@/lib/schemas/calendar';
 import { cn } from '@/lib/utils';
 import { dayTitle } from './calendar-format';
+import { eventIdOf } from './calendar-model';
 import { CalendarRow } from './calendar-row';
 
 export function CalendarList({
@@ -24,7 +25,7 @@ export function CalendarList({
   openId: string | undefined;
   filtered: boolean;
   actionsOf: (event: CalendarEventItem) => readonly RowAction[];
-  onOpen: (interviewId: string) => void;
+  onOpen: (eventId: string) => void;
 }) {
   const t = useTranslations('calendar');
   if (byDay.size === 0)
@@ -70,12 +71,12 @@ export function CalendarList({
               <ul className="flex flex-col gap-2">
                 {events.map((event) => (
                   <CalendarRow
-                    key={event.interviewId}
+                    key={eventIdOf(event)}
                     event={event}
                     day={day}
-                    open={event.interviewId === openId}
+                    open={eventIdOf(event) === openId}
                     actions={actionsOf(event)}
-                    onOpen={() => onOpen(event.interviewId)}
+                    onOpen={() => onOpen(eventIdOf(event))}
                   />
                 ))}
               </ul>

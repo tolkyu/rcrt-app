@@ -19,6 +19,10 @@ export function hasTaskScopes(auth: AuthContext): boolean {
     scopes.request,
     scopes.oversee,
     scopes.route,
+    scopes.polygraphAssign,
+    scopes.polygraphSchedule,
+    scopes.polygraphResult,
+    scopes.polygraphReview,
   ].some((scope) => scope !== null);
 }
 
@@ -61,6 +65,12 @@ export function toTaskItem(row: TaskRow): TaskItem {
     case 'START_SCREENING':
     case 'CHOOSE_NEXT_TL':
     case 'MENTION':
+    case 'POLYGRAPH_ASSIGN':
+    case 'POLYGRAPH_SCHEDULE':
+    case 'POLYGRAPH_UPLOAD':
+    case 'POLYGRAPH_RESCHEDULE':
+    case 'POLYGRAPH_REVIEW':
+    case 'POLYGRAPH_AFTER_FAIL':
       return { ...base, at: requiredAt(row), kind: row.kind };
     case 'HAND_OVER':
       return {

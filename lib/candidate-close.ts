@@ -23,11 +23,12 @@ export async function closeApplicationRequest(
   body: RejectApplicationInput | WithdrawApplicationInput,
   key: string,
   current: () => boolean,
+  afterPolygraphReview = false,
 ) {
   const { applicationSchema } = await import('@/lib/schemas/application');
   if (!current()) throw new DOMException('Retired operation', 'AbortError');
   return apiRequest(
-    `/applications/${encodeURIComponent(applicationId)}/${kind}`,
+    `/applications/${encodeURIComponent(applicationId)}/${afterPolygraphReview ? 'polygraph/' : ''}${kind}`,
     {
       method: 'POST',
       body,

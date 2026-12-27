@@ -4,9 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { candidatePolygraphPlanningQuery } from '@/lib/queries/candidate-polygraph';
 import { Link2Off, TriangleAlert } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { lazy, Suspense, useId, useRef, useState, type ReactNode } from 'react';
+import { lazy, useId, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
-import { LoadBoundary } from '@/components/ui/load-boundary';
 import { StickyActionBar } from '@/components/ui/sticky-action-bar';
 import type { CloseKind } from '@/lib/candidate-close';
 import type { PipelineKind } from '@/lib/application-pipeline';
@@ -21,6 +20,7 @@ import type { CandidateCard } from '@/lib/schemas/candidate-card';
 import type { Me } from '@/lib/schemas/me';
 import { cn } from '@/lib/utils';
 import { CandidateCloseActions } from './candidate-close-actions';
+import { LazyPart } from './lazy-part';
 import type { RoutingActions } from './candidate-pipeline-routing';
 import {
   awaitsResult,
@@ -71,42 +71,6 @@ const NoShowPolygraph = createNoShowPolygraph();
 const createPolygraphMessage = () =>
   lazy(() => import('./polygraph/candidate-polygraph-message'));
 const PolygraphCancellationMessage = createPolygraphMessage();
-
-function LazyPart<T>({
-  initial,
-  create,
-  fallback,
-  children,
-}: {
-  initial: T;
-  create: () => T;
-  fallback?: ReactNode;
-  children: (part: T) => ReactNode;
-}) {
-  const t = useTranslations();
-  const [{ part, attempt }, setPart] = useState(() => ({
-    part: initial,
-    attempt: 0,
-  }));
-  const failed = (
-    <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
-      {t('applications.pipeline.error.loadFailed')}
-      <Button
-        type="button"
-        variant="outline"
-        className="h-11"
-        onClick={() => setPart({ part: create(), attempt: attempt + 1 })}
-      >
-        {t('common.retry')}
-      </Button>
-    </div>
-  );
-  return (
-    <LoadBoundary key={attempt} fallback={failed}>
-      <Suspense fallback={fallback}>{children(part)}</Suspense>
-    </LoadBoundary>
-  );
-}
 
 type Application = CandidateCard['applications'][number];
 
@@ -942,11 +906,13 @@ export function CandidatePipelinePanel({
               candidateId={props.candidateId}
               applicationId={application.id}
               vacancyId={application.vacancy.id}
+              candidateName={candidateName ?? t('title')}
               version={application.version}
               telegram={telegram}
               access={access}
               onSchedule={canSchedule ? openSchedule : undefined}
               onNoShow={canNoShow ? openNoShow : undefined}
+              onClose={props.onClose}
             />
           )}
         </LazyPart>

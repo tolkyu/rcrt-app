@@ -1,7 +1,10 @@
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 
-export const GRID_HEIGHT = 'h-[max(24rem,calc(100dvh-19rem))]';
+export const GRID_HEIGHT =
+  'h-[max(24rem,calc(100dvh-var(--calendar-chrome,24.5rem)-env(safe-area-inset-bottom)))] md:h-[max(24rem,calc(100dvh-20.5rem))]';
+
+export const DAY_CHROME = 'max-md:[--calendar-chrome:27.75rem]';
 
 export function CalendarListSkeleton() {
   return (
@@ -50,7 +53,11 @@ export function CalendarBodySkeleton({ view }: { view: string | undefined }) {
         </div>
       )}
       {view !== 'list' && (
-        <div className={view ? undefined : 'max-md:hidden'}>
+        <div
+          className={
+            view === 'day' ? DAY_CHROME : !view ? 'max-md:hidden' : undefined
+          }
+        >
           <CalendarGridSkeleton />
         </div>
       )}
