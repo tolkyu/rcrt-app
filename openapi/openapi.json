@@ -10382,7 +10382,7 @@
     "/applications/{applicationId}/polygraph": {
       "get": {
         "operationId": "getApplicationPolygraph",
-        "summary": "Read the latest polygraph and available actions (POLY-05, D258). Authorized HR, Head HR and Admin also read all attempts and protected revisions. Other application readers receive a neutral state and a result only after review. Inaccessible, unknown or deleted applications return 404",
+        "summary": "Read the latest polygraph and available actions (POLY-05, D258). Authorized HR, Head HR and Admin also read all attempts and protected revisions. Other application readers receive a neutral state and a result only after review. Opt in with includePlanning=true for schedule prefill when SCHEDULE is available and a ready-message descriptor for eligible polygraph.message readers before the scheduled start (POLY-02, D244, D248); neither field is present by default. Inaccessible, unknown or deleted applications return 404",
         "tags": ["Polygraph"],
         "parameters": [
           {
@@ -10390,6 +10390,12 @@
             "required": true,
             "name": "applicationId",
             "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["true", "false"] },
+            "required": false,
+            "name": "includePlanning",
+            "in": "query"
           }
         ],
         "responses": {
@@ -10669,6 +10675,52 @@
                           "REJECT"
                         ]
                       }
+                    },
+                    "schedule": {
+                      "type": "object",
+                      "properties": {
+                        "locationId": {
+                          "type": ["string", "null"],
+                          "format": "uuid"
+                        },
+                        "city": { "type": ["string", "null"] },
+                        "address": { "type": ["string", "null"] },
+                        "scheduledAt": {
+                          "type": ["string", "null"],
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "locationId",
+                        "city",
+                        "address",
+                        "scheduledAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "message": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": ["INVITATION", "RESCHEDULED"]
+                        },
+                        "scheduledAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "city": { "type": "string" },
+                        "address": { "type": "string" },
+                        "directions": { "type": ["string", "null"] }
+                      },
+                      "required": [
+                        "kind",
+                        "scheduledAt",
+                        "city",
+                        "address",
+                        "directions"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": ["latest", "actions"],

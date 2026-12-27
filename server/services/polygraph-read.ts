@@ -1,5 +1,8 @@
 import { and } from 'drizzle-orm';
-import type { PolygraphRead } from '../../lib/schemas/polygraph-read';
+import type {
+  PolygraphPlanningRead,
+  PolygraphRead,
+} from '../../lib/schemas/polygraph-read';
 import { can, requirePermission } from '../authz/can';
 import {
   applicationDetailScopes,
@@ -55,8 +58,17 @@ export function presentPolygraphAttempt(
   ctx: RequestContext,
   row: AttemptReadRow,
 ) {
-  const { status, restricted, cancelledAt, ...fields } = row;
+  const {
+    status,
+    restricted,
+    cancelledAt,
+    locationId,
+    rescheduledAt,
+    ...fields
+  } = row;
   void cancelledAt;
+  void locationId;
+  void rescheduledAt;
   const state = polygraphState(
     { status, scheduledAt: row.scheduledAt ? new Date(row.scheduledAt) : null },
     ctx.clock,
@@ -77,12 +89,21 @@ export function presentPolygraphAttempt(
       };
 }
 
-function actions(
-  ctx: RequestContext,
-  app: CardApplicationRow,
-  row: AttemptReadRow,
-): PolygraphRead['actions'] {
-  const ref: ApplicationRef = {
+type PlanningApplication = Pick<
+  CardApplicationRow,
+  | 'id'
+  | 'verticalId'
+  | 'owner'
+  | 'sourcerId'
+  | 'teamLeadId'
+  | 'stage'
+  | 'maxStageReached'
+  | 'vacancyStatus'
+  | 'vacancyDeleted'
+>;
+
+function applicationRef(app: PlanningApplication): ApplicationRef {
+  return {
     type: 'application',
     id: app.id,
     verticalId: app.verticalId as VerticalId,
@@ -93,6 +114,14 @@ function actions(
     maxStageReached: STAGES[Math.min(Math.max(app.maxStageReached, 1), 8) - 1]!,
     splitRecipientIds: [],
   };
+}
+
+function actions(
+  ctx: RequestContext,
+  app: CardApplicationRow,
+  row: AttemptReadRow,
+): PolygraphRead['actions'] {
+  const ref = applicationRef(app);
   const latest = row.revisions?.at(-1);
   const now = ctx.clock.now();
   const commands: readonly [
@@ -166,31 +195,75 @@ function actions(
   );
 }
 
+export function presentPolygraphPlanning(
+  ctx: RequestContext,
+  app: PlanningApplication,
+  row: AttemptReadRow,
+  available: PolygraphRead['actions'],
+): Pick<PolygraphPlanningRead, 'schedule' | 'message'> {
+  const schedule = available.includes('SCHEDULE')
+    ? {
+        locationId: row.locationId,
+        city: row.city,
+        address: row.address,
+        scheduledAt: row.scheduledAt,
+      }
+    : undefined;
+  const message =
+    app.stage === 'POLYGRAPH' &&
+    !app.vacancyDeleted &&
+    app.vacancyStatus !== 'CANCELLED' &&
+    row.status === 'SCHEDULED' &&
+    row.scheduledAt &&
+    row.city &&
+    row.address &&
+    new Date(row.scheduledAt).getTime() > ctx.clock.now().getTime() &&
+    can(ctx.auth, 'polygraph.message', applicationRef(app))
+      ? {
+          kind: row.rescheduledAt
+            ? ('RESCHEDULED' as const)
+            : ('INVITATION' as const),
+          scheduledAt: row.scheduledAt,
+          city: row.city,
+          address: row.address,
+          directions: row.directions,
+        }
+      : undefined;
+  return { ...(schedule ? { schedule } : {}), ...(message ? { message } : {}) };
+}
+
 export async function readApplicationPolygraph(
   ctx: RequestContext,
   app: CardApplicationRow,
-): Promise<PolygraphRead> {
+  includePlanning = false,
+): Promise<PolygraphPlanningRead> {
   if (!app.polygraph) return { latest: null, actions: [] };
   const rows = await readPolygraphAttempts(
     ctx.db,
     app.id,
     and(applicationReadWhere(ctx.auth), liveApplicationWhere())!,
     polygraphFileReadWhere(ctx.auth),
+    includePlanning,
   );
   const latest = rows[0];
+  const available = latest ? actions(ctx, app, latest) : [];
   return {
     latest: latest ? presentPolygraphAttempt(ctx, latest) : null,
     ...(latest?.restricted
       ? { attempts: rows.map((row) => presentPolygraphAttempt(ctx, row)) }
       : {}),
-    actions: latest ? actions(ctx, app, latest) : [],
+    actions: available,
+    ...(includePlanning && latest
+      ? presentPolygraphPlanning(ctx, app, latest, available)
+      : {}),
   };
 }
 
 export async function getApplicationPolygraph(
   ctx: RequestContext,
   rawId: string,
-): Promise<PolygraphRead> {
+  includePlanning = false,
+): Promise<PolygraphPlanningRead> {
   requirePermission(ctx.auth, 'application.read');
   const id = uuidOf(rawId);
   if (!id) throw new NotFoundError();
@@ -201,5 +274,5 @@ export async function getApplicationPolygraph(
     candidateRowReadWhere(ctx.auth),
   );
   if (!app || app.vacancyDeleted) throw new NotFoundError();
-  return readApplicationPolygraph(ctx, app);
+  return readApplicationPolygraph(ctx, app, includePlanning);
 }

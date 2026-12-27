@@ -17,6 +17,11 @@
 - Eleven panel and 90 related pipeline/interview tests passed, together with TypeScript, lint and production build. Candidate-card initial JavaScript is 183.04 kB gzip (185 kB cap).
 - Four isolated Playwright tests passed (HR and Recruiter, desktop and mobile), including real self-assignment and accessibility checks. Captures 403–404 provide 12 screenshots across light and dark themes. UX, code and security review found no blockers.
 - Remaining U1 slices: assign/reassign HR, schedule/reschedule, no-show and ready message. U2 retains result/files/review/attempt history.
+## 2026-12-27 — U1 scheduling read preparation [POLY-02, D244, D248, D250, D258]
+
+- Added explicit `includePlanning=true` on the polygraph GET: schedule prefill follows server `SCHEDULE` eligibility; the ready-message descriptor follows the row-scoped `polygraph.message` permission, future scheduled time and vacancy rules. Default GET and application card projections keep the B5 contract.
+- Internal location/reschedule metadata stays out of attempt/stepper DTOs; directions retain D258 filtering. Candidate version, schedule writes, inactive-place behavior and cancellation messages are unchanged.
+- Validation: 193 focused units, 57 integration tests (`polygraph-return`, `polygraph-routes`) on owned disposable PostgreSQL 17, focused lint, route type generation and TypeScript passed; OpenAPI/Postman regenerated. Integration covers legacy/opt-in responses, role/vertical isolation, exact start, no-show, stage, vacancy and catalog edits. Independent QA/security review remains a coordinator gate.
 
 ## 2026-12-26 — Polygraph B5 card and history [POLY-05, HIST-02, D258]
 
