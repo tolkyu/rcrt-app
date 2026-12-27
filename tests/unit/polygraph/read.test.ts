@@ -3,13 +3,18 @@ import { describe, expect, it } from 'vitest';
 import { POLYGRAPH_STATUSES } from '@/lib/polygraph-options';
 import {
   polygraphReadSchema,
+  polygraphPlanningReadSchema,
+  polygraphReadQuerySchema,
   polygraphStepperSchema,
 } from '@/lib/schemas/polygraph-read';
 import type { RequestContext } from '@/server/context/request-context';
+import { buildAuthContext } from '@/server/authz/context';
+import type { BuiltinRole, UserId } from '@/server/authz/types';
 import type { AttemptReadRow } from '@/server/repositories/polygraph-read';
 import {
   presentPolygraphAttempt,
   presentPolygraphStepper,
+  presentPolygraphPlanning,
 } from '@/server/services/polygraph-read';
 import { clock, FUTURE, PAST } from './fixtures';
 
@@ -19,6 +24,8 @@ const row = (overrides: Partial<AttemptReadRow> = {}): AttemptReadRow => ({
   restricted: false,
   scheduledAt: PAST.toISOString(),
   cancelledAt: null,
+  locationId: randomUUID(),
+  rescheduledAt: null,
   hrName: 'HR',
   city: 'City',
   address: 'Address',
@@ -45,6 +52,140 @@ const row = (overrides: Partial<AttemptReadRow> = {}): AttemptReadRow => ({
     },
   ],
   ...overrides,
+});
+
+describe('planning projection [POLY-02, D244, D248]', () => {
+  const userId = randomUUID() as UserId;
+  const verticalId = randomUUID();
+  const app = {
+    id: randomUUID(),
+    verticalId,
+    owner: { id: userId, fullName: 'Owner', isActive: true },
+    sourcerId: randomUUID(),
+    teamLeadId: randomUUID(),
+    stage: 'POLYGRAPH' as const,
+    maxStageReached: 5,
+    vacancyDeleted: false,
+    vacancyStatus: 'OPEN' as const,
+  };
+  const context = (role: BuiltinRole, foreign = false) =>
+    ({
+      clock,
+      auth: buildAuthContext({
+        userId,
+        aal: 'aal2',
+        timezone: 'Europe/Kyiv',
+        roles: [
+          {
+            role,
+            verticalId:
+              role === 'ADMIN' || role === 'FINANCE'
+                ? null
+                : foreign
+                  ? randomUUID()
+                  : verticalId,
+          },
+        ],
+      }),
+    }) as RequestContext;
+  const scheduled = row({
+    status: 'SCHEDULED',
+    scheduledAt: FUTURE.toISOString(),
+  });
+  it.each(['ADMIN', 'HEAD_HR', 'HR', 'HEAD_RECRUITER', 'RECRUITER'] as const)(
+    'allows the ready message for %s',
+    (role) => {
+      const projection = presentPolygraphPlanning(
+        context(role),
+        app,
+        scheduled,
+        [],
+      );
+      expect(projection.message?.kind).toBe('INVITATION');
+      expect(
+        polygraphPlanningReadSchema.safeParse({
+          latest: null,
+          actions: [],
+          ...projection,
+        }).success,
+      ).toBe(true);
+    },
+  );
+  it('omits a message for the sourcer, Team Lead and foreign role', () => {
+    expect(
+      presentPolygraphPlanning(
+        context('RECRUITER'),
+        {
+          ...app,
+          owner: { ...app.owner, id: randomUUID() },
+          sourcerId: userId,
+        },
+        scheduled,
+        [],
+      ),
+    ).not.toHaveProperty('message');
+    expect(
+      presentPolygraphPlanning(context('TEAM_LEAD'), app, scheduled, []),
+    ).not.toHaveProperty('message');
+    expect(
+      presentPolygraphPlanning(context('HR', true), app, scheduled, []),
+    ).not.toHaveProperty('message');
+  });
+  it('uses a rescheduled marker without exposing internal timestamps', () => {
+    const projection = presentPolygraphPlanning(
+      context('HR'),
+      app,
+      { ...scheduled, rescheduledAt: PAST.toISOString() },
+      ['SCHEDULE'],
+    );
+    expect(projection.schedule?.locationId).toBe(scheduled.locationId);
+    expect(projection.message?.kind).toBe('RESCHEDULED');
+    expect(projection).not.toHaveProperty('rescheduledAt');
+  });
+  it('requires a future scheduled attempt and a current non-cancelled application', () => {
+    for (const status of POLYGRAPH_STATUSES.filter(
+      (status) => status !== 'SCHEDULED',
+    ))
+      expect(
+        presentPolygraphPlanning(
+          context('HR'),
+          app,
+          { ...scheduled, status },
+          [],
+        ),
+      ).not.toHaveProperty('message');
+    for (const scheduledAt of [
+      clock.now().toISOString(),
+      PAST.toISOString(),
+      null,
+    ])
+      expect(
+        presentPolygraphPlanning(
+          context('HR'),
+          app,
+          { ...scheduled, scheduledAt },
+          [],
+        ),
+      ).not.toHaveProperty('message');
+    for (const changed of [
+      { ...app, vacancyStatus: 'CANCELLED' as const },
+      { ...app, stage: 'OFFER' as const },
+      { ...app, vacancyDeleted: true },
+    ])
+      expect(
+        presentPolygraphPlanning(context('HR'), changed, scheduled, []),
+      ).not.toHaveProperty('message');
+  });
+  it('accepts only the explicit opt-in values', () => {
+    for (const includePlanning of ['true', 'false'])
+      expect(
+        polygraphReadQuerySchema.safeParse({ includePlanning }).success,
+      ).toBe(true);
+    expect(polygraphReadQuerySchema.parse({})).toEqual({});
+    expect(
+      polygraphReadQuerySchema.safeParse({ includePlanning: '1' }).success,
+    ).toBe(false);
+  });
 });
 
 describe('neutral stepper [HIST-02, D258]', () => {
