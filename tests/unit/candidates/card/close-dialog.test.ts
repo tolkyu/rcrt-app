@@ -470,3 +470,47 @@ describe('rejection after the polygraph review [POLY-05, D245]', () => {
     ).toBeNull();
   });
 });
+
+describe('refused characters in the close comment [D113]', () => {
+  it.each(['reject', 'withdraw'] as const)(
+    '%s shows the field error and sends nothing, then maps a server refusal',
+    async (kind) => {
+      serve(() =>
+        Response.json(
+          {
+            code: 'VALIDATION_FAILED',
+            errors: [{ path: 'body.comment', code: 'custom' }],
+          },
+          { status: 400 },
+        ),
+      );
+      mount(kind);
+      if (kind === 'reject') {
+        await pickReason('Не підходить');
+        await waitFor(() =>
+          expect(document.activeElement).toBe(screen.getByRole('combobox')),
+        );
+      }
+      fireEvent.change(comment(), { target: { value: 'a\u200Bb' } });
+      fireEvent.click(confirm(kind));
+      await waitFor(() =>
+        expect(comment().getAttribute('aria-invalid')).toBe('true'),
+      );
+      expect(screen.getByText(messages.common.invalidChars)).toBeTruthy();
+      expect(document.activeElement).toBe(comment());
+      expect((comment() as HTMLTextAreaElement).value).toBe('a\u200Bb');
+      expect(posts()).toEqual([]);
+      fireEvent.change(comment(), { target: { value: 'Текст' } });
+      expect(comment().getAttribute('aria-invalid')).toBeNull();
+      fireEvent.click(confirm(kind));
+      await waitFor(() => expect(posts()).toHaveLength(1));
+      await waitFor(() =>
+        expect(comment().getAttribute('aria-invalid')).toBe('true'),
+      );
+      expect(screen.getByText(messages.common.invalidChars)).toBeTruthy();
+      expect(document.activeElement).toBe(comment());
+      expect((comment() as HTMLTextAreaElement).value).toBe('Текст');
+      expect(screen.queryByRole('alert')).toBeNull();
+    },
+  );
+});

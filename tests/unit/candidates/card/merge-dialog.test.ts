@@ -3,7 +3,14 @@ import { useCandidateCardAccess } from '@/components/candidates/use-candidate-ca
 import { meSchema } from '@/lib/schemas/me';
 import { queryKeys } from '@/lib/query-keys';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  fireEvent,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { createElement, useLayoutEffect, useState } from 'react';
@@ -621,4 +628,39 @@ it('submits one frozen merge when the confirm button is activated with Enter', a
     intoExpectedVersion: 7,
     intoCandidateId: OTHER,
   });
+});
+
+describe('refused characters in the merge reason [D113]', () => {
+  it('sends nothing, then puts a server refusal on the field', async () => {
+    respond(other(), [
+      () =>
+        Response.json(
+          {
+            code: 'VALIDATION_FAILED',
+            errors: [{ path: 'body.reason', code: 'custom' }],
+          },
+          { status: 400 },
+        ),
+    ]);
+    mount();
+    await pick();
+    fireEvent.change(reason(), { target: { value: 'a\u200Bb' } });
+    await confirm();
+    await waitFor(() =>
+      expect(reason().getAttribute('aria-invalid')).toBe('true'),
+    );
+    expect(screen.getByText(messages.common.invalidChars)).toBeTruthy();
+    expect(document.activeElement).toBe(reason());
+    expect((reason() as HTMLTextAreaElement).value).toBe('a\u200Bb');
+    expect(merges()).toEqual([]);
+    fireEvent.change(reason(), { target: { value: 'Дубль' } });
+    await confirm();
+    await waitFor(() => expect(merges()).toHaveLength(1));
+    await waitFor(() =>
+      expect(reason().getAttribute('aria-invalid')).toBe('true'),
+    );
+    expect(screen.getByText(messages.common.invalidChars)).toBeTruthy();
+    expect(document.activeElement).toBe(reason());
+    expect((reason() as HTMLTextAreaElement).value).toBe('Дубль');
+  }, 20_000);
 });

@@ -767,7 +767,7 @@ function CandidateCardBody({
           className={cn(
             'contents',
             outdated &&
-              '[&_button]:opacity-50 [&_button]:transition-opacity [&_button]:delay-300 motion-reduce:[&_button]:duration-0',
+              '[&_button]:opacity-50 [&_button]:[transition:opacity_0s_300ms]',
           )}
           aria-busy={outdated}
           onClickCapture={hold}

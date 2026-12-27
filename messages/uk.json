@@ -33,6 +33,7 @@
     "leaveConfirm": "Вийти без збереження",
     "leaveStay": "Залишитися",
     "confirmReasonTooLong": "Скоротіть причину до {max} символів",
+    "invalidChars": "Текст містить недопустимі символи. Приберіть їх.",
     "confirmPending": "Виконується…"
   },
   "richText": {

@@ -1,6 +1,7 @@
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef } from 'react';
 import { Button } from '@/components/ui/button';
+import { useReasonChars } from '@/components/ui/use-reason-chars';
 import { Textarea } from '@/components/ui/textarea';
 import { PRIVATE_NOTE_BODY_MAX } from '@/lib/comment-options';
 import { textProblem, type TextProblem } from '@/lib/comment-view';
@@ -29,34 +30,50 @@ export function PrivateNoteForm({
 }) {
   const t = useTranslations('candidates.notes');
   const errorId = useId();
-  const field = useRef<HTMLTextAreaElement>(null);
+  const common = useTranslations('common');
+  const [field, chars] = useReasonChars(
+    value,
+    problem === 'chars' ? value : null,
+  );
   const focusOnce = useRef(takeFocus);
   useEffect(() => {
     const target = field.current;
     if (!focusOnce.current()) return;
     target?.focus();
     target?.setSelectionRange(target.value.length, target.value.length);
-  }, []);
+  }, [field]);
   const shown =
-    problem !== 'conflict' &&
-    textProblem(value, PRIVATE_NOTE_BODY_MAX) === 'long'
-      ? 'long'
-      : problem;
+    problem === 'conflict'
+      ? problem
+      : chars.invalid
+        ? 'chars'
+        : textProblem(value, PRIVATE_NOTE_BODY_MAX) === 'long'
+          ? 'long'
+          : problem;
   const messages: Record<NoteProblem, () => string> = {
     empty: () => t('required'),
+    chars: () => common('invalidChars'),
     long: () => t('tooLong', { max: PRIVATE_NOTE_BODY_MAX }),
     failed: () => t('saveError'),
     conflict: () => t('conflict'),
     limit: () => t('limit', { max: limit }),
   };
   const blocked = shown === 'conflict';
+  const save = () => {
+    if (!blocked && !chars.focusIfInvalid()) onSave();
+  };
   return (
     <div className="space-y-2">
       <Textarea
         ref={field}
         aria-label={t('field')}
         aria-describedby={shown ? errorId : undefined}
-        aria-invalid={shown === 'long' || shown === 'empty' || undefined}
+        aria-invalid={
+          shown === 'long' ||
+          shown === 'empty' ||
+          shown === 'chars' ||
+          undefined
+        }
         className="max-h-[calc(8lh+1.5rem+2px)]"
         value={value}
         readOnly={saving}
@@ -67,7 +84,7 @@ export function PrivateNoteForm({
             onCancel();
           } else if (isSaveShortcut(event)) {
             event.preventDefault();
-            if (!blocked) onSave();
+            save();
           }
         }}
       />
@@ -91,9 +108,7 @@ export function PrivateNoteForm({
           aria-disabled={saving || blocked || undefined}
           aria-busy={saving || undefined}
           aria-describedby={blocked ? errorId : undefined}
-          onClick={() => {
-            if (!blocked) onSave();
-          }}
+          onClick={save}
         >
           {t('save')}
         </Button>

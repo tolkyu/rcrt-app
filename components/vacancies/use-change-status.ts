@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { queryKeys } from '@/lib/query-keys';
-import { hasOnlyReasonChars } from '@/lib/reason-text';
+import { refusedTexts, takeRefused } from '@/lib/reason-refusals';
 import type { VacancyDetail } from '@/lib/schemas/vacancy';
 import { toast } from '@/lib/toast';
 import {
@@ -106,7 +106,7 @@ export function useStatusWrite(vacancy: StatusSubject) {
   const tReason = useTranslations('vacancies.draft.close.error');
   const write = useTeamWrite(vacancy.id);
   const { version, catchUp } = useSeenVersion(vacancy);
-  const [badReason, setBadReason] = useState(false);
+  const [refused, setRefused] = useState<string | null>(null);
 
   const settle = (
     outcome: TeamOutcome | null,
@@ -122,16 +122,15 @@ export function useStatusWrite(vacancy: StatusSubject) {
   };
 
   const cancel = async (reason: string): Promise<TeamNext | null> => {
-    if (!hasOnlyReasonChars(reason)) {
-      setBadReason(true);
-      return 'stay';
-    }
-    setBadReason(false);
+    setRefused(null);
     const outcome = await write.run(() =>
       putStatus(vacancy.id, {
         action: 'CANCEL',
         reason,
         expectedVersion: version,
+      }).catch((error: unknown) => {
+        takeRefused(refusedTexts(error, { reason }).reason, setRefused);
+        throw error;
       }),
     );
     return settle(outcome, () =>
@@ -168,16 +167,24 @@ export function useStatusWrite(vacancy: StatusSubject) {
     });
   };
 
-  const error = badReason
-    ? tReason('invalid')
-    : failureText(
-        write.failure,
-        {
-          stale: t('stale'),
-          statusInvalid: tConflict('VACANCY_STATUS_INVALID'),
-        },
-        ['gone', 'forbidden', 'rateLimited'],
-      );
+  const error =
+    refused !== null
+      ? undefined
+      : failureText(
+          write.failure,
+          {
+            stale: t('stale'),
+            statusInvalid: tConflict('VACANCY_STATUS_INVALID'),
+          },
+          ['gone', 'forbidden', 'rateLimited'],
+        );
 
-  return { ...write, error, cancel, reopen };
+  return {
+    ...write,
+    error,
+    refused,
+    invalidMessage: tReason('invalid'),
+    cancel,
+    reopen,
+  };
 }

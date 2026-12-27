@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { selectClass } from '@/components/ui/filter-select';
 import { Textarea } from '@/components/ui/textarea';
+import { useReasonChars } from '@/components/ui/use-reason-chars';
 import { ApiError } from '@/lib/api-client';
 import { createAttemptKeys } from '@/lib/attempt-keys';
 import {
@@ -20,6 +21,7 @@ import {
 } from '@/lib/queries/user-detail';
 import { queryKeys } from '@/lib/query-keys';
 import { reasonLength } from '@/lib/reason-length';
+import { refusedTexts, takeRefused } from '@/lib/reason-refusals';
 import type { OpenApplications } from '@/lib/schemas/open-applications';
 import { toast } from '@/lib/toast';
 import { REASSIGN_REASON_MAX } from '@/lib/user-constants';
@@ -55,7 +57,8 @@ export function OpenApplicationsSection({
   const [failure, setFailure] = useState<Failure | null>(null);
   const [attempts] = useState(() => createAttemptKeys());
   const sending = useRef(false);
-  const reasonRef = useRef<HTMLTextAreaElement>(null);
+  const [refused, setRefused] = useState<string | null>(null);
+  const [charsRef, chars] = useReasonChars(reason, refused);
   const mutation = useMutation({
     mutationKey: userReassignMutationKey(userId),
     mutationFn: (body: Parameters<typeof reassignApplicationsRequest>[0]) =>
@@ -117,7 +120,8 @@ export function OpenApplicationsSection({
   });
   const pending = mutation.isPending;
   const submit = () => {
-    if (sending.current || picked.length === 0) return;
+    if (sending.current || picked.length === 0 || chars.focusIfInvalid())
+      return;
     const length = reasonLength(reason);
     const invalid =
       length === 0
@@ -128,7 +132,7 @@ export function OpenApplicationsSection({
     setReasonError(invalid);
     setFailure(null);
     if (invalid) {
-      reasonRef.current?.focus();
+      charsRef.current?.focus();
       return;
     }
     sending.current = true;
@@ -139,12 +143,13 @@ export function OpenApplicationsSection({
           toast.success(t('toast', { count: items.length }));
           setChosen({});
         },
-        onError: (error) => {
+        onError: (error, sent) => {
           if (
             error instanceof ApiError &&
             error.code === 'IDEMPOTENCY_KEY_REUSED'
           )
             attempts.reset();
+          if (takeRefused(refusedTexts(error, sent).reason, setRefused)) return;
           if (
             error instanceof ApiError &&
             error.fieldErrors.some(({ path }) => path === 'body.reason')
@@ -230,12 +235,16 @@ export function OpenApplicationsSection({
       <div className="flex flex-col gap-1">
         <Label htmlFor={`${id}-reason`}>{t('reasonLabel')}</Label>
         <Textarea
-          ref={reasonRef}
+          ref={charsRef}
           id={`${id}-reason`}
           value={reason}
           disabled={pending}
-          aria-invalid={reasonError ? true : undefined}
-          aria-describedby={`${id}-reason-hint`}
+          aria-invalid={chars.invalid || reasonError ? true : undefined}
+          aria-describedby={
+            chars.invalid || reasonError
+              ? `${id}-reason-error ${id}-reason-hint`
+              : `${id}-reason-hint`
+          }
           onChange={(event) => {
             setReason(event.target.value);
             setReasonError(null);
@@ -253,9 +262,14 @@ export function OpenApplicationsSection({
             })}
           </span>
         </div>
-        {reasonError && (
-          <p role="alert" className="text-error-text text-sm">
-            {t(reasonError, { max: REASSIGN_REASON_MAX })}
+        {(chars.invalid || reasonError) && (
+          <p
+            id={`${id}-reason-error`}
+            role="alert"
+            className="text-error-text text-sm"
+          >
+            {chars.error ??
+              (reasonError && t(reasonError, { max: REASSIGN_REASON_MAX }))}
           </p>
         )}
       </div>

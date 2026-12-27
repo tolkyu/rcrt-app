@@ -1,6 +1,7 @@
 import { useTranslations } from 'next-intl';
 import { useId, type KeyboardEvent } from 'react';
 import { Button } from '@/components/ui/button';
+import { useReasonChars } from '@/components/ui/use-reason-chars';
 import { COMMENT_BODY_MAX, COMMENT_MENTION_MAX } from '@/lib/comment-options';
 import { textProblem, type TextProblem } from '@/lib/comment-view';
 import type { MentionPick } from '@/lib/mention-text';
@@ -16,10 +17,13 @@ export const isSaveShortcut = (event: KeyboardEvent) =>
 
 export function useCommentProblemText(): (problem: ComposerProblem) => string {
   const t = useTranslations('candidates.comments');
+  const common = useTranslations('common');
   return (problem) => {
     switch (problem) {
       case 'long':
         return t('tooLong', { max: COMMENT_BODY_MAX });
+      case 'chars':
+        return common('invalidChars');
       case 'empty':
         return t('required');
       case 'failed':
@@ -55,24 +59,40 @@ export function CommentComposer({
   const problemText = useCommentProblemText();
   const hintsId = useId();
   const errorId = useId();
-  const shown =
-    textProblem(draft, COMMENT_BODY_MAX) === 'long' ? 'long' : problem;
+  const [charsRef, chars] = useReasonChars(
+    draft,
+    problem === 'chars' ? draft : null,
+  );
+  const shown = chars.invalid
+    ? 'chars'
+    : textProblem(draft, COMMENT_BODY_MAX) === 'long'
+      ? 'long'
+      : problem;
+  const send = () => {
+    if (!chars.focusIfInvalid()) onSend();
+  };
   return (
     <div className="space-y-2">
       <CommentField
         source={source}
+        fieldRef={charsRef}
         value={draft}
         picks={picks}
         aria-label={t('field')}
         aria-describedby={shown ? `${errorId} ${hintsId}` : hintsId}
-        aria-invalid={shown === 'long' || shown === 'empty' || undefined}
+        aria-invalid={
+          shown === 'long' ||
+          shown === 'empty' ||
+          shown === 'chars' ||
+          undefined
+        }
         placeholder={t('placeholder')}
         className="max-h-[calc(8lh+1.5rem+2px)]"
         onChange={onChange}
         onKeyDown={(event) => {
           if (!isSaveShortcut(event)) return;
           event.preventDefault();
-          onSend();
+          send();
         }}
       />
       {shown && (
@@ -94,7 +114,7 @@ export function CommentComposer({
           className="min-h-11 shrink-0 self-end"
           aria-disabled={sending || undefined}
           aria-busy={sending || undefined}
-          onClick={onSend}
+          onClick={send}
         >
           {t('send')}
         </Button>

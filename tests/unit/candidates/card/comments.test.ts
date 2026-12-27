@@ -20,6 +20,7 @@ import {
   type,
   uid,
 } from './comments-harness';
+import messages from '../../../../messages/uk.json' with { type: 'json' };
 
 setupComments();
 
@@ -337,5 +338,41 @@ describe('the thread while requests overlap [CAND-04]', () => {
       expect((await field()).value).toBe('Лише для першої'),
     );
     expect(screen.getByText(copy.saveError)).toBeTruthy();
+  });
+});
+
+describe('refused characters in a new comment [D113]', () => {
+  it('shows the field error, sends nothing and then maps a server refusal', async () => {
+    api.onWrite = () =>
+      Promise.resolve(
+        Response.json(
+          {
+            code: 'VALIDATION_FAILED',
+            errors: [{ path: 'body.body', code: 'custom' }],
+          },
+          { status: 400 },
+        ),
+      );
+    mount();
+    await type('a\u200Bb');
+    const input = await field();
+    input.blur();
+    send();
+    await waitFor(() =>
+      expect(input.getAttribute('aria-invalid')).toBe('true'),
+    );
+    expect(screen.getByText(messages.common.invalidChars)).toBeTruthy();
+    expect(document.activeElement).toBe(input);
+    expect((input as HTMLTextAreaElement).value).toBe('a\u200Bb');
+    expect(posts()).toEqual([]);
+    await type('Текст');
+    send();
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    await waitFor(() =>
+      expect(input.getAttribute('aria-invalid')).toBe('true'),
+    );
+    expect(screen.getByText(messages.common.invalidChars)).toBeTruthy();
+    expect(document.activeElement).toBe(input);
+    expect((input as HTMLTextAreaElement).value).toBe('Текст');
   });
 });

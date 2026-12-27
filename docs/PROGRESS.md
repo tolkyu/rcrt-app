@@ -3,8 +3,15 @@
 ## 2026-12-28 — Candidate card: no old actions after a write [PIPE-02, D196]
 
 - After any application write, including `STALE_STATE`, the pipeline panel buttons stay in place but are dimmed and do nothing until a server read of the card succeeds. A local cache patch during that read does not unblock them; fresh data hydrated from the server does. The dim starts after 300 ms; the block is immediate. A failed read shows the existing retry block under the panel.
-- Validation: unit suite (464 files, 10605 tests), `tsc --noEmit`, ESLint, Prettier. Build, `perf:size` and browser checks are pending; estimated card cost is about 330 bytes gzip against about 430 bytes of headroom.
+- Validation: unit suite (465 files, 10655 tests, after merging the D113 branch), `tsc --noEmit`, ESLint, Prettier. Build, `perf:size` and browser checks are pending; estimated card cost is about 330 bytes gzip against about 430 bytes of headroom.
 - Gap: the blocked buttons are not announced as disabled to screen readers (the wrapper has `aria-busy` only). Header card actions are not blocked.
+
+## 2026-12-28 — Refused characters in reasons and comments; position toggle focus [D113]
+
+- Every reason and comment dialog with a multiline schema now shows «Текст містить недопустимі символи. Приберіть їх.» on the field, keeps the text, focuses the field and sends nothing; the server field error (400, `custom`) lands on the same field. Cancel and draft cancel keep their own approved text.
+- Shared: `useReasonChars`, `refusedTexts`, `ConfirmDialog` reason. Polygraph dialogs, polygraph place and vacancy request already had the check.
+- `focusByKey` no longer accepts a disabled element as focused (possible cause of the mobile flake in `positions.spec.ts:187`; the CI failure itself has no trace to confirm it).
+- Gap: browser QA and `perf:size` are not run for this slice.
 
 ## 2026-12-27 — U2 polygraph result and review [POLY-03, POLY-04, POLY-05, D183, D245, D254]
 
