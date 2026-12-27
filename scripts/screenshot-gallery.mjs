@@ -3000,6 +3000,16 @@ const groups3 = [
         dir: 'phase-3',
         heading: 'Повідомлення для кандидата про поліграф',
       },
+      {
+        file: '412-recruiter-candidate-polygraph-cancelled',
+        dir: 'phase-3',
+        heading: 'Текст про скасування поліграфа після відмови',
+      },
+      {
+        file: '412-head-hr-candidate-polygraph-cancelled-dialog',
+        dir: 'phase-3',
+        heading: 'Текст про скасування перед закриттям картки',
+      },
     ],
   },
   {

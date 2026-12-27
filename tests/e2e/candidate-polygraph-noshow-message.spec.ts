@@ -1,4 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { applicationSchema } from '../../lib/schemas/application';
+import { applicationDetailSchema } from '../../lib/schemas/candidate-card';
 import { polygraphPlanningReadSchema } from '../../lib/schemas/polygraph-read';
 import messages from '../../messages/uk.json' with { type: 'json' };
 import { checkAccessibility } from '../support/accessibility';
@@ -20,6 +22,15 @@ import {
 
 const t = messages.applications.polygraph;
 const share = messages.applications.pipeline.message;
+const notify = messages.applications.pipeline.cancellation.title;
+const close = messages.candidates.close;
+const moveBack = messages.applications.pipeline.menu.moveBackTo.replace(
+  '{stage}',
+  messages.candidates.stages.TL_INTERVIEW,
+);
+const FUTURE = '2027-03-01T12:30:00.000Z';
+const CANCELLED =
+  'Добрий день! Поліграф 01.03.2027 о 14:30 (за Києвом) скасовано.';
 const noShow = messages.applications.pipeline.interview.noShowCandidate;
 let seeded: Seeded | null = null;
 
@@ -161,4 +172,134 @@ test('HR copies the ready message of a future session [POLY-02, D244, D258, SHOT
   await expect(
     region(page).getByRole('link', { name: share.openTelegram }),
   ).toHaveAttribute('href', `https://t.me/${handle}`);
+});
+
+async function fillRejection(page: Page) {
+  await page
+    .getByRole('button', { name: close.reject, exact: true })
+    .filter({ visible: true })
+    .first()
+    .click();
+  await dialogOf(page).getByRole('combobox').click();
+  await page.getByRole('option').first().click();
+  await dialogOf(page).getByRole('textbox').fill('Причина для перевірки');
+}
+
+async function fillMoveBack(page: Page) {
+  await pickMenuItem(page, moveBack);
+  await dialogOf(page).getByRole('textbox').fill('Повторна співбесіда');
+}
+
+async function keepData(page: Page, command: string) {
+  const response = await page.request.get(
+    `/api/v1/applications/${seeded!.applicationId}`,
+  );
+  expect(response.status()).toBe(200);
+  const detail = applicationDetailSchema.parse(await response.json());
+  const body = applicationSchema.parse({
+    id: detail.id,
+    candidateId: detail.candidateId,
+    vacancyId: detail.vacancy.id,
+    verticalId: detail.vacancy.id,
+    positionId: null,
+    stage: detail.stage,
+    ownerId: detail.owner.id,
+    sourcerId: detail.owner.id,
+    sourceType: 'DIRECT',
+    version: detail.version + 1,
+    stageEnteredAt: detail.stageEnteredAt,
+    createdAt: detail.stageEnteredAt,
+  });
+  await page.route(`**/applications/${detail.id}/${command}`, (route) =>
+    route.fulfill({ json: body }),
+  );
+}
+
+test.describe('rejection by the owner recruiter', () => {
+  test.use({ storageState: sessionFile('recruiter1.gambling@demo') });
+
+  test('the actor gets the cancellation text once [POLY-02, D244, SHOT-01..03]', async ({
+    page,
+  }, info) => {
+    const name = await seed(info, 'відмова', FUTURE);
+    await freezeGalleryClock(page, { wallClock: true });
+    await openCard(page, seeded!, name);
+    await keepData(page, 'reject');
+    await capture(
+      page,
+      info,
+      'recruiter',
+      'polygraph-cancelled',
+      seeded!,
+      async () => {
+        await fillRejection(page);
+        await dialogOf(page)
+          .getByRole('button', { name: close.rejectConfirm, exact: true })
+          .click();
+        await expect(page.getByText(CANCELLED)).toBeVisible();
+        await checkAccessibility(page, info);
+      },
+      undefined,
+      '412',
+    );
+    await page.unrouteAll();
+    await openCard(page, seeded!, name);
+    await fillRejection(page);
+    await dialogOf(page)
+      .getByRole('button', { name: close.rejectConfirm, exact: true })
+      .click();
+    await expect(page.getByRole('heading', { name: notify })).toBeVisible();
+    await expect(page.getByText(CANCELLED)).toBeVisible();
+    await openCard(page, seeded!, name);
+    await expect(page.getByText(CANCELLED)).toHaveCount(0);
+  });
+});
+
+test.describe('move back by the head of HR', () => {
+  test.use({ storageState: sessionFile('head.hr@demo') });
+
+  test('the text stays until the actor leaves the closed card [POLY-02, D244, SHOT-01..03]', async ({
+    page,
+  }, info) => {
+    const name = await seed(info, 'повернення', FUTURE);
+    await freezeGalleryClock(page, { wallClock: true });
+    await openCard(page, seeded!, name);
+    await keepData(page, 'move-back');
+    await capture(
+      page,
+      info,
+      'head-hr',
+      'polygraph-cancelled-dialog',
+      seeded!,
+      async () => {
+        await fillMoveBack(page);
+        await dialogOf(page)
+          .getByRole('button', { name: moveBack, exact: true })
+          .click();
+        await expect(page.getByRole('dialog', { name: notify })).toContainText(
+          CANCELLED,
+        );
+        await checkAccessibility(page, info);
+      },
+      undefined,
+      '412',
+    );
+    await page.unrouteAll();
+    await openCard(page, seeded!, name);
+    await fillMoveBack(page);
+    await dialogOf(page)
+      .getByRole('button', { name: moveBack, exact: true })
+      .click();
+    const notice = page.getByRole('dialog', { name: notify });
+    await expect(notice).toContainText(CANCELLED);
+    await expect(
+      page.getByText(messages.errors.notFoundTitle).first(),
+    ).toBeAttached();
+    await expect(notice).toContainText(CANCELLED);
+    await notice
+      .getByRole('button', { name: messages.common.close, exact: true })
+      .first()
+      .click();
+    await expect(page).toHaveURL(/\/candidates$/);
+  });
 });
