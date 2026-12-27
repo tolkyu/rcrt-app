@@ -63,6 +63,19 @@ export default function SchedulePolygraphDialog(props: {
     props.onStale,
   );
   const selected = places.data?.items.find(({ id }) => id === locationId);
+  const listed = places.data?.items ?? [];
+  const saved =
+    initial.locationId && !listed.some(({ id }) => id === initial.locationId)
+      ? [{ value: initial.locationId, label: t('savedLocation') }]
+      : [];
+  const options = [
+    ...listed.map((place) => ({
+      value: place.id,
+      label: place.name,
+      description: `${place.city}, ${place.address}`,
+    })),
+    ...saved,
+  ];
   const iso = kyivInputToIso(scheduled);
   const parsed = schedulePolygraphSchema.safeParse({
     expectedVersion: initial.expectedVersion,
@@ -146,7 +159,7 @@ export default function SchedulePolygraphDialog(props: {
           />
         ) : places.isPending ? (
           <Skeleton className="h-11 w-full" />
-        ) : places.data.items.length > 0 || locationId ? (
+        ) : options.length > 0 || locationId ? (
           <FormField
             id={`${id}-place`}
             label={t('location')}
@@ -162,16 +175,7 @@ export default function SchedulePolygraphDialog(props: {
                 value={locationId}
                 clearable
                 readOnly={mutation.pending}
-                selectedOption={
-                  locationId && !selected
-                    ? { value: locationId, label: t('savedLocation') }
-                    : undefined
-                }
-                options={places.data.items.map((place) => ({
-                  value: place.id,
-                  label: place.name,
-                  description: `${place.city}, ${place.address}`,
-                }))}
+                options={options}
                 onValueChange={(value) => {
                   mutation.clearFailure();
                   setLocationId(value);
