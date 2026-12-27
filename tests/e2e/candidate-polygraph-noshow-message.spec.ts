@@ -28,9 +28,9 @@ const moveBack = messages.applications.pipeline.menu.moveBackTo.replace(
   '{stage}',
   messages.candidates.stages.TL_INTERVIEW,
 );
-const FUTURE = '2027-03-01T12:30:00.000Z';
+const FUTURE = '2030-03-01T12:30:00.000Z';
 const CANCELLED =
-  'Добрий день! Поліграф 01.03.2027 о 14:30 (за Києвом) скасовано.';
+  'Добрий день! Поліграф 01.03.2030 о 14:30 (за Києвом) скасовано.';
 const noShow = messages.applications.pipeline.interview.noShowCandidate;
 let seeded: Seeded | null = null;
 
