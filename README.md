@@ -27,6 +27,7 @@ corepack pnpm dev
 - `pnpm test:db:up` / `pnpm test:db:down` — окремий PostgreSQL 17.11 (Debian), `127.0.0.1:55332`, лише тестові дані у `tmpfs`. Зупинка видаляє ці тимчасові дані.
 - `pnpm db:migrate` застосовує міграції Drizzle; `pnpm db:seed` завантажує демо-дані лише в локальну базу без реальних користувачів. Postman використовується для тестування API.
 - Порядок seed: `pnpm db:seed` → `pnpm db:seed:vacancies` → `pnpm db:seed:candidates` (кандидати посилаються на користувачів і вакансії). `pnpm db:seed:perf` потребує лише міграцій; усі seed можна запускати повторно.
+- Демо поліграфа (окремий крок): після `pnpm db:seed:auth` і seed кандидатів виконайте `pnpm db:seed:polygraph`. Він додає вакансію «Медіабаєр — Facebook (демо поліграфа)», два демо-місця та 11 кандидатів; локальний Storage має бути запущений, щоб зберегти PDF.
 
 ## Перевірки
 

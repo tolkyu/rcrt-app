@@ -1,5 +1,28 @@
 # PROGRESS
 
+## 2026-12-28 — Polygraph Q1: local demo seed [POLY-01, POLY-02, POLY-05]
+
+- New opt-in step `pnpm db:seed:polygraph`, after `db:seed`, `db:seed:auth`, `db:seed:vacancies` and `db:seed:candidates`. `db:seed`, `pnpm setup` and CI do not run it, so no existing count, spec or screenshot changes.
+- It adds the vacancy «Медіабаєр — Facebook (демо поліграфа)» (Team Lead `vasyl.tl@demo`), «Демо-місце 1» and «Демо-місце 2», and 11 candidates. Every polygraph change goes through the application services with a fixed clock.
+- All times are fixed. The future session is 15.06.2027, so that it is still ahead on the real clock of local dev.
+- Without a reachable local Storage the step finishes, warns, and leaves six candidates at «Очікує висновку»; a later run completes them.
+- Validation: unit 10372/10372 (456 files); integration 4334/4334 (175 files, 2 shards); ESLint on changed files, Prettier and `tsc --noEmit` passed. No build or browser run.
+- Gap: the upload to a real Supabase Storage and «відкрити PDF» are tested with the fake storage only; QA must check them. Q1 E2E and screenshots are not done.
+
+| Candidate         | State                                        | Open as                                           |
+| ----------------- | -------------------------------------------- | ------------------------------------------------- |
+| Кирило Ткаченко   | Unassigned                                   | `head.hr@demo` (assign), `hr@demo` («Взяти собі») |
+| Соломія Бабенко   | Assigned, no time                            | `head.hr@demo` (the assignee)                     |
+| Тимофій Ярошенко  | Scheduled, 15.06.2027 11:00                  | `hr@demo`                                         |
+| Мілана Гнатенко   | Session passed, no result                    | `hr@demo`                                         |
+| Остап Вдовиченко  | No-show                                      | `head.hr@demo` (the assignee)                     |
+| Уляна Семенюк     | Waiting for review, PDF                      | `head.hr@demo`                                    |
+| Арсен Пономаренко | Returned for correction, two revisions, PDFs | `hr@demo`                                         |
+| Злата Кириленко   | Confirmed fail, PDF                          | `head.hr@demo`                                    |
+| Даниїл Шевченко   | Not confirmed, PDF                           | `head.hr@demo`                                    |
+| Єва Тимошенко     | Attempt 1 failed, attempt 2 assigned         | `head.hr@demo`                                    |
+| Марко Лук’яненко  | Passed, stage «Офер», PDF                    | `hr@demo` or `head.hr@demo`                       |
+
 ## 2026-12-27 — Polygraph U3: board and close texts [POLY-05, HIST-02, PIPE-06, D242, D258]
 
 - Board cards in «Поліграф» show the neutral state or the Kyiv date and time; no chip after the decision; no result.
