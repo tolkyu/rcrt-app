@@ -2990,6 +2990,16 @@ const groups3 = [
         dir: 'phase-3',
         heading: 'Відмова на етапі «Поліграф»',
       },
+      {
+        file: '407-hr-candidate-polygraph-noshow-dialog',
+        dir: 'phase-3',
+        heading: 'Неявка на поліграф: коментар обовʼязковий',
+      },
+      {
+        file: '408-hr-candidate-polygraph-message',
+        dir: 'phase-3',
+        heading: 'Повідомлення для кандидата про поліграф',
+      },
     ],
   },
   {
