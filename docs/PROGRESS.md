@@ -1,5 +1,18 @@
 # PROGRESS
 
+## 2026-12-27 — Polygraph T1: HR screen and «Мої задачі» [UI-01, D88, D91, D208, D252, D256]
+
+- HR and Head HR land on «Головна»; six polygraph task types; queue block with `GET /api/v1/polygraph/queue` (30 rows, keyset cursor). Vertical HR and Head HR grants only. No migration.
+- Perf seed, best of 3: tasks HR 3.7 ms, Head HR 12.6 ms; queue HR 6.9 ms, Head HR 5.5 ms; no sequential scan of `application` or `polygraph`.
+- QA (2026-12-28): E2E `home-tasks`, `profile`, `dashboard-kpi`, `shell-navigation`, `shell` 98 passed, 2 skipped (desktop and mobile); `home-tasks-link` 5 passed, 1 skipped; `settings-verticals` 8 passed (desktop project only).
+- QA: production build and all route limits passed; `/home` 159.12 kB of 180. Newman: folder «Tasks» and the queue requests of «Polygraph», 10 requests, 52 assertions passed; the write requests of «Polygraph» run in CI only.
+- QA in the browser: landing, take and schedule with refresh after return, live update in a second session, three empty texts, 37-row queue, 320 and 390 px passed.
+- QA fix: the lazy queue chunk moved the KPI cards on a phone after client navigation (CLS 0.17 with a long queue, 0 after the static import). Test fix: the landing test waited for a control that HR «Головна» does not always have.
+- QA: captures 416 are in `screenshots/phase-3` and `screenshots/latest`; the galleries are regenerated. Older home and profile captures do not show «Календар» in the navigation; this slice did not change them.
+- Open (UX): a queue row of an assigned attempt without time reads «Не призначено · {HR}», as UX §7 and the card state say.
+- Review fixes: an impossible cursor date is 400; an HR with nothing assigned reads «Немає поліграфів, призначених вам» (D262); landing of a two-role user stays «Головна» (D262).
+- Decided by the coordinator: Admin has no queue (UX §7); tasks without a session sort by entry to the stage.
+
 ## 2026-12-27 — Polygraph C1 calendar and .ics [UI-04, D249, D253, D242, D258]
 
 - `GET /calendar` adds polygraph sessions in the same statement (`UNION ALL`); the server scope is the interview scope. New `GET /polygraphs/{polygraphId}/ics`. No migration: `polygraph_scheduled_idx` serves the range.

@@ -2762,6 +2762,40 @@ const groups3 = [
     ],
   },
   {
+    screen: 'Головна HR: поліграф і задачі',
+    role: 'HR-менеджер',
+    roles: ['HR-менеджер'],
+    states: [
+      {
+        file: '416-hr-home-tasks-with-tasks',
+        dir: 'phase-3',
+        heading: 'Черга поліграфа та мої задачі',
+      },
+      {
+        file: '416-hr-home-tasks-queue-empty',
+        dir: 'phase-3',
+        heading: 'Немає поліграфів, призначених вам',
+      },
+    ],
+  },
+  {
+    screen: 'Головна керівника HR: поліграф і задачі',
+    role: 'Керівник HR',
+    roles: ['Керівник HR'],
+    states: [
+      {
+        file: '416-head-hr-home-tasks-with-tasks',
+        dir: 'phase-3',
+        heading: 'Без HR-менеджера та на перевірці',
+      },
+      {
+        file: '416-head-hr-home-tasks-nothing-to-review',
+        dir: 'phase-3',
+        heading: 'Немає результатів на перевірку',
+      },
+    ],
+  },
+  {
     screen: 'Повернення з «Офер»',
     role: 'Керівник рекрутингу',
     roles: ['Керівник рекрутингу'],

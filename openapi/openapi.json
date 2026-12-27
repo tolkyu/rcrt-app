@@ -4460,6 +4460,150 @@
               "vacancyTitle": { "type": "string" },
               "source": { "type": "string", "enum": ["SYSTEM"] },
               "at": { "type": "string", "format": "date-time" },
+              "kind": { "type": "string", "enum": ["POLYGRAPH_ASSIGN"] }
+            },
+            "required": [
+              "applicationId",
+              "candidateId",
+              "candidateName",
+              "vacancyId",
+              "vacancyTitle",
+              "source",
+              "at",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "applicationId": { "type": "string", "format": "uuid" },
+              "candidateId": { "type": "string", "format": "uuid" },
+              "candidateName": { "type": ["string", "null"] },
+              "vacancyId": { "type": "string", "format": "uuid" },
+              "vacancyTitle": { "type": "string" },
+              "source": { "type": "string", "enum": ["SYSTEM"] },
+              "at": { "type": "string", "format": "date-time" },
+              "kind": { "type": "string", "enum": ["POLYGRAPH_SCHEDULE"] }
+            },
+            "required": [
+              "applicationId",
+              "candidateId",
+              "candidateName",
+              "vacancyId",
+              "vacancyTitle",
+              "source",
+              "at",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "applicationId": { "type": "string", "format": "uuid" },
+              "candidateId": { "type": "string", "format": "uuid" },
+              "candidateName": { "type": ["string", "null"] },
+              "vacancyId": { "type": "string", "format": "uuid" },
+              "vacancyTitle": { "type": "string" },
+              "source": { "type": "string", "enum": ["SYSTEM"] },
+              "at": { "type": "string", "format": "date-time" },
+              "kind": { "type": "string", "enum": ["POLYGRAPH_UPLOAD"] }
+            },
+            "required": [
+              "applicationId",
+              "candidateId",
+              "candidateName",
+              "vacancyId",
+              "vacancyTitle",
+              "source",
+              "at",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "applicationId": { "type": "string", "format": "uuid" },
+              "candidateId": { "type": "string", "format": "uuid" },
+              "candidateName": { "type": ["string", "null"] },
+              "vacancyId": { "type": "string", "format": "uuid" },
+              "vacancyTitle": { "type": "string" },
+              "source": { "type": "string", "enum": ["SYSTEM"] },
+              "at": { "type": "string", "format": "date-time" },
+              "kind": { "type": "string", "enum": ["POLYGRAPH_RESCHEDULE"] }
+            },
+            "required": [
+              "applicationId",
+              "candidateId",
+              "candidateName",
+              "vacancyId",
+              "vacancyTitle",
+              "source",
+              "at",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "applicationId": { "type": "string", "format": "uuid" },
+              "candidateId": { "type": "string", "format": "uuid" },
+              "candidateName": { "type": ["string", "null"] },
+              "vacancyId": { "type": "string", "format": "uuid" },
+              "vacancyTitle": { "type": "string" },
+              "source": { "type": "string", "enum": ["SYSTEM"] },
+              "at": { "type": "string", "format": "date-time" },
+              "kind": { "type": "string", "enum": ["POLYGRAPH_REVIEW"] }
+            },
+            "required": [
+              "applicationId",
+              "candidateId",
+              "candidateName",
+              "vacancyId",
+              "vacancyTitle",
+              "source",
+              "at",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "applicationId": { "type": "string", "format": "uuid" },
+              "candidateId": { "type": "string", "format": "uuid" },
+              "candidateName": { "type": ["string", "null"] },
+              "vacancyId": { "type": "string", "format": "uuid" },
+              "vacancyTitle": { "type": "string" },
+              "source": { "type": "string", "enum": ["SYSTEM"] },
+              "at": { "type": "string", "format": "date-time" },
+              "kind": { "type": "string", "enum": ["POLYGRAPH_AFTER_FAIL"] }
+            },
+            "required": [
+              "applicationId",
+              "candidateId",
+              "candidateName",
+              "vacancyId",
+              "vacancyTitle",
+              "source",
+              "at",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "applicationId": { "type": "string", "format": "uuid" },
+              "candidateId": { "type": "string", "format": "uuid" },
+              "candidateName": { "type": ["string", "null"] },
+              "vacancyId": { "type": "string", "format": "uuid" },
+              "vacancyTitle": { "type": "string" },
+              "source": { "type": "string", "enum": ["SYSTEM"] },
+              "at": { "type": "string", "format": "date-time" },
               "kind": { "type": "string", "enum": ["ANSWER_RESCHEDULE"] },
               "overdue": { "type": "boolean" }
             },
@@ -4630,6 +4774,66 @@
           }
         },
         "required": ["items"],
+        "additionalProperties": false
+      },
+      "PolygraphQueue": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PolygraphQueueItem" },
+            "maxItems": 30
+          },
+          "nextCursor": { "type": ["string", "null"] },
+          "emptyReason": {
+            "type": ["string", "null"],
+            "enum": [
+              "NONE_AT_STAGE",
+              "NOTHING_TO_REVIEW",
+              "NONE_ASSIGNED",
+              null
+            ],
+            "description": "Why the first page is empty; null when it has rows or for a later page. NOTHING_TO_REVIEW: a Head HR still has candidates at the polygraph stage. NONE_ASSIGNED: an HR still has candidates at the stage in their verticals, none for them (D262)."
+          }
+        },
+        "required": ["items", "nextCursor", "emptyReason"],
+        "additionalProperties": false
+      },
+      "PolygraphQueueItem": {
+        "type": "object",
+        "properties": {
+          "applicationId": { "type": "string", "format": "uuid" },
+          "candidateId": { "type": "string", "format": "uuid" },
+          "candidateName": { "type": ["string", "null"] },
+          "vacancyNumber": { "type": "string" },
+          "vacancyTitle": { "type": "string" },
+          "state": {
+            "type": "string",
+            "enum": [
+              "UNASSIGNED",
+              "ASSIGNED",
+              "SCHEDULED",
+              "AWAITING_RESULT",
+              "NEEDS_NEW_TIME",
+              "AWAITING_REVIEW",
+              "RETURNED",
+              "DECIDED",
+              "CANCELLED"
+            ]
+          },
+          "scheduledAt": { "type": ["string", "null"], "format": "date-time" },
+          "hrName": { "type": ["string", "null"] }
+        },
+        "required": [
+          "applicationId",
+          "candidateId",
+          "candidateName",
+          "vacancyNumber",
+          "vacancyTitle",
+          "state",
+          "scheduledAt",
+          "hrName"
+        ],
         "additionalProperties": false
       },
       "Position": {
@@ -19586,6 +19790,76 @@
                 "schema": {
                   "$ref": "#/components/schemas/PolygraphLocationOptions"
                 }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/polygraph/queue": {
+      "get": {
+        "operationId": "listPolygraphQueue",
+        "summary": "Polygraph queue of the HR screen (D252): HR sees attempts assigned to the caller and unassigned ones of the vertical, Head HR sees unassigned ones and then those waiting for review; ordered by session time, then by entry to the stage",
+        "tags": ["Polygraph"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "description": "Opaque `nextCursor` from the previous page."
+            },
+            "required": false,
+            "description": "Opaque `nextCursor` from the previous page.",
+            "name": "cursor",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PolygraphQueue" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
               }
             }
           },

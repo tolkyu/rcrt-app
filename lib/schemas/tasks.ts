@@ -43,9 +43,19 @@ export const taskItemSchema = z
       kind: z.literal('TL_SILENT'),
       teamLeadName: z.string().nullable(),
     }),
-    ...(['SCHEDULE_INTERVIEW', 'CONFIRM_TIME', 'REVIEW_TIME'] as const).map(
-      (kind) => z.strictObject({ ...base, ...at, kind: z.literal(kind) }),
-    ),
+    ...(
+      [
+        'SCHEDULE_INTERVIEW',
+        'CONFIRM_TIME',
+        'REVIEW_TIME',
+        'POLYGRAPH_ASSIGN',
+        'POLYGRAPH_SCHEDULE',
+        'POLYGRAPH_UPLOAD',
+        'POLYGRAPH_RESCHEDULE',
+        'POLYGRAPH_REVIEW',
+        'POLYGRAPH_AFTER_FAIL',
+      ] as const
+    ).map((kind) => z.strictObject({ ...base, ...at, kind: z.literal(kind) })),
     ...(
       [
         'ANSWER_RESCHEDULE',

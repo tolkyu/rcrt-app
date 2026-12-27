@@ -12,6 +12,7 @@ import {
   Phone,
   Send,
   UserCheck,
+  UserPlus,
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -29,6 +30,16 @@ const TINT = {
   submitted: 'bg-stage-submitted-bg text-stage-submitted-fg',
   rejected: 'bg-stage-rejected-bg text-stage-rejected-fg',
   interview: 'bg-stage-interview-bg text-stage-interview-fg',
+  polygraph: 'bg-stage-polygraph-bg text-stage-polygraph-fg',
+} as const;
+
+const POLYGRAPH_ICON = {
+  POLYGRAPH_ASSIGN: UserPlus,
+  POLYGRAPH_SCHEDULE: CalendarPlus,
+  POLYGRAPH_UPLOAD: ClipboardCheck,
+  POLYGRAPH_RESCHEDULE: CalendarX,
+  POLYGRAPH_REVIEW: UserCheck,
+  POLYGRAPH_AFTER_FAIL: CircleX,
 } as const;
 
 const INTERVIEW_ICON = {
@@ -93,6 +104,13 @@ function look(item: TaskItem): { icon: LucideIcon; tint: string } {
       return { icon: AlarmClock, tint: TINT.rejected };
     case 'MENTION':
       return { icon: AtSign, tint: TINT.submitted };
+    case 'POLYGRAPH_ASSIGN':
+    case 'POLYGRAPH_SCHEDULE':
+    case 'POLYGRAPH_UPLOAD':
+    case 'POLYGRAPH_RESCHEDULE':
+    case 'POLYGRAPH_REVIEW':
+    case 'POLYGRAPH_AFTER_FAIL':
+      return { icon: POLYGRAPH_ICON[item.kind], tint: TINT.polygraph };
     default:
       return { icon: INTERVIEW_ICON[item.kind], tint: TINT.interview };
   }
@@ -156,6 +174,10 @@ export function MyTaskRow({
       case 'CONFIRM_TIME':
       case 'REVIEW_TIME':
       case 'REPEAT_RESCHEDULE':
+      case 'POLYGRAPH_UPLOAD':
+      case 'POLYGRAPH_RESCHEDULE':
+      case 'POLYGRAPH_REVIEW':
+      case 'POLYGRAPH_AFTER_FAIL':
         return format.dateTime(new Date(item.at), TIMED);
       case 'REAPPOINT':
         return tInterview(

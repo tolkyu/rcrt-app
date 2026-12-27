@@ -147,7 +147,7 @@ File: `polygraph/review-dialogs.tsx`. Refused pass on a non-open vacancy shows t
 
 ## 7. «Головна», tasks
 
-New `home/polygraph-queue.tsx`, lazy, only for HR and Head HR, under «Мої задачі».
+New `home/polygraph-queue.tsx`, imported statically (a lazy chunk moves the rows below on a phone), only for HR and Head HR, under «Мої задачі».
 
 ```
 Поліграф
@@ -155,13 +155,13 @@ New `home/polygraph-queue.tsx`, lazy, only for HR and Head HR, under «Мої з
 14.01.2027, 11:00 · Ірина Коваль
 ```
 
-| Item   | Spec                                                                                                                                                                     |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Rows   | Whole row links to the card (44 px+): name, vacancy, state words, time, HR or «Не призначено». No result                                                                 |
-| Order  | Server order (stories UI-01-1). 30, then «Показати ще»                                                                                                                   |
-| Phone  | Three stacked lines, name first                                                                                                                                          |
-| States | 3 skeleton rows · «Немає кандидатів на етапі поліграфа» · Head HR with candidates at the stage but nothing to check: «Немає результатів на перевірку» · error with retry |
-| Tasks  | Present `home/my-task-row.tsx` with the six titles of the stories; no inline buttons, no «Прострочено»                                                                   |
+| Item   | Spec                                                                                                                                                                                                                                                                         |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rows   | Whole row links to the card (44 px+): name, vacancy, state words, time, HR or «Не призначено». No result                                                                                                                                                                     |
+| Order  | Server order (stories UI-01-1). 30, then «Показати ще»                                                                                                                                                                                                                       |
+| Phone  | Three stacked lines, name first                                                                                                                                                                                                                                              |
+| States | 3 skeleton rows · «Немає кандидатів на етапі поліграфа» · Head HR with candidates at the stage but nothing to check: «Немає результатів на перевірку» · HR with candidates at the stage, none assigned to him: «Немає поліграфів, призначених вам» (D262) · error with retry |
+| Tasks  | Present `home/my-task-row.tsx` with the six titles of the stories; no inline buttons, no «Прострочено»                                                                                                                                                                       |
 
 ## 8. Board, stepper, history, calendar
 

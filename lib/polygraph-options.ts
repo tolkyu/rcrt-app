@@ -84,3 +84,4 @@ export const POLYGRAPH_HR_ROLES = ['HEAD_HR', 'HR'] as const;
 export const isPolygraphHrAssignment = (assignment: {
   readonly role: string;
 }) => POLYGRAPH_HR_ROLES.some((role) => role === assignment.role);
+export const POLYGRAPH_QUEUE_PAGE = 30;

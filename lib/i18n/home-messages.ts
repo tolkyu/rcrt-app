@@ -17,3 +17,20 @@ export const teamLeadHomeMessages = ({
   form,
   states,
 });
+
+export const polygraphQueueMessages = ({
+  applications,
+  common,
+  dashboard,
+  states,
+}: Messages) => ({
+  applications: {
+    polygraph: {
+      loadError: applications.polygraph.loadError,
+      states: applications.polygraph.states,
+    },
+  },
+  common,
+  dashboard,
+  states,
+});

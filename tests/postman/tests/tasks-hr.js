@@ -1,3 +1,5 @@
-pm.test('HR gets an empty list', () => {
-  pm.expect(pm.response.json()).to.eql({ items: [], total: 0 });
+pm.test('HR gets only polygraph tasks', () => {
+  const { items, total } = pm.response.json();
+  pm.expect(items.length).to.eql(total);
+  items.forEach((item) => pm.expect(item.kind).to.match(/^POLYGRAPH_/));
 });
