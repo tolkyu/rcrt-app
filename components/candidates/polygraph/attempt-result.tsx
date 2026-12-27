@@ -10,7 +10,20 @@ import type { useOpenPolygraphFile } from './use-open-polygraph-file';
 export type AttemptRead = NonNullable<PolygraphRead['latest']>;
 export type Revision = NonNullable<AttemptRead['revisions']>[number];
 
-export function AttemptResult({
+export function useAttemptStatus() {
+  const t = useTranslations('applications.polygraph');
+  const format = useFormatter();
+  return (attempt: AttemptRead) =>
+    attempt.state === 'SCHEDULED' && attempt.scheduledAt
+      ? t('scheduled', {
+          at: format.dateTime(new Date(attempt.scheduledAt), DATE_TIME),
+        })
+      : attempt.state === 'DECIDED' && attempt.result
+        ? t(`decisions.${attempt.result}`)
+        : t(`states.${attempt.state}`);
+}
+
+function AttemptResult({
   revision,
   files,
 }: {
@@ -64,5 +77,29 @@ export function AttemptResult({
         </p>
       )}
     </div>
+  );
+}
+
+export function AttemptResults({
+  attempt,
+  files,
+}: {
+  attempt: AttemptRead;
+  files: ReturnType<typeof useOpenPolygraphFile>;
+}) {
+  const t = useTranslations('applications.polygraph');
+  return (
+    <>
+      {attempt.state === 'DECIDED' &&
+        attempt.revisions &&
+        attempt.reviewComment && (
+          <p className="whitespace-pre-line">
+            {t('commentLine', { comment: attempt.reviewComment })}
+          </p>
+        )}
+      {attempt.revisions?.toReversed().map((revision) => (
+        <AttemptResult key={revision.id} revision={revision} files={files} />
+      ))}
+    </>
   );
 }

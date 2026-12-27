@@ -2,18 +2,20 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useFormatter, useTranslations } from 'next-intl';
-import { lazy, useId, useRef } from 'react';
+import { useId, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StickyActionBar } from '@/components/ui/sticky-action-bar';
 import { ApiError } from '@/lib/api-client';
 import { DATE_TIME } from '@/lib/format';
+import { POLYGRAPH_FAILED_REASON } from '@/lib/polygraph-options';
 import { candidatePolygraphPlanningQuery } from '@/lib/queries/candidate-polygraph';
 import { useRenderAt } from '../candidate-interview-message';
-import { LazyPart } from '../lazy-part';
 import type { useCandidateCardAccess } from '../use-candidate-card-access';
-import { AttemptResult } from './attempt-result';
+import { AttemptResults, useAttemptStatus } from './attempt-result';
 import CandidatePolygraphMessage from './candidate-polygraph-message';
+import { EarlierAttempts } from './earlier-attempts';
+import { PolygraphDialogs, type BlockDialog } from './polygraph-dialogs';
 import { useOpenPolygraphFile } from './use-open-polygraph-file';
 import { usePolygraphDialog } from './use-polygraph-dialog';
 import { useTakePolygraph } from './use-take-polygraph';
@@ -22,9 +24,6 @@ export type PolygraphAccess = Pick<
   ReturnType<typeof useCandidateCardAccess>,
   'state' | 'enabled' | 'capture'
 >;
-
-const createResultDialog = () => lazy(() => import('./result-dialog'));
-const ResultDialog = createResultDialog();
 
 export default function CandidatePolygraph({
   candidateId,
@@ -36,6 +35,7 @@ export default function CandidatePolygraph({
   access,
   onSchedule,
   onNoShow,
+  onClose,
 }: {
   candidateId: string;
   applicationId: string;
@@ -46,10 +46,12 @@ export default function CandidatePolygraph({
   access: PolygraphAccess;
   onSchedule?: (() => void) | undefined;
   onNoShow?: ((opener: HTMLElement) => void) | undefined;
+  onClose?: ((kind: 'reject', reasonCode: string) => void) | undefined;
 }) {
   const t = useTranslations('applications.polygraph');
   const interview = useTranslations('applications.pipeline.interview');
   const common = useTranslations('common');
+  const reject = useTranslations('candidates.close');
   const format = useFormatter();
   const id = useId();
   const status = useRef<HTMLParagraphElement>(null);
@@ -60,8 +62,9 @@ export default function CandidatePolygraph({
     access,
     () => status.current?.focus(),
   );
-  const dialog = usePolygraphDialog<'RESULT'>(access, status);
+  const dialog = usePolygraphDialog<BlockDialog>(access, status);
   const files = useOpenPolygraphFile(candidateId, applicationId, access);
+  const statusOf = useAttemptStatus();
   const closed = access.state.kind === 'unavailable';
   const query = useQuery({
     ...candidatePolygraphPlanningQuery(candidateId, applicationId),
@@ -78,23 +81,20 @@ export default function CandidatePolygraph({
     query.error instanceof ApiError && [403, 404].includes(query.error.status);
   const dialogs =
     dialog.open && !closed && !denied ? (
-      <LazyPart initial={ResultDialog} create={createResultDialog}>
-        {(Part) => (
-          <Part
-            candidateId={candidateId}
-            applicationId={applicationId}
-            vacancyId={vacancyId}
-            candidateName={candidateName}
-            version={dialog.open!.version}
-            revision={query.data?.latest?.revisions?.at(-1)}
-            access={access}
-            onClose={dialog.onClose}
-            onDone={dialog.onDone}
-            onStale={dialog.onStale}
-            onCloseAutoFocus={dialog.onCloseAutoFocus}
-          />
-        )}
-      </LazyPart>
+      <PolygraphDialogs
+        action={dialog.open.action}
+        attempt={query.data?.latest}
+        candidateId={candidateId}
+        applicationId={applicationId}
+        vacancyId={vacancyId}
+        candidateName={candidateName}
+        version={dialog.open.version}
+        access={access}
+        onClose={dialog.onClose}
+        onDone={dialog.onDone}
+        onStale={dialog.onStale}
+        onCloseAutoFocus={dialog.onCloseAutoFocus}
+      />
     ) : null;
   const block = () => {
     if (closed) return null;
@@ -141,18 +141,40 @@ export default function CandidatePolygraph({
         {take.pending ? t('taking') : t('take')}
       </Button>
     );
-    const revision = latest.revisions?.at(-1);
-    const resultButton = query.data.actions.includes('RESULT') && (
+    const { actions } = query.data;
+    const open = (action: BlockDialog, label: string, outline = false) =>
+      actions.includes(action) && (
+        <Button
+          type="button"
+          variant={outline ? 'outline' : 'default'}
+          className="min-h-11"
+          disabled={query.isFetching}
+          onClick={(event) => dialog.show(action, version, event.currentTarget)}
+        >
+          {label}
+        </Button>
+      );
+    const primary =
+      takeButton ||
+      scheduleButton ||
+      open('RESULT', t('recordResult')) ||
+      open('CONFIRM', t('confirm'));
+    const returnButton = open('RETURN', t('return'), true);
+    const notConfirmButton = open('NOT_CONFIRM', t('notConfirm'), true);
+    const retakeButton = open('RETAKE', t('retake'));
+    const rejectButton = onClose && actions.includes('REJECT') && (
       <Button
         type="button"
+        variant="destructive-soft"
         className="min-h-11"
+        data-close-reason={POLYGRAPH_FAILED_REASON}
         disabled={query.isFetching}
-        onClick={(event) => dialog.show('RESULT', version, event.currentTarget)}
+        onClick={() => onClose('reject', POLYGRAPH_FAILED_REASON)}
       >
-        {t('recordResult')}
+        {reject('rejectConfirm')}
       </Button>
     );
-    const primary = takeButton || scheduleButton || resultButton;
+    const earlier = query.data.attempts?.slice(1) ?? [];
     const noShowButton = onNoShow && query.data.actions.includes('NO_SHOW') && (
       <Button
         type="button"
@@ -170,20 +192,21 @@ export default function CandidatePolygraph({
         data-polygraph-panel=""
         className="border-border bg-surface flex min-w-0 flex-col gap-3 rounded-xl border p-4 text-sm [overflow-wrap:anywhere]"
       >
-        <h3 id={id} className="font-semibold">
-          {t('title')}
-        </h3>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 id={id} className="font-semibold">
+            {t('title')}
+          </h3>
+          {(latest.attemptNo ?? 1) > 1 && (
+            <span>{t('attempt', { number: latest.attemptNo ?? 1 })}</span>
+          )}
+        </div>
         <p
           ref={status}
           role="status"
           tabIndex={-1}
           className="focus-visible:ring-ring outline-none focus-visible:ring-2"
         >
-          {latest.state === 'SCHEDULED' && at
-            ? t('scheduled', { at })
-            : latest.state === 'DECIDED' && latest.result
-              ? t(`decisions.${latest.result}`)
-              : t(`states.${latest.state}`)}
+          {statusOf(latest)}
         </p>
         {at && latest.state !== 'SCHEDULED' && <p>{at}</p>}
         {latest.city && latest.address && (
@@ -204,7 +227,7 @@ export default function CandidatePolygraph({
             telegram={telegram}
           />
         )}
-        {revision && <AttemptResult revision={revision} files={files} />}
+        <AttemptResults attempt={latest} files={files} />
         {take.failure && (
           <p role="alert" className="text-error-text">
             {t(take.failure)}
@@ -221,7 +244,16 @@ export default function CandidatePolygraph({
             <StickyActionBar label={t('title')}>{primary}</StickyActionBar>
           </>
         )}
+        {(returnButton || notConfirmButton || retakeButton || rejectButton) && (
+          <div className="flex flex-wrap gap-2">
+            {returnButton}
+            {notConfirmButton}
+            {retakeButton}
+            {rejectButton}
+          </div>
+        )}
         {noShowButton}
+        <EarlierAttempts attempts={earlier} files={files} />
       </section>
     );
   };

@@ -500,7 +500,11 @@ function CandidateCardBody({
               event.preventDefault();
               const trigger = justClosed.current
                 ? null
-                : focusTargetAfterClose(root.current, closing.kind);
+                : focusTargetAfterClose(
+                    root.current,
+                    closing.kind,
+                    closing.reasonCode,
+                  );
               justClosed.current = false;
               (trigger ?? root.current?.querySelector('h1'))?.focus();
             }}

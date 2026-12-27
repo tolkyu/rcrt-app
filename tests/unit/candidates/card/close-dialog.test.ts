@@ -75,6 +75,7 @@ function mount(
   value = application(),
   prepare?: (client: QueryClient) => void,
   strict = false,
+  initialReason?: string,
 ) {
   client = new QueryClient({
     defaultOptions: { queries: { retry: false, retryDelay: 0 } },
@@ -91,6 +92,7 @@ function mount(
     application: value,
     openedVersion: value.version,
     kind,
+    ...(initialReason ? { initialReason } : {}),
     onClose,
     onClosed,
     onCloseAutoFocus: () => undefined,
@@ -381,4 +383,59 @@ it('preserves a healthy draft through StrictMode subscription replay', async () 
   fireEvent.click(confirm('withdraw'));
   await waitFor(() => expect(success).toHaveBeenCalledTimes(1));
   expect(posts()).toHaveLength(1);
+});
+
+describe('rejection after the polygraph review [POLY-05, D245]', () => {
+  const open = () => {
+    serve(closed);
+    mount(
+      'reject',
+      application({ stage: 'POLYGRAPH', reachedStage: 'POLYGRAPH' }),
+      undefined,
+      false,
+      'POLYGRAPH_FAILED',
+    );
+  };
+  const type = (value: string) =>
+    fireEvent.change(comment(), { target: { value } });
+  const ready = () =>
+    waitFor(() =>
+      expect(screen.getByRole('combobox').textContent).toContain(
+        copy.polygraphFailed,
+      ),
+    );
+
+  it('preselects the reserved reason, requires a comment and posts to the polygraph route', async () => {
+    open();
+    await ready();
+    expect(screen.getByText(copy.needComment)).toBeTruthy();
+    fireEvent.click(confirm('reject'));
+    expect(posts()).toHaveLength(0);
+    type('a\u200Bb');
+    expect(
+      screen.getByText(messages.candidates.form.errors.invalidChars),
+    ).toBeTruthy();
+    type('Результат негативний');
+    fireEvent.click(confirm('reject'));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(posts()[0]?.url).toContain(
+      `/applications/${APPLICATION}/polygraph/reject`,
+    );
+    expect(posts()[0]?.body).toEqual({
+      expectedVersion: 4,
+      reasonCode: 'POLYGRAPH_FAILED',
+      comment: 'Результат негативний',
+    });
+  });
+
+  it('is not offered in the ordinary rejection', async () => {
+    serve(closed);
+    mount('reject');
+    await pickReason('Не підходить');
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' });
+    expect(await screen.findByRole('option', { name: 'Інше' })).toBeTruthy();
+    expect(
+      screen.queryByRole('option', { name: copy.polygraphFailed }),
+    ).toBeNull();
+  });
 });

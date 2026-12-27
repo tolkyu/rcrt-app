@@ -912,6 +912,7 @@ export function CandidatePipelinePanel({
               access={access}
               onSchedule={canSchedule ? openSchedule : undefined}
               onNoShow={canNoShow ? openNoShow : undefined}
+              onClose={props.onClose}
             />
           )}
         </LazyPart>

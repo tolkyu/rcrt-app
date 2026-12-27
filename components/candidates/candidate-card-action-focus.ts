@@ -17,8 +17,12 @@ export function focusCardAction(root: HTMLElement | null, dialog: CardDialog) {
 export function focusTargetAfterClose(
   root: HTMLElement | null,
   kind: 'reject' | 'withdraw',
+  reasonCode?: string,
 ) {
   const candidates = [
+    reasonCode
+      ? root?.querySelector<HTMLElement>(`[data-close-reason="${reasonCode}"]`)
+      : null,
     root?.querySelector<HTMLElement>(`[data-close-action="${kind}"]`),
     ...(root?.querySelectorAll<HTMLElement>(
       '[data-pipeline-status] [data-slot="row-actions-trigger"]',
