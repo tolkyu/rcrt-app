@@ -174,6 +174,23 @@ describe('polygraph no-show dialog [POLY-02, T12b]', () => {
     expect(view.writes()).toHaveLength(0);
   });
 
+  it.each([
+    ['a zero-width space', 'Не\u200Bприйшов'],
+    ['a joined emoji', 'Не прийшов \u{1F468}\u200D\u{1F4BB}'],
+    ['a bidi override', 'Не прийшов\u202E'],
+  ])('blocks a comment with %s that the server refuses', (_name, value) => {
+    const view = mountDialog();
+    type(value);
+    expect(
+      screen.getByText(messages.candidates.form.errors.invalidChars),
+    ).toBeTruthy();
+    expect(confirm().getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(confirm());
+    expect(view.writes()).toHaveLength(0);
+    type('Не прийшов,\n\tне відповідає');
+    expect(confirm().getAttribute('aria-disabled')).toBeNull();
+  });
+
   it('counts like the server and blocks more than 2000 characters', () => {
     const view = mountDialog();
     type('а'.repeat(2001));

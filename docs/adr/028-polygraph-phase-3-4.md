@@ -369,7 +369,7 @@ The result is a separate field, `result: 'PASSED' | 'FAILED' | 'NOT_CONFIRMED'`,
 - `schedule` contains `locationId`, city, address and scheduled time only when the server exposes `SCHEDULE`, using the existing permission and domain plan. The candidate version remains on the candidate card.
 - `message` contains invitation/rescheduled kind, time, city, address and filtered directions only for `polygraph.message` on this application, at «Поліграф», with a future scheduled session and a non-cancelled vacancy. No-show and start-time equality hide it. A saved `rescheduled_at` selects the rescheduled kind.
 - Errata (STORY-POLY-02-4): `cancellation.scheduledAt` follows the `message` rule but also covers a cancelled vacancy, where the session can still be cancelled by rejection or withdrawal. The candidate card takes it before the write and shows the approved cancellation text to the actor only; nothing is stored.
-- This read adds no inactive-place picker/write semantics. The existing write allows a switched-off place when its ID matches the attempt's saved `locationId`; other switched-off or missing IDs are refused.
+- This read adds no inactive-place picker/write semantics. The existing write allows a switched-off place when its ID matches the attempt's saved `locationId`; other switched-off or missing IDs are refused (D259).
 
 | Risk                                                            | Mitigation                                                                         |
 | --------------------------------------------------------------- | ---------------------------------------------------------------------------------- |

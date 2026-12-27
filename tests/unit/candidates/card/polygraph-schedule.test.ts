@@ -114,6 +114,9 @@ describe('polygraph scheduling [POLY-02, D244, D258]', () => {
   it('keeps a saved inactive place ID, captures the version and blocks duplicate submissions', async () => {
     const view = mount([]);
     await waitFor(() => expect(view.request).toHaveBeenCalled());
+    expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe(
+      copy.savedLocation,
+    );
     fireEvent.change(screen.getByLabelText(/Дата й час/), {
       target: { value: '2027-01-15T14:00' },
     });

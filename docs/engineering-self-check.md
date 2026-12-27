@@ -64,6 +64,7 @@ Run this list before you hand work to QA or review. Every item comes from a revi
 - [ ] A client rule that mirrors a contract only through a pinning test (`publishBlocker` against the PUBLISH schema): extending the rule means extending that test in the same change.
 - [ ] Code between the optimistic write and the `try` that releases it is inside the `try` or covered by `finally { settle() }`; test with a throwing hook.
 - [ ] Lazy own-feature UI (menus, actions) is gated by a synchronous predicate and loaded with `React.lazy` + `LoadBoundary` + `Suspense` (not `next/dynamic`, which costs more) behind a placeholder of the final size; the shared hook and toasts live in the lazy chunk.
+- [ ] A preserved value outside the current list (saved, switched-off) has a test that asserts the text the user sees, not only the sent ID. `Combobox` reads `selectedOption` only with `onSearch`.
 
 ## Rules check
 

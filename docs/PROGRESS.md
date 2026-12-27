@@ -18,8 +18,10 @@
 - Baseline `2ccc9b31` merges tested assignment `995a34bf` and planning read through `0190c19e`, preserving both progress entries.
 - Server `SCHEDULE` grants expose «Призначити поліграф» / «Змінити час» in stage actions and the primary block/mobile CTA. A lazy dialog captures version, preloads saved fields, uses one Kyiv date/time input, optional active places and editable city/address; directions require both fields to match.
 - Retry keys survive server failure; duplicate submissions, application switching and retired authority cannot complete a stale interaction. Success focuses the block status, cancel returns to the menu; no success toast. Both projection keys refresh through the candidate cache prefix.
-- Saved inactive location IDs remain attached. A newly unavailable location produces a field error and preserves fields; manual recovery requires explicitly clearing or replacing it. No write/API changes. Story §POLY-02-1 edge (`phase-3-4.md:159`) says this new selection is accepted; existing service and ADR-028 §16 refuse it unless already saved. Owner reconciliation remains pending.
-- Validation: 27 focused scheduling/assignment/panel units, full ESLint, Next.js type generation and TypeScript passed. Independent QA, real-browser checks, screenshots and production size gate remain coordinator work. Ready message and no-show controls remain later U1 slices.
+- Saved inactive location IDs remain attached. A newly unavailable location produces a field error and preserves fields; manual recovery requires explicitly clearing or replacing it. No write/API changes. The owner approved this rule on 2026-12-27 (D259). Story §POLY-02-1 and ADR-028 §16 agree.
+- Validation: 27 focused scheduling/assignment/panel units, full ESLint, Next.js type generation and TypeScript passed. Ready message and no-show controls remain later U1 slices.
+- QA found one defect: the saved switched-off place showed an empty field with «Недоступно», because `Combobox` ignores `selectedOption` with a local list. The dialog now adds that place to the list.
+- QA validation: 29 polygraph card units; schedule, assign and card E2E 6/6 desktop and 6/6 mobile; pipeline and late-stage E2E 24/24 on each; build and size pass (candidate card 183.13 kB of 185). PNGs: 406 new, 403 and 405 changed (HR now has the schedule button).
 
 ## 2026-12-27 — U1 HR assignment slice [POLY-01, D246, D255]
 
