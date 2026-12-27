@@ -139,6 +139,11 @@
       "interviews": "На співбесідах",
       "startedThisMonth": "Вийшли на роботу цього місяця"
     },
+    "polygraph": {
+      "title": "Поліграф",
+      "emptyStage": "Немає кандидатів на етапі поліграфа",
+      "emptyReview": "Немає результатів на перевірку"
+    },
     "tasks": {
       "title": "Мої задачі",
       "titleWithCount": "Мої задачі ({count})",
@@ -169,7 +174,13 @@
         "REVIEW_TIME": "Перегляньте час співбесіди",
         "REPEAT_RESCHEDULE": "Тімлід повторно переносить співбесіду",
         "RESULT_RECORDED": "Зафіксовано за вас",
-        "MENTION": "Вас згадали в коментарі"
+        "MENTION": "Вас згадали в коментарі",
+        "POLYGRAPH_ASSIGN": "Призначте HR-менеджера на поліграф",
+        "POLYGRAPH_SCHEDULE": "Призначте поліграф",
+        "POLYGRAPH_UPLOAD": "Завантажте висновок поліграфа",
+        "POLYGRAPH_RESCHEDULE": "Перепризначте поліграф",
+        "POLYGRAPH_REVIEW": "Перевірте результат поліграфа",
+        "POLYGRAPH_AFTER_FAIL": "Поліграф: відмовте або призначте ще раз"
       },
       "silentNamed": "Тімлід {name} не відповів",
       "recorded": "{outcome, select, ACCEPTED {Прийнято} other {Відхилено}} · {actor}",

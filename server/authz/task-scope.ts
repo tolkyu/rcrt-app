@@ -23,6 +23,10 @@ export interface ApplicationTaskScopes {
   readonly oversee: SQL | null;
   readonly route: SQL | null;
   readonly routeForAny: SQL | null;
+  readonly polygraphAssign: SQL | null;
+  readonly polygraphSchedule: SQL | null;
+  readonly polygraphResult: SQL | null;
+  readonly polygraphReview: SQL | null;
   readonly mention: SQL;
 }
 
@@ -70,6 +74,26 @@ export function applicationTaskScopes(ctx: AuthContext): ApplicationTaskScopes {
     oversee: armWhere(ctx, 'application.interview.manage', ['VERTICAL']),
     route: armWhere(ctx, 'application.route', ['OWN', 'VERTICAL', 'GLOBAL']),
     routeForAny: armWhere(ctx, 'application.route', ['VERTICAL', 'GLOBAL']),
+    polygraphAssign: armWhere(ctx, 'polygraph.assign', ['VERTICAL']),
+    polygraphSchedule: armWhere(ctx, 'polygraph.schedule', ['VERTICAL']),
+    polygraphResult: armWhere(ctx, 'polygraph.result.record', ['VERTICAL']),
+    polygraphReview: armWhere(ctx, 'polygraph.review', ['VERTICAL']),
     mention: and(comments.comment, comments.mention)!,
+  };
+}
+
+export interface PolygraphQueueScopes {
+  readonly read: SQL;
+  readonly candidate: SQL;
+  readonly head: SQL | null;
+  readonly hr: SQL | null;
+}
+
+export function polygraphQueueScopes(ctx: AuthContext): PolygraphQueueScopes {
+  return {
+    read: applicationReadWhere(ctx),
+    candidate: candidateRowReadWhere(ctx),
+    head: armWhere(ctx, 'polygraph.assign', ['VERTICAL']),
+    hr: armWhere(ctx, 'polygraph.assign.self', ['VERTICAL']),
   };
 }

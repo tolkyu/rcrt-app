@@ -6,6 +6,7 @@ import type { ApplicationTaskScopes } from '../authz/task-scope';
 import type { DbExecutor } from '../db';
 import { SCREENING_DATA_EVENT_TYPES } from '../events';
 import { groupTakenSql } from './application-routing';
+import { openPolygraphStatusList } from './polygraph';
 import { hasEligibleSourcerSql } from './sourcer-eligibility';
 import {
   appUser,
@@ -16,6 +17,7 @@ import {
   entityEvent,
   entityEventPii,
   interview,
+  polygraph,
   rescheduleRequest,
   vacancy,
 } from '../db/schema';
@@ -49,6 +51,12 @@ const taskRowSchema = z.object({
     'RESULT_RECORDED',
     'CHOOSE_NEXT_TL',
     'MENTION',
+    'POLYGRAPH_ASSIGN',
+    'POLYGRAPH_SCHEDULE',
+    'POLYGRAPH_UPLOAD',
+    'POLYGRAPH_RESCHEDULE',
+    'POLYGRAPH_REVIEW',
+    'POLYGRAPH_AFTER_FAIL',
   ]),
   application_id: z.uuid(),
   candidate_id: z.uuid(),
@@ -289,6 +297,91 @@ function mentionArm(
   });
 }
 
+const vacancyIs = (condition: SQL) =>
+  sql`exists (select 1 from ${vacancy} where ${vacancy.id} = ${application.vacancyId}
+    and ${vacancy.deletedAt} is null and ${condition})`;
+
+const openAttemptJoin = sql`join ${polygraph} on ${polygraph.applicationId} = ${application.id}
+  and ${polygraph.status} in ${openPolygraphStatusList}`;
+
+const latestAttemptJoin = sql`join lateral (select p.status, p.scheduled_at from ${polygraph} p
+    where p.application_id = ${application.id} order by p.attempt_no desc limit 1) latest on true`;
+
+function polygraphArm(
+  scopes: ApplicationTaskScopes,
+  scope: SQL,
+  arm: Pick<Arm, 'kind' | 'joins' | 'where'>,
+  scheduledAt: SQL = sql`${polygraph.scheduledAt}`,
+): SQL {
+  return armSql(scopes, scope, {
+    ...arm,
+    at: sql`coalesce(${scheduledAt}, ${application.stageEnteredAt})`,
+    where: sql`${stageIs('POLYGRAPH')} and ${arm.where}`,
+  });
+}
+
+function polygraphArms(
+  scopes: ApplicationTaskScopes,
+  me: string,
+  dates: TaskDates,
+): SQL[] {
+  const arms: SQL[] = [];
+  const open = vacancyIs(sql`${vacancy.status} = 'OPEN'`);
+  const live = vacancyIs(sql`true`);
+  const mine = (status: string) =>
+    sql`${polygraph.hrUserId} = ${me} and ${polygraph.status} = ${sql.raw(`'${status}'`)}`;
+  if (scopes.polygraphAssign)
+    arms.push(
+      polygraphArm(scopes, scopes.polygraphAssign, {
+        kind: 'POLYGRAPH_ASSIGN',
+        joins: openAttemptJoin,
+        where: sql`${polygraph.status} = 'UNASSIGNED' and ${open}`,
+      }),
+    );
+  if (scopes.polygraphSchedule)
+    arms.push(
+      polygraphArm(scopes, scopes.polygraphSchedule, {
+        kind: 'POLYGRAPH_SCHEDULE',
+        joins: openAttemptJoin,
+        where: sql`${mine('ASSIGNED')} and ${open}`,
+      }),
+      polygraphArm(scopes, scopes.polygraphSchedule, {
+        kind: 'POLYGRAPH_RESCHEDULE',
+        joins: openAttemptJoin,
+        where: sql`${mine('NO_SHOW')} and ${vacancyIs(sql`${vacancy.status} <> 'CANCELLED'`)}`,
+      }),
+    );
+  if (scopes.polygraphResult)
+    arms.push(
+      polygraphArm(scopes, scopes.polygraphResult, {
+        kind: 'POLYGRAPH_UPLOAD',
+        joins: openAttemptJoin,
+        where: sql`${polygraph.hrUserId} = ${me} and (${polygraph.status} = 'RESULT_RETURNED'
+          or (${polygraph.status} = 'SCHEDULED' and ${polygraph.scheduledAt} <= ${instant(dates.now)}))
+          and ${live}`,
+      }),
+    );
+  if (scopes.polygraphReview)
+    arms.push(
+      polygraphArm(scopes, scopes.polygraphReview, {
+        kind: 'POLYGRAPH_REVIEW',
+        joins: openAttemptJoin,
+        where: sql`${polygraph.status} = 'PENDING_REVIEW' and ${live}`,
+      }),
+      polygraphArm(
+        scopes,
+        scopes.polygraphReview,
+        {
+          kind: 'POLYGRAPH_AFTER_FAIL',
+          joins: latestAttemptJoin,
+          where: sql`latest.status in ('FAILED', 'NOT_CONFIRMED') and ${live}`,
+        },
+        sql`latest.scheduled_at`,
+      ),
+    );
+  return arms;
+}
+
 export function taskArms(
   scopes: ApplicationTaskScopes,
   me: string,
@@ -361,6 +454,7 @@ export function taskArms(
   if (scopes.manage) arms.push(...ownerArms(scopes, scopes.manage, me, dates));
   if (scopes.result) arms.push(...resultArms(scopes, scopes.result, me, dates));
   if (scopes.request) arms.push(...requestArms(scopes, scopes.request, dates));
+  arms.push(...polygraphArms(scopes, me, dates));
   const offered = offerArm(scopes, me);
   if (offered) arms.push(offered);
   if (scopes.oversee) {
