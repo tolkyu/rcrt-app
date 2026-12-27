@@ -63,6 +63,7 @@ import {
 import { focusTargetAfterClose } from './candidate-card-action-focus';
 import { useArrivalInput } from './use-arrival-input';
 import { useCandidateCardAccess } from './use-candidate-card-access';
+import { usePolygraphCancellation } from './use-polygraph-cancellation';
 
 const loadPipelinePanel = () => import('./candidate-pipeline-panel');
 if (typeof window !== 'undefined') loadPipelinePanel().catch(() => undefined);
@@ -95,6 +96,9 @@ const CandidateAttachmentsSection = lazy(
 );
 
 const CandidateCloseShell = lazy(() => import('./candidate-close-shell'));
+const PolygraphCancellationDialog = lazy(
+  () => import('./polygraph/polygraph-cancellation-dialog'),
+);
 const ShareLinkFallback = lazy(
   () => import('@/components/share/share-link-fallback'),
 );
@@ -145,7 +149,10 @@ function CandidateCardBody({
   onDeleted,
   onMerged,
   refresh,
-}: CandidateCardViewProps) {
+  cancellation,
+}: CandidateCardViewProps & {
+  cancellation: ReturnType<typeof usePolygraphCancellation>;
+}) {
   const t = useTranslations('candidates.card');
   const tDelete = useTranslations('candidates.delete');
   const tAdd = useTranslations('applications.add');
@@ -387,6 +394,23 @@ function CandidateCardBody({
     historyRef.current = new CandidateActionHistory(queryClient, facts);
     setOpeningHistory(historyRef.current);
   };
+  const captureCancellation = (
+    application: CandidateCard['applications'][number],
+    leaving: boolean,
+  ) =>
+    cancellation.capture({
+      applicationId: application.id,
+      version: application.version,
+      telegram: data.contacts?.telegram ?? null,
+      leaving,
+    });
+  const notice =
+    cancellation.notice &&
+    !cancellation.notice.leaving &&
+    cancellation.notice.applicationId === selected?.id &&
+    selected.version <= cancellation.notice.version
+      ? cancellation.notice
+      : undefined;
   const capped = { ...data, applications: visible };
   const select = (id: string) => {
     if (!access.enabled()) return;
@@ -453,7 +477,11 @@ function CandidateCardBody({
         >
           <CandidateCloseShell
             key={`${candidateId}:${closing.applicationId}:${closing.kind}:${closing.token}`}
-            capture={access.capture}
+            capture={() => {
+              captureCancellation(closingApplication, false);
+              return access.capture();
+            }}
+            onCommitted={cancellation.commit}
             openedVersion={closing.version}
             candidate={data}
             application={closingApplication}
@@ -486,7 +514,18 @@ function CandidateCardBody({
             opening={pipelining}
             candidate={data}
             application={pipelineApplication}
-            capture={access.capture}
+            capture={() => {
+              if (pipelining.kind === 'moveBack')
+                captureCancellation(
+                  pipelineApplication,
+                  pipelineApplication.actions.some(
+                    (item) =>
+                      item.action === 'MOVE_BACK' && item.losesAccess === true,
+                  ),
+                );
+              return access.capture();
+            }}
+            onCommitted={cancellation.commit}
             root={root}
             onClose={() => setPipelining(null)}
             onMessage={(change, version) =>
@@ -710,6 +749,7 @@ function CandidateCardBody({
                 }}
                 grants={grants}
                 telegram={data.contacts?.telegram}
+                polygraphCancellation={notice}
                 messageOpen={messageOpen}
                 messageChange={message?.change}
                 onMessageToggle={() =>
@@ -834,6 +874,36 @@ export interface CandidateCardViewProps {
   refresh: () => void | Promise<void>;
 }
 
+function CandidateCardFlow(props: CandidateCardViewProps) {
+  const t = useTranslations('applications.pipeline.error');
+  const cancellation = usePolygraphCancellation(
+    props.candidateId,
+    props.refresh,
+  );
+  return (
+    <>
+      <CandidateCardBody
+        {...props}
+        refresh={cancellation.refresh}
+        cancellation={cancellation}
+      />
+      {cancellation.notice?.leaving && (
+        <LazyDialog
+          open
+          failedMessage={t('loadFailed')}
+          onFailed={cancellation.dismiss}
+        >
+          <PolygraphCancellationDialog
+            scheduledAt={cancellation.notice.scheduledAt}
+            telegram={cancellation.notice.telegram}
+            onClose={cancellation.dismiss}
+          />
+        </LazyDialog>
+      )}
+    </>
+  );
+}
+
 export function CandidateCardView(props: CandidateCardViewProps) {
-  return <CandidateCardBody key={props.candidateId.toLowerCase()} {...props} />;
+  return <CandidateCardFlow key={props.candidateId.toLowerCase()} {...props} />;
 }

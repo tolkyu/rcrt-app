@@ -3611,7 +3611,8 @@
           "screeningMoved": "Добрий день! Скринінг-дзвінок перенесено на {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом). Посилання: {url}\nЯкщо час не підходить, напишіть мені.",
           "screeningLink": "Добрий день! Для скринінг-дзвінка {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом) змінилося посилання, час той самий. Нове посилання: {url}",
           "polygraphInvite": "Добрий день! Запрошуємо на поліграф {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом). Місце: {city}, {address}{hasDirections, select, yes {\nЯк знайти: {directions}} other {}}\nЯкщо час не підходить, напишіть мені.",
-          "polygraphMoved": "Добрий день! Поліграф перенесено. Новий час: {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом). Місце: {city}, {address}{hasDirections, select, yes {\nЯк знайти: {directions}} other {}}\nЯкщо час не підходить, напишіть мені."
+          "polygraphMoved": "Добрий день! Поліграф перенесено. Новий час: {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом). Місце: {city}, {address}{hasDirections, select, yes {\nЯк знайти: {directions}} other {}}\nЯкщо час не підходить, напишіть мені.",
+          "polygraphCancelled": "Добрий день! Поліграф {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом) скасовано."
         }
       },
       "panel": "Дії з кандидатурою",

@@ -68,6 +68,9 @@ const SchedulePolygraph = createSchedulePolygraph();
 const createNoShowPolygraph = () =>
   lazy(() => import('./polygraph/no-show-polygraph-dialog'));
 const NoShowPolygraph = createNoShowPolygraph();
+const createPolygraphMessage = () =>
+  lazy(() => import('./polygraph/candidate-polygraph-message'));
+const PolygraphCancellationMessage = createPolygraphMessage();
 
 function LazyPart<T>({
   initial,
@@ -715,8 +718,10 @@ export function CandidatePipelinePanel({
   telegram,
   access,
   candidateName,
+  polygraphCancellation,
   ...props
 }: Parameters<typeof PipelineActions>[0] & {
+  polygraphCancellation?: { scheduledAt: string } | undefined;
   telegram?: string | null | undefined;
   access?: PolygraphAccess;
   candidateName?: string;
@@ -942,6 +947,22 @@ export function CandidatePipelinePanel({
               access={access}
               onSchedule={canSchedule ? openSchedule : undefined}
               onNoShow={canNoShow ? openNoShow : undefined}
+            />
+          )}
+        </LazyPart>
+      )}
+      {polygraphCancellation && (
+        <LazyPart
+          initial={PolygraphCancellationMessage}
+          create={createPolygraphMessage}
+        >
+          {(Part) => (
+            <Part
+              message={{
+                kind: 'CANCELLED',
+                scheduledAt: polygraphCancellation.scheduledAt,
+              }}
+              telegram={telegram}
             />
           )}
         </LazyPart>

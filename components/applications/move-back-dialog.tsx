@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { useRef } from 'react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { reasonLength } from '@/lib/reason-length';
 import { APPLICATION_CLOSE_COMMENT_MAX } from '@/lib/schemas/application';
@@ -26,7 +27,9 @@ export default function MoveBackDialog({
   onCloseAutoFocus,
   onDone,
   keepRoute = false,
+  onCommitted,
 }: PipelineDialogProps) {
+  const routeHeld = useRef(false);
   const t = useTranslations('applications.pipeline.moveBack');
   const tMenu = useTranslations('applications.pipeline.menu');
   const tStages = useTranslations('candidates.stages');
@@ -49,6 +52,9 @@ export default function MoveBackDialog({
     vacancyId: application.vacancy.id,
     capture,
     retire,
+    onCommitted: () => {
+      routeHeld.current = onCommitted?.() === true;
+    },
     onDone: () => {
       onDone();
       toast.success(
@@ -59,7 +65,8 @@ export default function MoveBackDialog({
             })
           : t('done'),
       );
-      if (losesAccess && !keepRoute) router.push('/candidates');
+      if (losesAccess && !keepRoute && !routeHeld.current)
+        router.push('/candidates');
     },
   });
   return (
