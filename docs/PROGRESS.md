@@ -12,6 +12,16 @@
 - QA fixes in tests only: history event times stay before the fixed clock; the second result row and a Recruiter chip during correction («Очікує висновку») are asserted on real data; the card move-back tests seed an attempt and assert the new line; capture 410 chips scrolls the column into view.
 - Captures 410, 411 and the refreshed 314 move-back-polygraph dialogs are in `screenshots/phase-3` and `screenshots/latest`; the galleries are regenerated.
 
+## 2026-12-27 — U1 scheduling UI slice [POLY-02, D244, D255, D258]
+
+- Baseline `2ccc9b31` merges tested assignment `995a34bf` and planning read through `0190c19e`, preserving both progress entries.
+- Server `SCHEDULE` grants expose «Призначити поліграф» / «Змінити час» in stage actions and the primary block/mobile CTA. A lazy dialog captures version, preloads saved fields, uses one Kyiv date/time input, optional active places and editable city/address; directions require both fields to match.
+- Retry keys survive server failure; duplicate submissions, application switching and retired authority cannot complete a stale interaction. Success focuses the block status, cancel returns to the menu; no success toast. Both projection keys refresh through the candidate cache prefix.
+- Saved inactive location IDs remain attached. A newly unavailable location produces a field error and preserves fields; manual recovery requires explicitly clearing or replacing it. No write/API changes. The owner approved this rule on 2026-12-27 (D259). Story §POLY-02-1 and ADR-028 §16 agree.
+- Validation: 27 focused scheduling/assignment/panel units, full ESLint, Next.js type generation and TypeScript passed. Ready message and no-show controls remain later U1 slices.
+- QA found one defect: the saved switched-off place showed an empty field with «Недоступно», because `Combobox` ignores `selectedOption` with a local list. The dialog now adds that place to the list.
+- QA validation: 29 polygraph card units; schedule, assign and card E2E 6/6 desktop and 6/6 mobile; pipeline and late-stage E2E 24/24 on each; build and size pass (candidate card 183.13 kB of 185). PNGs: 406 new, 403 and 405 changed (HR now has the schedule button).
+
 ## 2026-12-27 — U1 HR assignment slice [POLY-01, D246, D255]
 
 - Head HR and Admin open a lazy HR assignment/reassignment dialog from the candidate stage menu when the current projection grants `ASSIGN`. The scoped assignees API supplies the radio list; the current HR is checked.
@@ -29,6 +39,12 @@
 - Eleven panel and 90 related pipeline/interview tests passed, together with TypeScript, lint and production build. Candidate-card initial JavaScript is 183.04 kB gzip (185 kB cap).
 - Four isolated Playwright tests passed (HR and Recruiter, desktop and mobile), including real self-assignment and accessibility checks. Captures 403–404 provide 12 screenshots across light and dark themes. UX, code and security review found no blockers.
 - Remaining U1 slices: assign/reassign HR, schedule/reschedule, no-show and ready message. U2 retains result/files/review/attempt history.
+
+## 2026-12-27 — U1 scheduling read preparation [POLY-02, D244, D248, D250, D258]
+
+- Added explicit `includePlanning=true` on the polygraph GET: schedule prefill follows server `SCHEDULE` eligibility; the ready-message descriptor follows the row-scoped `polygraph.message` permission, future scheduled time and vacancy rules. Default GET and application card projections keep the B5 contract.
+- Internal location/reschedule metadata stays out of attempt/stepper DTOs; directions retain D258 filtering. Candidate version, schedule writes, inactive-place behavior and cancellation messages are unchanged.
+- Validation: 193 focused units, 57 integration tests (`polygraph-return`, `polygraph-routes`) on owned disposable PostgreSQL 17, focused lint, route type generation and TypeScript passed; OpenAPI/Postman regenerated. Integration covers legacy/opt-in responses, role/vertical isolation, exact start, no-show, stage, vacancy and catalog edits. Independent QA/security review remains a coordinator gate.
 
 ## 2026-12-26 — Polygraph B5 card and history [POLY-05, HIST-02, D258]
 
