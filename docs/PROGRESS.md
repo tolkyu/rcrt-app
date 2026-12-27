@@ -5,7 +5,8 @@
 - HR and Head HR land on «Головна»; six polygraph task types; queue block with `GET /api/v1/polygraph/queue` (30 rows, keyset cursor). Vertical HR and Head HR grants only. No migration.
 - Perf seed, best of 3: tasks HR 3.7 ms, Head HR 12.6 ms; queue HR 6.9 ms, Head HR 5.5 ms; no sequential scan of `application` or `polygraph`.
 - Gaps: E2E (`home-tasks`, `profile`, `settings-verticals`) written, not run; captures 416 not made; `build` and `perf:size` of `/home` not run.
-- Open questions: HR with an empty queue while candidates are at the stage (now «Немає кандидатів на етапі поліграфа»); Admin and the queue; landing of a user who is HR and also recruiter or Team Lead (now «Головна»); sort time of tasks without a session (now entry to the stage).
+- Review fixes: an impossible cursor date is 400; an HR with nothing assigned reads «Немає поліграфів, призначених вам» (D262); landing of a two-role user stays «Головна» (D262).
+- Decided by the coordinator: Admin has no queue (UX §7); tasks without a session sort by entry to the stage.
 
 ## 2026-12-27 — Polygraph U3: board and close texts [POLY-05, HIST-02, PIPE-06, D242, D258]
 
