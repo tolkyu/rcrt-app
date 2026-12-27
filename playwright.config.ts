@@ -43,6 +43,7 @@ const OPEN_LIST_SPECS = [
   'e2e/candidates-late-stages.spec.ts',
   'e2e/candidate-polygraph-card.spec.ts',
   'e2e/candidate-polygraph-assign.spec.ts',
+  'e2e/candidate-polygraph-schedule.spec.ts',
   'e2e/pipeline-states-screens.spec.ts',
   'e2e/routing-chain-screens.spec.ts',
   'e2e/routing-submit-screens.spec.ts',

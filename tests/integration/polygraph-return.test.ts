@@ -47,7 +47,10 @@ import { returnPolygraphResult } from '../../server/services/polygraph-return';
 import { reviewPolygraph } from '../../server/services/polygraph-review';
 import { schedulePolygraph } from '../../server/services/polygraph-schedule';
 import { getApplicationPolygraph } from '../../server/services/polygraph-read';
-import { polygraphReadSchema } from '../../lib/schemas/polygraph-read';
+import {
+  polygraphPlanningReadSchema,
+  polygraphReadSchema,
+} from '../../lib/schemas/polygraph-read';
 import { listMyTasks } from '../../server/services/tasks';
 import { listVacancyHistoryPage } from '../../server/services/vacancy-history';
 import { FakeFileStorage } from '../support/file-storage-fake';
@@ -828,6 +831,114 @@ describe('a return leaves no trace for other readers [D242, D258]', () => {
 });
 
 describe('polygraph read projection [POLY-05, HIST-02, D254, D258]', () => {
+  it('opts into scheduling prefill and row-authorized ready messages [POLY-02, D244]', async () => {
+    await reset();
+    const scheduledAt = new Date(START + 86_400_000).toISOString();
+    const locationId = randomUUID();
+    await db.admin`insert into app.polygraph_location (id, name, city, address, directions)
+      values (${locationId}, 'Planning place', 'Planning city', 'Planning address', 'Planning directions')`;
+    await db.admin`update app.polygraph set scheduled_at = ${scheduledAt}, location_id = ${locationId},
+      city = 'Planning city', address = 'Planning address', directions = 'Planning directions'
+      where application_id = ${app.id}`;
+    for (const actor of [
+      'admin',
+      'headHr',
+      'hr',
+      'hr2',
+      'head',
+      'owner',
+      'sourcer',
+      'lead',
+    ] as const) {
+      const ctx = as(users[actor]);
+      const legacy = await getApplicationPolygraph(ctx, app.id);
+      expect(polygraphReadSchema.safeParse(legacy).success).toBe(true);
+      expect(legacy).not.toHaveProperty('schedule');
+      expect(legacy).not.toHaveProperty('message');
+      const read = polygraphPlanningReadSchema.parse(
+        await getApplicationPolygraph(ctx, app.id, true),
+      );
+      const scheduler = ['admin', 'headHr', 'hr', 'hr2'].includes(actor);
+      expect(Boolean(read.schedule), actor).toBe(scheduler);
+      if (scheduler)
+        expect(read.schedule).toEqual({
+          locationId,
+          city: 'Planning city',
+          address: 'Planning address',
+          scheduledAt,
+        });
+      expect(Boolean(read.message), actor).toBe(
+        !['sourcer', 'lead'].includes(actor),
+      );
+      if (read.message)
+        expect(read.message).toEqual({
+          kind: 'INVITATION',
+          scheduledAt,
+          city: 'Planning city',
+          address: 'Planning address',
+          directions: 'Planning directions',
+        });
+      expect(read.latest).not.toHaveProperty('locationId');
+      expect(read.latest).not.toHaveProperty('rescheduledAt');
+      expect((await getApplication(ctx, app.id)).polygraphDetails).toEqual(
+        legacy,
+      );
+    }
+    for (const actor of [
+      'bystander',
+      'finance',
+      'foreignHr',
+      'foreignHeadHr',
+    ] as const)
+      await expect(
+        getApplicationPolygraph(as(users[actor]), app.id, true),
+      ).rejects.toBeInstanceOf(NotFoundError);
+    const mixed = await multi(
+      ['HEAD_RECRUITER', app.verticalId],
+      ['HR', otherVerticalId],
+    );
+    const read = await getApplicationPolygraph(as(mixed), app.id, true);
+    expect(read).not.toHaveProperty('schedule');
+    expect(read.message?.kind).toBe('INVITATION');
+    await db.admin`update app.polygraph set rescheduled_at = ${FIXED_CLOCK_ISO} where application_id = ${app.id}`;
+    expect(
+      (await getApplicationPolygraph(as(users.owner), app.id, true)).message
+        ?.kind,
+    ).toBe('RESCHEDULED');
+    await db.admin`update app.polygraph_location set address = 'Changed address' where id = ${locationId}`;
+    expect(
+      (await getApplicationPolygraph(as(users.owner), app.id, true)).message
+        ?.directions,
+    ).toBeNull();
+  });
+
+  it('gates planning at the start and by attempt, stage and vacancy [D240, D248]', async () => {
+    await reset();
+    const scheduledAt = new Date(START + 86_400_000);
+    await db.admin`update app.polygraph set scheduled_at = ${scheduledAt.toISOString()} where application_id = ${app.id}`;
+    const read = (at = new Date(START)) =>
+      getApplicationPolygraph(as(users.hr, at), app.id, true);
+    for (const status of ['OPEN', 'ON_HOLD', 'FILLED']) {
+      await vacancy(status);
+      expect(await read()).toHaveProperty('schedule');
+      expect(await read()).toHaveProperty('message');
+    }
+    await vacancy('CANCELLED');
+    expect(await read()).not.toHaveProperty('schedule');
+    expect(await read()).not.toHaveProperty('message');
+    await vacancy('OPEN');
+    for (const at of [scheduledAt, new Date(scheduledAt.getTime() + 1)]) {
+      expect(await read(at)).not.toHaveProperty('schedule');
+      expect(await read(at)).not.toHaveProperty('message');
+    }
+    await db.admin`update app.polygraph set status = 'NO_SHOW', no_show_comment = 'No show' where application_id = ${app.id}`;
+    expect(await read()).toHaveProperty('schedule');
+    expect(await read()).not.toHaveProperty('message');
+    await db.admin`update app.application set stage = 'IN_WORK' where id = ${app.id}`;
+    expect(await read()).not.toHaveProperty('schedule');
+    expect(await read()).not.toHaveProperty('message');
+  });
+
   it('restricts returned revisions per reader and keeps the stepper neutral', async () => {
     const fileId = await returned();
     for (const actor of ['admin', 'headHr', 'hr', 'hr2'] as const) {

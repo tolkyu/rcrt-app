@@ -30,6 +30,8 @@ export const attemptReadRowSchema = polygraphAttemptReadSchema
     status: z.enum(POLYGRAPH_STATUSES),
     restricted: z.boolean(),
     cancelledAt: z.iso.datetime().nullable(),
+    locationId: z.uuid().nullable(),
+    rescheduledAt: z.iso.datetime().nullable(),
   });
 export type AttemptReadRow = z.infer<typeof attemptReadRowSchema>;
 
@@ -38,9 +40,16 @@ export async function readPolygraphAttempts(
   applicationId: string,
   read: SQL,
   restricted: SQL,
+  includePlanning = false,
 ) {
   const hr = alias(appUser, 'polygraph_hr');
   const protection = sql`coalesce(${restricted}, false)`;
+  const locationId = includePlanning
+    ? sql`case when ${protection} then ${polygraph.locationId} end`
+    : sql`null::uuid`;
+  const rescheduledAt = includePlanning
+    ? utc(sql`${polygraph.rescheduledAt}`)
+    : sql`null::text`;
   const revisions = sql`coalesce((select jsonb_agg(jsonb_build_object(
     'id', r.id, 'revisionNo', r.revision_no, 'outcome', r.outcome, 'comment', r.comment,
     'fileId', r.file_id, 'recordedBy', r.recorded_by, 'recordedAt', ${utc(sql`r.recorded_at`)},
@@ -51,6 +60,7 @@ export async function readPolygraphAttempts(
       data: sql<string>`(jsonb_build_object(
       'status', ${polygraph.status}, 'scheduledAt', ${utc(sql`${polygraph.scheduledAt}`)},
       'cancelledAt', ${utc(sql`${polygraph.cancelledAt}`)}, 'restricted', ${protection},
+      'locationId', ${locationId}, 'rescheduledAt', ${rescheduledAt},
       'hrName', ${hr.fullName}, 'city', ${polygraph.city}, 'address', ${polygraph.address},
       'directions', case when ${polygraphLocation.city} = ${polygraph.city} and ${polygraphLocation.address} = ${polygraph.address} then ${polygraph.directions} end
     ) || case when ${polygraph.status} in ('PASSED', 'FAILED', 'NOT_CONFIRMED') then jsonb_build_object('result', ${polygraph.status}) else '{}'::jsonb end

@@ -1,5 +1,8 @@
 import { applicationIdParamsSchema } from '@/lib/schemas/application';
-import { polygraphReadSchema } from '@/lib/schemas/polygraph-read';
+import {
+  polygraphPlanningReadSchema,
+  polygraphReadQuerySchema,
+} from '@/lib/schemas/polygraph-read';
 import { defineRoute } from '@/server/http/route';
 import { getApplicationPolygraph } from '@/server/services/polygraph-read';
 
@@ -11,11 +14,17 @@ export const GET = defineRoute(
     operationId: 'getApplicationPolygraph',
     permission: 'application.read',
     summary:
-      'Read the latest polygraph and available actions (POLY-05, D258). Authorized HR, Head HR and Admin also read all attempts and protected revisions. Other application readers receive a neutral state and a result only after review. Inaccessible, unknown or deleted applications return 404',
+      'Read the latest polygraph and available actions (POLY-05, D258). Authorized HR, Head HR and Admin also read all attempts and protected revisions. Other application readers receive a neutral state and a result only after review. Opt in with includePlanning=true for schedule prefill when SCHEDULE is available and a ready-message descriptor for eligible polygraph.message readers before the scheduled start (POLY-02, D244, D248); neither field is present by default. Inaccessible, unknown or deleted applications return 404',
     tags: ['Polygraph'],
     params: applicationIdParamsSchema,
-    response: polygraphReadSchema,
+    query: polygraphReadQuerySchema,
+    response: polygraphPlanningReadSchema,
     errors: [404],
   },
-  (ctx, { params }) => getApplicationPolygraph(ctx, params.applicationId),
+  (ctx, { params, query }) =>
+    getApplicationPolygraph(
+      ctx,
+      params.applicationId,
+      query.includePlanning === 'true',
+    ),
 );

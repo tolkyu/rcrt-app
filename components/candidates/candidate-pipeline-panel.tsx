@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { candidatePolygraphQuery } from '@/lib/queries/candidate-polygraph';
+import { candidatePolygraphPlanningQuery } from '@/lib/queries/candidate-polygraph';
 import { Link2Off, TriangleAlert } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { lazy, Suspense, useId, useRef, useState, type ReactNode } from 'react';
@@ -62,6 +62,9 @@ const Polygraph = createPolygraph();
 const createAssignPolygraph = () =>
   lazy(() => import('./polygraph/assign-hr-dialog'));
 const AssignPolygraph = createAssignPolygraph();
+const createSchedulePolygraph = () =>
+  lazy(() => import('./polygraph/schedule-polygraph-dialog'));
+const SchedulePolygraph = createSchedulePolygraph();
 
 function LazyPart<T>({
   initial,
@@ -223,8 +226,12 @@ function PipelineActions({
   onReactivate,
   routing,
   onAssignPolygraph,
+  onSchedulePolygraph,
+  reschedulePolygraph,
 }: {
   onAssignPolygraph?: (() => void) | undefined;
+  onSchedulePolygraph?: (() => void) | undefined;
+  reschedulePolygraph?: boolean;
   routing: RoutingActions;
   onReactivate: () => void;
   candidateId: string;
@@ -287,6 +294,8 @@ function PipelineActions({
     ...(!folded && primary && canWithdraw ? (['withdraw'] as const) : []),
   ];
   const select = (item: PipelineMenuItem) => {
+    if (item === 'schedulePolygraph' || item === 'reschedulePolygraph')
+      return onSchedulePolygraph?.();
     if (item === 'assignPolygraph') return onAssignPolygraph?.();
     if (item === 'reject' || item === 'withdraw') return onClose(item);
     if (
@@ -482,6 +491,11 @@ function PipelineActions({
   } as const;
   const lateMenu: PipelineMenuItem[] = [
     ...(onAssignPolygraph ? (['assignPolygraph'] as const) : []),
+    ...(onSchedulePolygraph
+      ? ([
+          reschedulePolygraph ? 'reschedulePolygraph' : 'schedulePolygraph',
+        ] as const)
+      : []),
     ...(moveBackLabel ? (['moveBack'] as const) : []),
   ];
   const moveBackMenu = lateMenu.length > 0 && (
@@ -705,9 +719,13 @@ export function CandidatePipelinePanel({
   const [assignOpen, setAssignOpen] = useState<string | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   const statusAfterClose = useRef(false);
+  const [scheduleOpen, setScheduleOpen] = useState<{
+    applicationId: string;
+    isCurrent: () => boolean;
+  } | null>(null);
   const [assignStale, setAssignStale] = useState(false);
   const polygraph = useQuery({
-    ...candidatePolygraphQuery(props.candidateId, application.id),
+    ...candidatePolygraphPlanningQuery(props.candidateId, application.id),
     enabled: () => Boolean(application.polygraph && access?.enabled()),
     subscribed: access?.state.kind !== 'unavailable',
   });
@@ -717,6 +735,19 @@ export function CandidatePipelinePanel({
     access?.state.kind === 'readable' &&
     polygraph.data?.actions.includes('ASSIGN'),
   );
+  const canSchedule = Boolean(
+    application.polygraph &&
+    !polygraph.isError &&
+    access?.state.kind === 'readable' &&
+    polygraph.data?.actions.includes('SCHEDULE') &&
+    polygraph.data.schedule,
+  );
+  const openSchedule = () => {
+    statusAfterClose.current = false;
+    setAssignStale(false);
+    if (access?.enabled())
+      setScheduleOpen({ applicationId: application.id, ...access.capture() });
+  };
   const focusStatus = () =>
     panel.current
       ?.querySelector<HTMLElement>('[data-polygraph-panel] [role=status]')
@@ -743,6 +774,8 @@ export function CandidatePipelinePanel({
       <PipelineActions
         {...props}
         telegram={telegram}
+        onSchedulePolygraph={canSchedule ? openSchedule : undefined}
+        reschedulePolygraph={polygraph.data?.latest?.state === 'SCHEDULED'}
         onAssignPolygraph={
           canAssign
             ? () => {
@@ -753,6 +786,44 @@ export function CandidatePipelinePanel({
             : undefined
         }
       />
+      {scheduleOpen?.applicationId === application.id &&
+        scheduleOpen.isCurrent() &&
+        canSchedule &&
+        access &&
+        polygraph.data?.schedule && (
+          <LazyPart
+            initial={SchedulePolygraph}
+            create={createSchedulePolygraph}
+          >
+            {(Part) => (
+              <Part
+                key={application.id}
+                candidateId={props.candidateId}
+                applicationId={application.id}
+                vacancyId={application.vacancy.id}
+                candidateName={candidateName ?? t('title')}
+                version={application.version}
+                schedule={polygraph.data.schedule!}
+                change={polygraph.data.latest?.state === 'SCHEDULED'}
+                access={access}
+                refreshing={polygraph.isFetching}
+                onCloseAutoFocus={restoreFocus}
+                onClose={() => setScheduleOpen(null)}
+                onDone={() => {
+                  statusAfterClose.current = true;
+                  setScheduleOpen(null);
+                  focusStatus();
+                }}
+                onStale={() => {
+                  statusAfterClose.current = true;
+                  setScheduleOpen(null);
+                  setAssignStale(true);
+                  focusStatus();
+                }}
+              />
+            )}
+          </LazyPart>
+        )}
       {assignStale && (
         <p role="alert" className="text-error-text text-sm">
           {t('stale')}
@@ -802,6 +873,7 @@ export function CandidatePipelinePanel({
               vacancyId={application.vacancy.id}
               version={application.version}
               access={access}
+              onSchedule={canSchedule ? openSchedule : undefined}
             />
           )}
         </LazyPart>

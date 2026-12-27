@@ -55,3 +55,27 @@ export const polygraphReadSchema = z.strictObject({
   actions: z.array(z.enum(POLYGRAPH_READ_ACTIONS)),
 });
 export type PolygraphRead = z.infer<typeof polygraphReadSchema>;
+
+export const polygraphReadQuerySchema = z.strictObject({
+  includePlanning: z.enum(['true', 'false']).optional(),
+});
+export const polygraphPlanningReadSchema = polygraphReadSchema.extend({
+  schedule: z
+    .strictObject({
+      locationId: z.uuid().nullable(),
+      city: z.string().nullable(),
+      address: z.string().nullable(),
+      scheduledAt: z.iso.datetime().nullable(),
+    })
+    .optional(),
+  message: z
+    .strictObject({
+      kind: z.enum(['INVITATION', 'RESCHEDULED']),
+      scheduledAt: z.iso.datetime(),
+      city: z.string(),
+      address: z.string(),
+      directions: z.string().nullable(),
+    })
+    .optional(),
+});
+export type PolygraphPlanningRead = z.infer<typeof polygraphPlanningReadSchema>;
