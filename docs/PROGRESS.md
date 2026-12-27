@@ -1,5 +1,12 @@
 # PROGRESS
 
+## 2026-12-27 — Polygraph T1: HR screen and «Мої задачі» [UI-01, D88, D91, D208, D252, D256]
+
+- HR and Head HR land on «Головна»; six polygraph task types; queue block with `GET /api/v1/polygraph/queue` (30 rows, keyset cursor). Vertical HR and Head HR grants only. No migration.
+- Perf seed, best of 3: tasks HR 3.7 ms, Head HR 12.6 ms; queue HR 6.9 ms, Head HR 5.5 ms; no sequential scan of `application` or `polygraph`.
+- Gaps: E2E (`home-tasks`, `profile`, `settings-verticals`) written, not run; captures 416 not made; `build` and `perf:size` of `/home` not run.
+- Open questions: HR with an empty queue while candidates are at the stage (now «Немає кандидатів на етапі поліграфа»); Admin and the queue; landing of a user who is HR and also recruiter or Team Lead (now «Головна»); sort time of tasks without a session (now entry to the stage).
+
 ## 2026-12-27 — U1 scheduling UI slice [POLY-02, D244, D255, D258]
 
 - Baseline `2ccc9b31` merges tested assignment `995a34bf` and planning read through `0190c19e`, preserving both progress entries.

@@ -353,6 +353,9 @@ The result is a separate field, `result: 'PASSED' | 'FAILED' | 'NOT_CONFIRMED'`,
 | §5 lock order (B4)                       | Move back and undo read the previous attempt HR before the user locks, to lock that user with the actor                                                                                |
 | §5 `now` after the locks (B4)            | All transitions take `now` after the locks. The 5-second and 7-day undo windows are judged when the request arrives, so a lock wait does not expire an undo                            |
 | §5 loser without read access (B4)        | A command that loses to a write which also removes the caller’s read access answers `STALE_STATE`, as §5 says for confirm against move back; the next request answers 404              |
+| §10, §11 queue (T1)                      | Keyset cursor, 30 rows per page (`nextCursor`), instead of one list of at most 100 rows                                                                                                |
+| §6 queue and tasks of Admin (T1)         | Only vertical HR and Head HR grants open them; Admin gets no polygraph task and 403 on the queue                                                                                       |
+| UX §11 captures (T1)                     | The home screens of HR and Head HR are captures 416                                                                                                                                    |
 
 ## 15. Differences from `docs/ux/phase-3-4-polygraph.md`
 
