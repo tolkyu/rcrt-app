@@ -2,8 +2,8 @@
 
 ## 2026-12-28 — Candidate card: no old actions after a write [PIPE-02, D196]
 
-- After any application write, including `STALE_STATE`, the pipeline panel buttons stay in place but are dimmed and do nothing until a server read of the card succeeds. A local cache patch does not unblock them. A failed read shows the existing retry block under the panel.
-- Validation: unit suite (464 files, 10605 tests), `tsc --noEmit`, ESLint, Prettier. Build, `perf:size` and browser checks are pending; estimated card cost is about 255 bytes gzip against about 430 bytes of headroom.
+- After any application write, including `STALE_STATE`, the pipeline panel buttons stay in place but are dimmed and do nothing until a server read of the card succeeds. A local cache patch during that read does not unblock them; fresh data hydrated from the server does. The dim starts after 300 ms; the block is immediate. A failed read shows the existing retry block under the panel.
+- Validation: unit suite (464 files, 10605 tests), `tsc --noEmit`, ESLint, Prettier. Build, `perf:size` and browser checks are pending; estimated card cost is about 330 bytes gzip against about 430 bytes of headroom.
 - Gap: the blocked buttons are not announced as disabled to screen readers (the wrapper has `aria-busy` only). Header card actions are not blocked.
 
 ## 2026-12-27 — U2 polygraph result and review [POLY-03, POLY-04, POLY-05, D183, D245, D254]

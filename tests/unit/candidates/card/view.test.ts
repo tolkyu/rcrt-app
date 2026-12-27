@@ -3,7 +3,12 @@ import {
   type CandidateActionOpening,
 } from '@/components/candidates/use-candidate-action-lifetime';
 import type { CandidateActionHistory } from '@/components/candidates/candidate-action-opening';
-import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
+import {
+  dehydrate,
+  hydrate,
+  QueryClientProvider,
+  type QueryClient,
+} from '@tanstack/react-query';
 import {
   act,
   cleanup,
@@ -26,6 +31,7 @@ import type * as access from '@/components/candidates/use-candidate-card-access'
 import type * as historyFeed from '@/components/history/history-feed';
 import type * as lazyDialog from '@/components/vacancies/lazy-dialog';
 import { toast } from '@/lib/toast';
+import { refreshApplicationCaches } from '@/lib/application-refresh';
 import { ApiError } from '@/lib/api-client';
 import {
   candidateCardQuery,
@@ -1913,6 +1919,38 @@ it.each([
     ).toBeNull();
   },
   20_000,
+);
+it.each(['an older cached card', 'no cached card'])(
+  'keeps actions live when a write elsewhere is followed by hydration over %s [PIPE-02]',
+  async (start) => {
+    const card = buildCard(ID, NAME, [
+      { ...application(1, 'IN_WORK', 'V-0001'), canWithdraw: true },
+    ]);
+    cards.set(ID, ok(card));
+    const view = mount();
+    await ready(NAME);
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    view.unmount();
+    client.setDefaultOptions({ queries: { staleTime: 30_000 } });
+    act(() => refreshApplicationCaches(client, ID, VACANCY));
+    if (start === 'no cached card')
+      client.removeQueries({ queryKey: queryKeys.candidate(ID), exact: true });
+    const server = makeQueryClient(null);
+    server.setQueryData(queryKeys.candidate(ID), card, {
+      updatedAt: Date.now() + 1_000,
+    });
+    hydrate(client, dehydrate(server));
+    const reads = requests.length;
+    render(tree({}));
+    const withdraw = await screen.findByRole('button', {
+      name: copy.close.withdraw,
+    });
+    expect(withdraw.closest('[aria-busy="true"]')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: messages.common.retry }),
+    ).toBeNull();
+    expect(requests.slice(reads)).not.toContain(`/api/v1/candidates/${ID}`);
+  },
 );
 it('opens the pipeline dialog from the panel and closes it on cancel', async () => {
   cards.set(

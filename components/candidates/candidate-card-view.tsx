@@ -292,8 +292,14 @@ function CandidateCardBody({
     subscribed,
   });
   const fetching = cardRead.isFetching;
-  const outdated = outdatedCards.has(candidateId);
+  const outdated =
+    outdatedCards.has(candidateId) &&
+    (fetching ||
+      !!queryClient.getQueryState(cardOptions.queryKey)?.isInvalidated);
   const hold = outdated ? holdPress : undefined;
+  useEffect(() => {
+    if (!outdated) outdatedCards.delete(candidateId);
+  });
   useInfiniteQuery({
     ...historyOptions,
     enabled: access.enabled,
@@ -758,7 +764,11 @@ function CandidateCardBody({
         />
         {selected && <CandidateReadonlyStepper application={selected} />}
         <div
-          className={cn('contents', outdated && '[&_button]:opacity-50')}
+          className={cn(
+            'contents',
+            outdated &&
+              '[&_button]:opacity-50 [&_button]:transition-opacity [&_button]:delay-300 motion-reduce:[&_button]:duration-0',
+          )}
           aria-busy={outdated}
           onClickCapture={hold}
           onKeyDownCapture={hold}
