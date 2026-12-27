@@ -160,8 +160,9 @@ describe('polygraph cancellation text [POLY-02, D244]', () => {
       })[0]!,
     );
     expect(router.push).toHaveBeenCalledWith('/candidates');
-    expect(refresh).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(screen.queryByText(TEXT)).toBeNull());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    expect(screen.getByRole('dialog', { name: TITLE })).toBeTruthy();
+    expect(screen.getByText(TEXT)).toBeTruthy();
   }, 30_000);
 
   it('keeps the text when the card closes before the write answers', async () => {

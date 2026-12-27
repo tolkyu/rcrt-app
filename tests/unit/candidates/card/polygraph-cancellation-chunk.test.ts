@@ -5,7 +5,6 @@ import {
   client,
   mount,
   open,
-  refresh,
   resetServer,
   TEXT,
   TITLE,
@@ -43,6 +42,5 @@ it('keeps the text and leaves on close when the dialog chunk fails [POLY-02, PER
   expect(router.push).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: messages.common.close }));
   expect(router.push).toHaveBeenCalledWith('/candidates');
-  expect(screen.queryByText(TEXT)).toBeNull();
-  expect(refresh.mock.calls.length).toBeLessThanOrEqual(1);
+  expect(screen.getByText(TEXT)).toBeTruthy();
 }, 30_000);

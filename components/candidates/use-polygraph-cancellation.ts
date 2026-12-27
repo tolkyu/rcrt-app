@@ -74,10 +74,5 @@ export function usePolygraphCancellation(
       if (!held.current) return refresh();
       skipped.current = true;
     },
-    dismiss() {
-      pending.current = null;
-      setNotice(null);
-      release();
-    },
   };
 }

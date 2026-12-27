@@ -322,10 +322,28 @@ test.describe('move back by the head of HR', () => {
       page.getByText(messages.errors.notFoundTitle).first(),
     ).toBeAttached();
     await expect(notice).toContainText(CANCELLED);
+    let arrive = () => {};
+    const held = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
+    await page.route(
+      (url) => url.pathname === '/candidates',
+      async (route) => {
+        await held;
+        await route.fallback();
+      },
+    );
+    const requested = page.waitForRequest(
+      (request) => new URL(request.url()).pathname === '/candidates',
+    );
     await notice
       .getByRole('button', { name: messages.common.close, exact: true })
       .first()
       .click();
+    await requested;
+    await expect(notice).toContainText(CANCELLED);
+    arrive();
     await expect(page).toHaveURL(/\/candidates$/);
+    await expect(notice).toHaveCount(0);
   });
 });
