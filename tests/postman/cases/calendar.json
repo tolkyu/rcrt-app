@@ -63,5 +63,29 @@
     "params": { "interviewId": "{{calendarInterviewId}}" },
     "status": 401,
     "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "downloadPolygraphCalendar",
+    "name": "unknown session",
+    "as": "tl_vasyl",
+    "params": { "polygraphId": "00000000-0000-4000-8000-000000000000" },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "downloadPolygraphCalendar",
+    "name": "Finance has no calendar file",
+    "as": "finance",
+    "params": { "polygraphId": "00000000-0000-4000-8000-000000000000" },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "downloadPolygraphCalendar",
+    "name": "no token",
+    "as": null,
+    "params": { "polygraphId": "00000000-0000-4000-8000-000000000000" },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
   }
 ]

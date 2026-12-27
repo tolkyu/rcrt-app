@@ -2,7 +2,10 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import type { ParameterOrJSON } from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildAuthContext } from '../../server/authz/context';
-import { applicationTaskScopes } from '../../server/authz/task-scope';
+import {
+  applicationTaskScopes,
+  polygraphQueueScopes,
+} from '../../server/authz/task-scope';
 import type { BuiltinRole, UserId } from '../../server/authz/types';
 import * as schema from '../../server/db/schema';
 import {
@@ -11,6 +14,10 @@ import {
   seedPerf,
 } from '../../server/db/seed/perf';
 import { taskDates } from '../../server/domain/tasks/task-dates';
+import {
+  listPolygraphQueueRows,
+  polygraphQueueSql,
+} from '../../server/repositories/polygraph-queue';
 import { listTaskRows } from '../../server/repositories/tasks';
 import { createTemporaryDatabase } from './temporary-database';
 
@@ -24,6 +31,7 @@ const SCANNED_BY_INDEX = [
   'entity_event',
   'comment',
   'comment_mention',
+  'polygraph',
 ];
 let db: Awaited<ReturnType<typeof createTemporaryDatabase>>;
 let captured: { query: string; params: unknown[] } | null = null;
@@ -53,6 +61,16 @@ beforeAll(async () => {
   await db.admin`update app.comment_mention
     set added_at = ${NOW.toISOString()}::timestamptz - interval '1 day'
     where user_id in (${perfUserId(0, 'TEAM_LEAD', 0)}, ${perfUserId(0, 'RECRUITER', 0)})`;
+  await db.admin`update app.polygraph p set
+      status = (array['UNASSIGNED', 'ASSIGNED', 'SCHEDULED', 'NO_SHOW', 'PENDING_REVIEW', 'RESULT_RETURNED', 'FAILED', 'PASSED'])[pick.n % 8 + 1],
+      hr_user_id = case when pick.n % 8 = 0 then null else ${perfUserId(0, 'HR', 0)}::uuid end,
+      city = 'Київ', address = 'вул. Тестова, 1',
+      scheduled_at = ${NOW.toISOString()}::timestamptz - (pick.n % 40 - 10) * interval '1 day'
+    from (select p.id, row_number() over (order by p.id)::integer as n from app.polygraph p
+      join app.application a on a.id = p.application_id
+      where a.vertical_id = ${perfVerticalId(0)}) pick
+    where p.id = pick.id`;
+  await db.admin`vacuum (analyze) app.polygraph`;
   await db.admin`vacuum (analyze) app.comment`;
   await db.admin`vacuum (analyze) app.comment_mention`;
   await db.admin`vacuum (analyze) app.entity_event`;
@@ -65,8 +83,14 @@ interface PlanNode {
   'Node Type': string;
   'Index Name'?: string;
   'Relation Name'?: string;
+  'Actual Rows'?: number;
   Plans?: PlanNode[];
 }
+
+const relationsUnder = (node: PlanNode): (string | undefined)[] => [
+  node['Relation Name'],
+  ...(node.Plans ?? []).flatMap(relationsUnder),
+];
 
 interface Subject {
   readonly label: string;
@@ -100,15 +124,31 @@ const SUBJECTS: Subject[] = [
     userId: perfUserId(0, 'ADMIN'),
     verticalId: null,
   },
+  {
+    label: 'HR',
+    role: 'HR',
+    userId: perfUserId(0, 'HR', 0),
+    verticalId: perfVerticalId(0),
+  },
+  {
+    label: 'Head HR',
+    role: 'HEAD_HR',
+    userId: perfUserId(0, 'HEAD_HR'),
+    verticalId: perfVerticalId(0),
+  },
 ];
 
-async function plan(subject: Subject) {
-  const auth = buildAuthContext({
+const authOf = (subject: Subject) =>
+  buildAuthContext({
     userId: subject.userId as UserId,
     roles: [{ role: subject.role, verticalId: subject.verticalId }],
     aal: 'aal2',
     timezone: 'Europe/Kyiv',
   });
+
+async function measure(
+  run: (orm: ReturnType<typeof drizzle<typeof schema>>) => Promise<unknown>,
+) {
   const orm = drizzle(db.runtime, {
     schema,
     logger: {
@@ -118,12 +158,7 @@ async function plan(subject: Subject) {
     },
   });
   captured = null;
-  await listTaskRows(
-    orm,
-    applicationTaskScopes(auth),
-    subject.userId,
-    taskDates(NOW),
-  );
+  await run(orm);
   const { query, params } = captured!;
   const runs: { Plan: PlanNode; 'Execution Time': number }[] = [];
   for (let attempt = 0; attempt < EXPLAIN_RUNS; attempt++) {
@@ -149,6 +184,16 @@ async function plan(subject: Subject) {
   return { nodes, ms: best['Execution Time'] };
 }
 
+const plan = (subject: Subject) =>
+  measure((orm) =>
+    listTaskRows(
+      orm,
+      applicationTaskScopes(authOf(subject)),
+      subject.userId,
+      taskDates(NOW),
+    ),
+  );
+
 describe('my tasks plan at PERF-01 volume [UI-01, PIPE-09, PERF-02]', () => {
   for (const subject of SUBJECTS)
     it(`${subject.label}: one statement, no seq scan on the large tables, within budget`, async () => {
@@ -173,5 +218,34 @@ describe('my tasks plan at PERF-01 volume [UI-01, PIPE-09, PERF-02]', () => {
           'entity_event_application_idx',
         ])
           expect(nodes.map((node) => node['Index Name'])).toContain(index);
+    }, 60_000);
+});
+
+describe('polygraph queue plan at PERF-01 volume [UI-01, D252, PERF-02]', () => {
+  for (const subject of SUBJECTS.filter(({ role }) =>
+    ['HR', 'HEAD_HR'].includes(role),
+  ))
+    it(`${subject.label}: one statement, no seq scan, names read only for returned rows`, async () => {
+      const scopes = polygraphQueueScopes(authOf(subject));
+      const { nodes, ms } = await measure((orm) =>
+        listPolygraphQueueRows(
+          orm,
+          polygraphQueueSql(scopes, subject.userId, 31, undefined),
+        ),
+      );
+      const limit = nodes.find((node) => node['Node Type'] === 'Limit')!;
+      expect(limit['Actual Rows']).toBe(31);
+      expect(relationsUnder(limit)).not.toContain('app_user');
+      expect(nodes.map((node) => node['Relation Name'])).toContain('app_user');
+      expect(
+        nodes
+          .filter(
+            (node) =>
+              node['Node Type'] === 'Seq Scan' &&
+              SCANNED_BY_INDEX.includes(node['Relation Name'] ?? ''),
+          )
+          .map((node) => node['Relation Name']),
+      ).toEqual([]);
+      expect(ms).toBeLessThan(BUDGET_MS);
     }, 60_000);
 });

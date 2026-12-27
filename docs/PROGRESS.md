@@ -16,6 +16,32 @@
 - Gap: design §11 also lists captures of the uploading, uploaded, returned and retake states, and uses 414 and 415 for the home queue and calendar; renumber before those slices.
 - Gap: the label of the reserved rejection reason comes from `messages/uk.json`, not from the reason directory.
 
+## 2026-12-27 — Polygraph T1: HR screen and «Мої задачі» [UI-01, D88, D91, D208, D252, D256]
+
+- HR and Head HR land on «Головна»; six polygraph task types; queue block with `GET /api/v1/polygraph/queue` (30 rows, keyset cursor). Vertical HR and Head HR grants only. No migration.
+- Perf seed, best of 3: tasks HR 3.7 ms, Head HR 12.6 ms; queue HR 6.9 ms, Head HR 5.5 ms; no sequential scan of `application` or `polygraph`.
+- QA (2026-12-28): E2E `home-tasks`, `profile`, `dashboard-kpi`, `shell-navigation`, `shell` 98 passed, 2 skipped (desktop and mobile); `home-tasks-link` 5 passed, 1 skipped; `settings-verticals` 8 passed (desktop project only).
+- QA: production build and all route limits passed; `/home` 159.12 kB of 180. Newman: folder «Tasks» and the queue requests of «Polygraph», 10 requests, 52 assertions passed; the write requests of «Polygraph» run in CI only.
+- QA in the browser: landing, take and schedule with refresh after return, live update in a second session, three empty texts, 37-row queue, 320 and 390 px passed.
+- QA fix: the lazy queue chunk moved the KPI cards on a phone after client navigation (CLS 0.17 with a long queue, 0 after the static import). Test fix: the landing test waited for a control that HR «Головна» does not always have.
+- QA: captures 416 are in `screenshots/phase-3` and `screenshots/latest`; the galleries are regenerated. Older home and profile captures do not show «Календар» in the navigation; this slice did not change them.
+- Open (UX): a queue row of an assigned attempt without time reads «Не призначено · {HR}», as UX §7 and the card state say.
+- Review fixes: an impossible cursor date is 400; an HR with nothing assigned reads «Немає поліграфів, призначених вам» (D262); landing of a two-role user stays «Головна» (D262).
+- Decided by the coordinator: Admin has no queue (UX §7); tasks without a session sort by entry to the stage.
+
+## 2026-12-27 — Polygraph C1 calendar and .ics [UI-04, D249, D253, D242, D258]
+
+- `GET /calendar` adds polygraph sessions in the same statement (`UNION ALL`); the server scope is the interview scope. New `GET /polygraphs/{polygraphId}/ics`. No migration: `polygraph_scheduled_idx` serves the range.
+- Review round: participants are the HR and the active Head HR of the vertical (D260); the list statement limits a narrow union before it reads the columns; the session file is `polygraph.ics`.
+- Checked: unit tests, calendar and calendar-plan integration tests on PostgreSQL 17, tsc, eslint, prettier.
+- QA: production build passed; `/calendar` 164.69 kB of 180 (first load 144 kB).
+- QA: `calendar.spec` 26 passed, 6 skipped by viewport; `calendar-screens` and `shell-navigation` 32 passed; `candidates-interview-dialogs` 16 passed (desktop and mobile). Newman folder Calendar: 11 requests, 63 assertions, 0 failed.
+- QA: browser checks passed for D260 participants, the recruiter filter, neutral muted states, a Crypto-only HR (no rows, `.ics` 404) and the file name `polygraph.ics`.
+- QA fixes: the server skeleton toolbar takes the real toolbar height; the phone week and day grids end above the bottom bar; at 320 px the view switch stays in the header row; the hour column no longer scrolls away on a phone week (older defect). Skeleton and content positions match at 1440, 1024, 768, 390, 360 and 320 px.
+- QA: captures 409 (32) and 313 (132) regenerated and looked at.
+- Gaps: at 1440x900 the page still scrolls 38 px (bottom padding, same as before); at 320x700, in the 360x780 day view and at 1024x768 with a wrapped toolbar the grid minimum or offset goes below the fold; at 1280 px and wider the skeleton grid has no side-panel column.
+- A browser tab loaded before this change rejects a period that holds a session until it is reloaded.
+
 ## 2026-12-27 — U1 polygraph cancellation text [POLY-02, D244]
 
 - Card: after reject, withdraw or move back of a future session, the actor gets «Повідомте кандидата» (approved §7 text). State is in memory only. A move back that removes access shows it in a dialog that outlives the card; closing it opens the candidate list.

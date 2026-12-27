@@ -11,7 +11,7 @@ export const GET = defineRoute(
     permission: 'application.read',
     tags: ['Calendar'],
     summary:
-      'Screening calls and Team Lead interviews of the applications the caller may read, for at most 42 Europe/Kyiv days, at most 500 rows ordered by start; cancelled interviews and deleted candidates are not returned; no contacts, salary, feedback or comments',
+      'Screening calls, Team Lead interviews and polygraph sessions of the applications the caller may read, for at most 42 Europe/Kyiv days, at most 500 rows ordered by start; cancelled events and deleted candidates are not returned; no contacts, salary, feedback or comments',
     query: calendarQuerySchema,
     response: calendarSchema,
     errors: [404],

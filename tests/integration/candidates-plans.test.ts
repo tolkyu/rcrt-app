@@ -702,6 +702,16 @@ describe('C1 read API statements at PERF-01 volume [ADR-021 gate, PERF-02]', () 
   };
   const roles = Object.keys(callers) as (keyof typeof callers)[];
 
+  beforeAll(async () => {
+    await db.admin`update app.polygraph p set status = 'SCHEDULED',
+      hr_user_id = a.owner_id, city = 'Київ', address = 'вул. Хрещатик, 1',
+      scheduled_at = timestamptz '2026-01-01T09:00:00Z' + (n.position % 730) * interval '1 day'
+      from app.application a,
+        (select id, row_number() over (order by id) as position from app.polygraph) n
+      where a.id = p.application_id and n.id = p.id`;
+    await db.admin`analyze app.polygraph`;
+  });
+
   it.each(roles)(
     '%s: the calendar statement stays under budget for 7 and 42 days [ADR-025 §12, UI-04]',
     async (role) => {
@@ -727,8 +737,10 @@ describe('C1 read API statements at PERF-01 volume [ADR-021 gate, PERF-02]', () 
         );
         const text = rows.map((r) => r['QUERY PLAN'] as string).join('\n');
         const ms = Number(/Execution Time: ([\d.]+) ms/.exec(text)?.[1]);
-        if (range.to === '2026-11-22')
+        if (range.to === '2026-11-22') {
           expect(text).not.toMatch(/Seq Scan on interview\b/);
+          expect(text).toContain('polygraph_scheduled_idx');
+        }
         expect(ms, `${role} ${range.from}`).toBeLessThan(200);
       }
     },

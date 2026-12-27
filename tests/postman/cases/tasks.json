@@ -15,7 +15,7 @@
   },
   {
     "operation": "listMyTasks",
-    "name": "HR has no tasks",
+    "name": "HR reads polygraph tasks only",
     "as": "hr",
     "status": 200,
     "script": "tasks-hr"

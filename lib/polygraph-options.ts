@@ -60,6 +60,7 @@ export const POLYGRAPH_FIELD_CODES = [
   'FILE_CONTENT_MISMATCH',
 ] as const;
 
+export const POLYGRAPH_DURATION_MINUTES = 60;
 export const POLYGRAPH_PLACE_NAME_MAX = 100;
 export const POLYGRAPH_DIRECTIONS_MAX = 500;
 export const POLYGRAPH_PLACE_WRITE_RATE_LIMIT = {
@@ -83,3 +84,4 @@ export const POLYGRAPH_HR_ROLES = ['HEAD_HR', 'HR'] as const;
 export const isPolygraphHrAssignment = (assignment: {
   readonly role: string;
 }) => POLYGRAPH_HR_ROLES.some((role) => role === assignment.role);
+export const POLYGRAPH_QUEUE_PAGE = 30;
