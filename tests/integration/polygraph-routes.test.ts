@@ -200,7 +200,7 @@ describe('polygraph routes [POLY-01, POLY-02, ADR-028 §10]', () => {
     );
     expect(lead).not.toHaveProperty('cancellation');
     expect(lead).not.toHaveProperty('message');
-    await db.admin`update app.vacancy set status = 'CANCELLED'
+    await db.admin`update app.vacancy set status = 'CANCELLED', cancelled_at = now(), closed_at = now()
       where id = ${subject!.vacancyId}`;
     await signIn('hr@demo');
     const cancelled = polygraphPlanningReadSchema.parse(
@@ -210,8 +210,10 @@ describe('polygraph routes [POLY-01, POLY-02, ADR-028 §10]', () => {
     expect(cancelled.cancellation).toEqual({
       scheduledAt: '2090-01-14T09:00:00.000Z',
     });
-    await db.admin`update app.vacancy set status = 'OPEN'
+    await db.admin`alter table app.vacancy disable trigger user`;
+    await db.admin`update app.vacancy set status = 'OPEN', cancelled_at = null, closed_at = null
       where id = ${subject!.vacancyId}`;
+    await db.admin`alter table app.vacancy enable trigger user`;
 
     const early = await post(NO_SHOW, 'no-show', {
       expectedVersion: 3,
