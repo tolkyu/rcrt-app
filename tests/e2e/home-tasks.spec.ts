@@ -1,5 +1,9 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import messages from '../../messages/uk.json' with { type: 'json' };
+import type {
+  PolygraphQueue,
+  PolygraphQueueItem,
+} from '../../lib/schemas/polygraph-queue';
 import type { MyTasks, TaskItem } from '../../lib/schemas/tasks';
 import { checkAccessibility } from '../support/accessibility';
 import { sessionFile, type E2EUser } from '../support/e2e-session';
@@ -344,29 +348,164 @@ test.describe('admin', () => {
   });
 });
 
-test.describe('hr', () => {
-  as('hr@demo');
+const QUEUE_URL = '**/api/v1/polygraph/queue*';
+const d = messages.dashboard.polygraph;
+const queueBlock = (page: Page) =>
+  page.getByRole('region', { name: d.title, exact: true });
 
-  test('«Головна» has no tasks block and the API answers an empty list [UI-01]', async ({
+const queueRow = (
+  n: number,
+  state: PolygraphQueueItem['state'],
+  scheduledAt: string | null,
+  hrName: string | null,
+): PolygraphQueueItem => ({
+  applicationId: base(n).applicationId,
+  candidateId: base(n).candidateId,
+  candidateName: base(n).candidateName,
+  vacancyNumber: 'V-0012',
+  vacancyTitle: base(n).vacancyTitle,
+  state,
+  scheduledAt,
+  hrName,
+});
+
+const HR_QUEUE = [
+  queueRow(1, 'AWAITING_RESULT', '2026-11-13T09:00:00.000Z', 'Ірина Коваль'),
+  queueRow(2, 'NEEDS_NEW_TIME', '2026-11-14T12:00:00.000Z', 'Ірина Коваль'),
+  queueRow(3, 'RETURNED', '2026-11-15T08:30:00.000Z', 'Ірина Коваль'),
+  queueRow(4, 'SCHEDULED', '2030-01-14T09:00:00.000Z', 'Ірина Коваль'),
+  queueRow(5, 'ASSIGNED', null, 'Ірина Коваль'),
+  queueRow(6, 'UNASSIGNED', null, null),
+];
+const HEAD_QUEUE = [
+  queueRow(6, 'UNASSIGNED', null, null),
+  queueRow(1, 'AWAITING_REVIEW', '2026-11-13T09:00:00.000Z', 'Ірина Коваль'),
+];
+const HR_TASKS: TaskItem[] = [
+  { ...base(1), kind: 'POLYGRAPH_UPLOAD' },
+  { ...base(2), kind: 'POLYGRAPH_RESCHEDULE' },
+  { ...base(5), kind: 'POLYGRAPH_SCHEDULE' },
+];
+const HEAD_TASKS: TaskItem[] = [
+  { ...base(6), kind: 'POLYGRAPH_ASSIGN' },
+  { ...base(1), kind: 'POLYGRAPH_REVIEW' },
+  { ...base(2), kind: 'POLYGRAPH_AFTER_FAIL' },
+];
+
+async function captureQueue(
+  page: Page,
+  testInfo: TestInfo,
+  role: string,
+  state: string,
+  tasks: TaskItem[],
+  queue: PolygraphQueue,
+) {
+  await installFixedClock(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route(TASKS_URL, (route) =>
+    route.fulfill({ json: served(tasks) }),
+  );
+  await page.route(QUEUE_URL, (route) => route.fulfill({ json: queue }));
+  await forEachTheme(page, async (theme) => {
+    await page.goto('/home');
+    if (queue.items.length === 0)
+      await expect(
+        queueBlock(page).getByText(
+          queue.nothingToReview ? d.emptyReview : d.emptyStage,
+        ),
+      ).toBeVisible();
+    else
+      await expect(queueBlock(page).getByRole('listitem')).toHaveCount(
+        queue.items.length,
+      );
+    await checkAccessibility(page, testInfo);
+    await captureScreen(
+      page,
+      testInfo,
+      shot(testInfo, role, state, theme, '416'),
+      'phase-3',
+    );
+  });
+}
+
+const page1 = (
+  items: PolygraphQueueItem[],
+  nothingToReview = false,
+): PolygraphQueue => ({ items, nextCursor: null, nothingToReview });
+
+for (const { user, role, tasks, queue, empty, state } of [
+  {
+    user: 'hr@demo' as const,
+    role: 'hr',
+    tasks: HR_TASKS,
+    queue: page1(HR_QUEUE),
+    empty: page1([]),
+    state: 'queue-empty',
+  },
+  {
+    user: 'head.hr@demo' as const,
+    role: 'head-hr',
+    tasks: HEAD_TASKS,
+    queue: page1(HEAD_QUEUE),
+    empty: page1([], true),
+    state: 'nothing-to-review',
+  },
+])
+  test.describe(`${role} home`, () => {
+    as(user);
+    test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
+
+    test('lands on «Головна» with «Поліграф» and «Мої задачі», and a queue row opens the card [UI-01, D88, D252]', async ({
+      page,
+    }) => {
+      await page.goto('/');
+      await expect(page).toHaveURL(/\/home$/);
+      await expect(
+        page.getByRole('heading', {
+          level: 2,
+          name: new RegExp(`^${t.title}`),
+        }),
+      ).toBeVisible();
+      await waitForHydration(page);
+      await queueBlock(page).getByRole('link').first().click();
+      await expect(page).toHaveURL(/\/candidates\/[0-9a-f-]{36}\?app=/);
+    });
+
+    test('screens: the queue and the tasks [UI-01, SHOT-01]', async ({
+      page,
+    }, testInfo) => {
+      await captureQueue(page, testInfo, role, 'with-tasks', tasks, queue);
+    });
+
+    test('screens: an empty queue [UI-01, D256, SHOT-01]', async ({
+      page,
+    }, testInfo) => {
+      await captureQueue(page, testInfo, role, state, [], empty);
+    });
+  });
+
+test.describe('roles without the queue', () => {
+  as('recruiter1.gambling@demo');
+
+  test('a recruiter has no «Поліграф» block and the queue API is forbidden [UI-01]', async ({
     page,
   }) => {
     await page.goto('/home');
     await expect(
       page.getByRole('heading', { level: 1, name: messages.dashboard.title }),
     ).toBeVisible();
-    await expect(
-      page.getByRole('heading', { level: 2, name: new RegExp(`^${t.title}`) }),
-    ).toHaveCount(0);
-    const response = await page.request.get('/api/v1/me/tasks');
-    expect(await response.json()).toEqual({ items: [], total: 0 });
+    await expect(queueBlock(page)).toHaveCount(0);
+    expect((await page.request.get('/api/v1/polygraph/queue')).status()).toBe(
+      403,
+    );
   });
 });
 
 test.describe('finance', () => {
   as('finance@demo');
 
-  test('the tasks API is not found [UI-01]', async ({ page }) => {
-    const response = await page.request.get('/api/v1/me/tasks');
-    expect(response.status()).toBe(404);
+  test('the tasks and queue APIs are not found [UI-01]', async ({ page }) => {
+    for (const path of ['/api/v1/me/tasks', '/api/v1/polygraph/queue'])
+      expect((await page.request.get(path)).status()).toBe(404);
   });
 });

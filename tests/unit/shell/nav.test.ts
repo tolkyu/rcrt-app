@@ -311,7 +311,7 @@ describe('mobileNav: up to 4 bar slots + «Ще» (screens.md §1, A-46)', () =>
     });
   });
 
-  it('never makes «Головна» the landing section [D84, D145]', () => {
+  it('never makes «Головна» the landing section without a polygraph role [D84, D145]', () => {
     expect(landingPath(NAV_ITEMS)).toBe('/settings');
     expect(
       landingPath(
@@ -322,6 +322,41 @@ describe('mobileNav: up to 4 bar slots + «Ще» (screens.md §1, A-46)', () =>
       '/profile',
     );
   });
+
+  const landingOf = (ctx: ReturnType<typeof contextFor>) => {
+    const permissions = permissionsOf(ctx);
+    return landingPath(visibleNavItems(permissions), permissions);
+  };
+
+  it.each<[BuiltinRole, 'aal1' | 'aal2', string]>([
+    ['HR', 'aal1', '/home'],
+    ['HEAD_HR', 'aal1', '/home'],
+    ['ADMIN', 'aal2', '/settings'],
+    ['ADMIN', 'aal1', '/profile'],
+    ['HEAD_RECRUITER', 'aal1', '/vacancies'],
+    ['RECRUITER', 'aal1', '/vacancies'],
+    ['TEAM_LEAD', 'aal1', '/vacancies'],
+    ['FINANCE', 'aal2', '/profile'],
+  ])('lands %s (%s) on %s [UI-01, D88, D252]', (role, aal, path) => {
+    expect(landingOf(roleContext(role, aal))).toBe(path);
+  });
+
+  it.each<['HR' | 'HEAD_HR']>([['HR'], ['HEAD_HR']])(
+    'lands a user who is %s in one vertical and Recruiter in another on «Головна» [D88, D252]',
+    (role) => {
+      expect(
+        landingOf(
+          contextFor(
+            [
+              { role: 'RECRUITER', verticalId: GAMBLING },
+              { role, verticalId: CRYPTO },
+            ],
+            'aal1',
+          ),
+        ),
+      ).toBe('/home');
+    },
+  );
 
   it('promotes all four destinations without a More sheet', () => {
     expect(mobileNav([home, statistics, vacancies, settings])).toEqual({

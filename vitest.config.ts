@@ -36,6 +36,7 @@ const searchDomTests = [
 const dashboardDomTests = [
   'tests/unit/dashboard/kpi-row.test.ts',
   'tests/unit/dashboard/my-tasks.test.ts',
+  'tests/unit/dashboard/polygraph-queue.test.ts',
 ];
 const boardDomTests = [
   'tests/unit/board/board-actions-lost-access.test.ts',

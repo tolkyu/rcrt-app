@@ -29,6 +29,7 @@ export interface NavItem {
   readonly unless?: PermissionCode;
   readonly landingRank?: number;
   readonly landing?: false;
+  readonly landingFor?: readonly PermissionCode[];
 }
 
 export type SettingsSectionId =
@@ -76,7 +77,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
     zone: 'main',
     mobile: 'bar',
     anyOf: ['application.read'],
-    landing: false,
+    landingRank: 2,
+    landingFor: ['polygraph.assign.self', 'polygraph.review'],
   },
   {
     id: 'vacancies',
@@ -151,8 +153,16 @@ export function navItemsByIds(
   return items.filter((item) => ids.includes(item.id));
 }
 
-export function landingPath(allItems: readonly NavItem[]): string {
-  const items = allItems.filter((item) => item.landing !== false);
+export function landingPath(
+  allItems: readonly NavItem[],
+  permissions: ReadonlySet<string> = new Set(),
+): string {
+  const items = allItems.filter(
+    (item) =>
+      item.landing !== false &&
+      (!item.landingFor ||
+        item.landingFor.some((permission) => permissions.has(permission))),
+  );
   const ranked = items
     .filter((item) => item.landingRank !== undefined)
     .sort((a, b) => a.landingRank! - b.landingRank!);
