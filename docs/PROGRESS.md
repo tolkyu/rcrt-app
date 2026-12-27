@@ -4,7 +4,14 @@
 
 - Board: after reject, withdraw or move back (menu and drag) of a future session, the actor gets «Повідомте кандидата» in a dialog, with «Скопіювати» and «Відкрити Telegram». This closes the U1 board gap. All new logic except the small queue hook is in a lazy chunk; no server change. Interviews on the board are unchanged.
 - The read starts when the dialog opens and never blocks the write. Nothing shows on a failed read, another time, a started session or no permission. The time comes from the detail read before the write, so a lagging board card does not hide the text. Lost board access or changed grants remove it. If the controller chunk itself fails, the text is not shown (same as a failed read).
-- Validation: unit projects, ESLint, Prettier and `tsc --noEmit`. New E2E in `candidates-board.spec.ts` (series 417) is written, not run. Build, `perf:size` (board 177.9 of 180 kB before this slice), browser checks and screenshots are not done.
+- Validation: unit projects, ESLint, Prettier and `tsc --noEmit`.
+- QA (2026-12-28, stack `hris-recruiting-u1`): production build; board 179.22 kB of 180, candidate card 184.94 kB of 185 (the integration base without this slice: 178.42 and 184.94).
+- QA E2E (board, board interview, close, polygraph, history): 53 passed, 2 skipped on desktop; 49 passed, 6 skipped on mobile; board unit, candidates and polygraph units 111 files, 2521 tests.
+- QA in the browser: reject, withdraw, Head HR move back, focus on the «Поліграф» column, copy, mobile sheet, 320 and 390 px, dark, no notice without a future session, lost board access. HR has no move back (STORY-PIPE-06-1); the Head HR board has no «Співбесіда» column, so drag back is checked as Admin.
+- QA fix: when the read ended after the write, the success toast covered the text on a phone. The toast is now hidden while the notice is open; E2E added.
+- QA: captures 417 (desktop and phone, light and dark) are in `screenshots/phase-3` and `screenshots/latest`; the galleries are regenerated.
+- Open (Low): a read that reaches the server after the write returns no time, so no notice shows. The read starts when the dialog opens and does not block the write.
+- Open: `/vacancies/[vacancyId]/edit` is 185.2 kB of 185 on the integration base and on this branch; `perf:size` fails there. This slice does not change that route.
 
 ## 2026-12-27 — U2 polygraph result and review [POLY-03, POLY-04, POLY-05, D183, D245, D254]
 
