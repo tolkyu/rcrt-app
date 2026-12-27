@@ -3,7 +3,7 @@
 ## 2026-12-27 — U3 cancellation text on the board [POLY-02, D244]
 
 - Board: after reject, withdraw or move back (menu and drag) of a future session, the actor gets «Повідомте кандидата» in a dialog, with «Скопіювати» and «Відкрити Telegram». This closes the U1 board gap. All new logic except the small queue hook is in a lazy chunk; no server change. Interviews on the board are unchanged.
-- The read starts when the dialog opens and never blocks the write. Nothing shows on a failed read, another time, a started session or no permission. If the controller chunk itself fails, the text is not shown (same as a failed read).
+- The read starts when the dialog opens and never blocks the write. Nothing shows on a failed read, another time, a started session or no permission. The time comes from the detail read before the write, so a lagging board card does not hide the text. Lost board access or changed grants remove it. If the controller chunk itself fails, the text is not shown (same as a failed read).
 - Validation: unit projects, ESLint, Prettier and `tsc --noEmit`. New E2E in `candidates-board.spec.ts` (series 417) is written, not run. Build, `perf:size` (board 177.9 of 180 kB before this slice), browser checks and screenshots are not done.
 
 ## 2026-12-27 — U1 polygraph cancellation text [POLY-02, D244]
