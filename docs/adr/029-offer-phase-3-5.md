@@ -309,14 +309,16 @@ Errata (slice B7): card and board carry `offerState {state}` (`offer` on the car
 
 Errata (slices B3, B4a, B4b): the three answer routes take `expectedVersion`; `offer.sent` carries no `manual` flag, the only way of sending is by hand (D209); `reasonCode` is a string in the contract and an unknown value answers `unknown_reason`; a `comment` over a version that is not `ACCEPTED` is not stored.
 
-| Status | Codes                                                                                                                                                                                                                    |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 400    | field errors: `required`, `positive`, `date_in_past`, `before_letter_date`, `probation_range`, `not_eligible` (signer), `unknown_reason`, `unknown_field`, `nothing_changed`                                             |
-| 403    | missing grant; `MFA_REQUIRED`                                                                                                                                                                                            |
-| 404    | out of scope; file or preview without the read right                                                                                                                                                                     |
-| 409    | `INVALID_TRANSITION`, `STALE_STATE`, `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `OFFER_EXPIRED`, `OFFER_LETTER_MISSING`, `OFFER_LETTER_OUTDATED`, `OFFER_TEMPLATE_MISSING`, `OFFER_TEMPLATE_CHANGED`, `OFFER_SIGNER_MISSING` |
-| 429    | write, URL and preview limits                                                                                                                                                                                            |
-| 503    | `OFFER_RENDER_FAILED`, storage unavailable; nothing saved                                                                                                                                                                |
+Errata (D279): an offer is marked sent only from its letter date (Kyiv); earlier answers 409 `OFFER_LETTER_NOT_DUE`, and `MARK_SENT` is not among the actions.
+
+| Status | Codes                                                                                                                                                                                                                                            |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 400    | field errors: `required`, `positive`, `date_in_past`, `before_letter_date`, `probation_range`, `not_eligible` (signer), `unknown_reason`, `unknown_field`, `nothing_changed`                                                                     |
+| 403    | missing grant; `MFA_REQUIRED`                                                                                                                                                                                                                    |
+| 404    | out of scope; file or preview without the read right                                                                                                                                                                                             |
+| 409    | `INVALID_TRANSITION`, `STALE_STATE`, `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `OFFER_EXPIRED`, `OFFER_LETTER_MISSING`, `OFFER_LETTER_OUTDATED`, `OFFER_LETTER_NOT_DUE`, `OFFER_TEMPLATE_MISSING`, `OFFER_TEMPLATE_CHANGED`, `OFFER_SIGNER_MISSING` |
+| 429    | write, URL and preview limits                                                                                                                                                                                                                    |
+| 503    | `OFFER_RENDER_FAILED`, storage unavailable; nothing saved                                                                                                                                                                                        |
 
 ## 11. Letter PDF
 

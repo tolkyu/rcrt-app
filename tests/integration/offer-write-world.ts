@@ -36,6 +36,7 @@ const ACTORS = [
   'finance',
   'foreignHeadHr',
   'foreignHr',
+  'mixed',
 ] as const;
 export type Actor = (typeof ACTORS)[number];
 
@@ -50,6 +51,7 @@ const ROLE_OF: Record<Actor, BuiltinRole> = {
   finance: 'FINANCE',
   foreignHeadHr: 'HEAD_HR',
   foreignHr: 'HR',
+  mixed: 'HR',
 };
 
 export const START = Date.parse('2026-11-16T09:00:00Z');
@@ -77,6 +79,9 @@ export async function offerWriteWorld() {
           : app.verticalId;
     users[actor] = await addUser(db, role, verticalId, `Учасник ${actor}`);
   }
+  await db.admin`insert into app.user_role (user_id, role, vertical_id)
+    values (${users.mixed.id}, 'HEAD_HR', ${other!.id})`;
+  users.mixed.roles.push({ role: 'HEAD_HR', verticalId: other!.id });
   await db.admin`update app.application set owner_id = ${users.owner.id},
     sourcer_id = ${users.sourcer.id}, team_lead_id = ${users.lead.id}
     where id = ${app.id}`;
@@ -120,7 +125,27 @@ export async function offerWriteWorld() {
     });
   };
 
+  const deleteCandidate = () =>
+    db.admin`update app.candidate set deleted_at = now(),
+      deleted_by = ${users.admin.id}, delete_reason = 'Тест'
+      where id = ${app.candidateId}`;
+
+  const foreignOffer = async () => {
+    const elsewhere = await pickApplication(db, 'POLYGRAPH', [app.id]);
+    return addOffer(
+      orm,
+      {
+        ...offerSeed(),
+        applicationId: elsewhere.id,
+        verticalId: elsewhere.verticalId,
+      },
+      'SENT',
+    );
+  };
+
   const reset = async () => {
+    await db.admin`update app.candidate set deleted_at = null,
+      deleted_by = null, delete_reason = null where id = ${app.candidateId}`;
     await db.admin`delete from app.offer`;
     await db.admin`delete from app.change_feed where entity_id = ${app.id}`;
     await db.admin.begin(async (tx) => {
@@ -225,6 +250,8 @@ export async function offerWriteWorld() {
     seed,
     seedFormed,
     setVacancy,
+    deleteCandidate,
+    foreignOffer,
     reset,
     offers,
     events,

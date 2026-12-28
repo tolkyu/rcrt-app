@@ -174,6 +174,7 @@ async function applyWrite(
         offerId,
         versionNo: latest!.versionNo,
         wasSent: latest!.sentAt !== null,
+        commented: comment !== null,
       };
     }
     default:
