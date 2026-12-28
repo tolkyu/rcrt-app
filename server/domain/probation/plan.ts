@@ -2,6 +2,7 @@ import { kyivDate } from '../../../lib/kyiv-date';
 import type { PermissionCode } from '../../authz/permissions';
 import type { Stage, VacancyStatus } from '../../authz/types';
 import type { Clock } from '../clock';
+import { probationMovesFrom } from '../pipeline/transitions';
 import { withinKyivDays, type KyivDate } from '../pipeline/working-days';
 import {
   failOutcome,
@@ -133,7 +134,8 @@ function stateRefusal(
 ): ProbationRefusal | null {
   switch (type) {
     case 'confirmFirstDay':
-      if (facts.stage !== 'OFFER' || current) return 'INVALID_TRANSITION';
+      if (!probationMovesFrom('confirmFirstDay', facts.stage) || current)
+        return 'INVALID_TRANSITION';
       if (facts.vacancyStatus === 'ON_HOLD') return 'VACANCY_ON_HOLD';
       if (
         facts.vacancyDeleted ||
@@ -142,13 +144,18 @@ function stateRefusal(
         return 'VACANCY_NOT_OPEN';
       return facts.acceptedOffer ? null : 'OFFER_NOT_ACCEPTED';
     case 'noShow':
-      if (facts.stage !== 'OFFER' || current) return 'INVALID_TRANSITION';
+      if (!probationMovesFrom('noShow', facts.stage) || current)
+        return 'INVALID_TRANSITION';
       if (!facts.acceptedOffer) return 'OFFER_NOT_ACCEPTED';
       return kyivDate(clock.now()) < facts.acceptedOffer.confirmedStartDate
         ? 'FIRST_DAY_NOT_REACHED'
         : null;
     case 'pass':
     case 'fail':
+      return probationMovesFrom(type, facts.stage) &&
+        current?.status === 'ACTIVE'
+        ? null
+        : 'INVALID_TRANSITION';
     case 'correct':
       return facts.stage === 'PROBATION' && current?.status === 'ACTIVE'
         ? null

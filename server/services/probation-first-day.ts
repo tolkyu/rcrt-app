@@ -3,6 +3,7 @@ import type { ApplicationDto } from '../../lib/schemas/application';
 import type { ConfirmFirstDayInput } from '../../lib/schemas/probation-first-day';
 import { writeAudit } from '../audit';
 import type { RequestContext } from '../context/request-context';
+import { PROBATION_TRANSITIONS } from '../domain/pipeline/transitions';
 import { appendEvent } from '../events';
 import { insertProbations } from '../repositories/probation';
 import { addressees } from './shared/addressees';
@@ -30,7 +31,7 @@ export const confirmFirstDay = (
           startDate: body.startDate,
         });
       return {
-        to: 'PROBATION',
+        to: PROBATION_TRANSITIONS.confirmFirstDay.to,
         columns: {},
         changeKind: 'stage_changed',
         record: async ({ version }) => {
@@ -54,7 +55,7 @@ export const confirmFirstDay = (
             ...subjectRefs,
             payload: {
               from: locked.stage,
-              to: 'PROBATION',
+              to: PROBATION_TRANSITIONS.confirmFirstDay.to,
               via: 'CONFIRM_FIRST_DAY',
             },
           });
@@ -86,7 +87,7 @@ export const confirmFirstDay = (
             candidateId: locked.candidateId,
             before: { stage: locked.stage, version: locked.version },
             after: {
-              stage: 'PROBATION',
+              stage: PROBATION_TRANSITIONS.confirmFirstDay.to,
               version,
               probationId,
               startDate,

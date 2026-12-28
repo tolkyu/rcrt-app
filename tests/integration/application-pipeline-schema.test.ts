@@ -9,6 +9,7 @@ import { seedDemo } from '../../server/db/seed/index';
 import { seedDemoVacancies } from '../../server/db/seed/vacancies';
 import { COMMENTS_ROLLBACK } from '../support/comments-rollback';
 import { ROUTING_ROLLBACK } from '../support/routing-rollback';
+import { rewound } from '../support/rewound';
 import { createTemporaryDatabase } from './temporary-database';
 
 let db: Awaited<ReturnType<typeof createTemporaryDatabase>>;
@@ -66,10 +67,10 @@ async function refused(
   statement: string,
   code: string,
   constraint?: string,
+  run = (text: string): Promise<unknown> =>
+    db.admin.begin((tx) => tx.unsafe(text)),
 ): Promise<void> {
-  await expect(
-    db.admin.begin((tx) => tx.unsafe(statement)),
-  ).rejects.toMatchObject(
+  await expect(run(statement)).rejects.toMatchObject(
     constraint ? { code, constraint_name: constraint } : { code },
   );
 }
@@ -106,17 +107,20 @@ describe('application columns and constraints [PIPE-07, PIPE-09, HIST-03]', () =
       `update app.application set closed_from_stage = 'REJECTED' where id = '${rejected}'`,
       '23514',
       'application_closed_from_chk',
+      (text) => rewound(db.admin, (tx) => tx.unsafe(text)),
     );
     await refused(
       `update app.application set closed_from_stage = 'PROBATION_PASSED' where id = '${rejected}'`,
       '23514',
       'application_closed_from_chk',
+      (text) => rewound(db.admin, (tx) => tx.unsafe(text)),
     );
-    const [row] = await rolledBack(db.admin, (tx) =>
-      tx.unsafe(
+    const [row] = await rolledBack(db.admin, async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      return tx.unsafe(
         `update app.application set closed_from_stage = 'POLYGRAPH' where id = '${rejected}' returning closed_from_stage`,
-      ),
-    );
+      );
+    });
     expect(row).toEqual({ closed_from_stage: 'POLYGRAPH' });
   });
 

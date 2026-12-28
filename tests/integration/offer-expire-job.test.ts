@@ -17,6 +17,7 @@ import {
   supersedeOffers,
   type OfferTermsValues,
 } from '../../server/repositories/offer';
+import { rewound } from '../support/rewound';
 import { offerFixtures } from './offer-fixtures';
 import { createTemporaryDatabase } from './temporary-database';
 
@@ -73,11 +74,14 @@ const run = (now: Date = nextSlot(), batch?: number) =>
 
 async function sentOffer(validUntil: Date = UNTIL) {
   const applicationId = applicationIds[used++]!;
-  await db.admin`update app.application
+  await rewound(
+    db.admin,
+    (tx) => tx`update app.application
     set stage = 'OFFER', max_stage_reached = 7, tl_decision = 'ACCEPTED',
       closed_at = null, closed_by = null, closed_reason_code = null,
       closed_from_stage = null, handover_due_at = null
-    where id = ${applicationId}`;
+    where id = ${applicationId}`,
+  );
   const { id } = await insertOfferVersion(
     orm,
     { applicationId, createdBy: fix.userId, now: SENT_AT },

@@ -7,6 +7,7 @@ import { writeAudit } from '../audit';
 import { can } from '../authz/can';
 import { applicationWriteWhere } from '../authz/candidate-scope';
 import type { RequestContext } from '../context/request-context';
+import { PROBATION_TRANSITIONS } from '../domain/pipeline/transitions';
 import type { ProbationCommand } from '../domain/probation/plan';
 import { appendEvent } from '../events';
 import { ConflictError, ForbiddenError, ValidationError } from '../http/errors';
@@ -80,8 +81,7 @@ async function closeProbation(
     await assertFailReason(step, write.failReasonCode, write.comment);
 
   const reasonCode = write.type === 'fail' ? write.failReasonCode : null;
-  const to =
-    write.type === 'pass' ? 'PROBATION_PASSED' : ('PROBATION_FAILED' as const);
+  const { to } = PROBATION_TRANSITIONS[write.type];
   return {
     to,
     columns: {

@@ -257,6 +257,26 @@ export const PIPELINE_TRANSITIONS = {
   PipelineTransition & { readonly sourceType?: ApplicationSourceType }
 >;
 
+export const PROBATION_TRANSITIONS = {
+  confirmFirstDay: { from: ['OFFER'], to: 'PROBATION' },
+  noShow: { from: ['OFFER'], to: 'REJECTED' },
+  pass: { from: ['PROBATION'], to: 'PROBATION_PASSED' },
+  fail: { from: ['PROBATION'], to: 'PROBATION_FAILED' },
+  undo: {
+    from: ['PROBATION_PASSED', 'PROBATION_FAILED'],
+    to: 'PROBATION',
+  },
+} as const satisfies Record<
+  string,
+  { readonly from: readonly Stage[]; readonly to: Stage }
+>;
+
+export const probationMovesFrom = (
+  type: keyof typeof PROBATION_TRANSITIONS,
+  stage: Stage,
+): boolean =>
+  (PROBATION_TRANSITIONS[type].from as readonly Stage[]).includes(stage);
+
 export type CloseAction = Extract<PipelineAction, 'REJECT' | 'WITHDRAW'>;
 
 export const moveBackTarget = (from: Stage): Stage | null =>
