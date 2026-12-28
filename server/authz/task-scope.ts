@@ -1,5 +1,7 @@
 import { and, type SQL } from 'drizzle-orm';
 import {
+  applicationCandidateRowReadWhere,
+  applicationCandidateRowWriteWhere,
   applicationReadWhere,
   applicationWriteWhere,
   candidateRowReadWhere,
@@ -51,43 +53,45 @@ const armWhere = (
   ctx: AuthContext,
   permission: ApplicationWritePermission,
   kinds: readonly ScopeKind[],
+  writeWhere = applicationWriteWhere,
 ): SQL | null => {
   const narrowed = onlyScopes(ctx, permission, kinds);
-  return narrowed ? applicationWriteWhere(narrowed, permission) : null;
+  return narrowed ? writeWhere(narrowed, permission) : null;
 };
 
 export function applicationTaskScopes(ctx: AuthContext): ApplicationTaskScopes {
   const comments = commentScopes(ctx);
+  const where = (
+    permission: ApplicationWritePermission,
+    kinds: readonly ScopeKind[],
+  ) => armWhere(ctx, permission, kinds, applicationCandidateRowWriteWhere);
   return {
-    read: applicationReadWhere(ctx),
+    read: applicationCandidateRowReadWhere(ctx),
     candidate: candidateRowReadWhere(ctx),
-    decide: armWhere(ctx, 'application.tl_decision', ['SUBMITTED_TO_ME']),
-    screen: armWhere(ctx, 'application.move.in_work', ['OWN', 'VERTICAL']),
-    handOver: armWhere(ctx, 'application.move.submitted_to_tl', [
-      'OWN',
-      'VERTICAL',
-    ]),
-    escalate: armWhere(ctx, 'application.tl_decision.on_behalf', [
+    decide: where('application.tl_decision', ['SUBMITTED_TO_ME']),
+    screen: where('application.move.in_work', ['OWN', 'VERTICAL']),
+    handOver: where('application.move.submitted_to_tl', ['OWN', 'VERTICAL']),
+    escalate: where('application.tl_decision.on_behalf', [
       'VERTICAL',
       'GLOBAL',
     ]),
-    manage: armWhere(ctx, 'application.interview.manage', ['OWN', 'VERTICAL']),
-    result: armWhere(ctx, 'application.interview.reject', ['SUBMITTED_TO_ME']),
-    request: armWhere(ctx, 'application.interview.reschedule_request', [
+    manage: where('application.interview.manage', ['OWN', 'VERTICAL']),
+    result: where('application.interview.reject', ['SUBMITTED_TO_ME']),
+    request: where('application.interview.reschedule_request', [
       'SUBMITTED_TO_ME',
     ]),
-    oversee: armWhere(ctx, 'application.interview.manage', ['VERTICAL']),
-    route: armWhere(ctx, 'application.route', ['OWN', 'VERTICAL', 'GLOBAL']),
-    routeForAny: armWhere(ctx, 'application.route', ['VERTICAL', 'GLOBAL']),
-    polygraphAssign: armWhere(ctx, 'polygraph.assign', ['VERTICAL']),
-    polygraphSchedule: armWhere(ctx, 'polygraph.schedule', ['VERTICAL']),
-    polygraphResult: armWhere(ctx, 'polygraph.result.record', ['VERTICAL']),
-    polygraphReview: armWhere(ctx, 'polygraph.review', ['VERTICAL']),
-    offerManage: armWhere(ctx, 'offer.send', ['VERTICAL']),
-    offerAnswer: armWhere(ctx, 'offer.outcome.record', ['VERTICAL']),
-    firstDay: armWhere(ctx, 'application.move.probation', ['VERTICAL']),
-    probationPass: armWhere(ctx, 'probation.pass', ['SUBMITTED_TO_ME']),
-    probationOverride: armWhere(ctx, 'probation.pass.override', ['VERTICAL']),
+    oversee: where('application.interview.manage', ['VERTICAL']),
+    route: where('application.route', ['OWN', 'VERTICAL', 'GLOBAL']),
+    routeForAny: where('application.route', ['VERTICAL', 'GLOBAL']),
+    polygraphAssign: where('polygraph.assign', ['VERTICAL']),
+    polygraphSchedule: where('polygraph.schedule', ['VERTICAL']),
+    polygraphResult: where('polygraph.result.record', ['VERTICAL']),
+    polygraphReview: where('polygraph.review', ['VERTICAL']),
+    offerManage: where('offer.send', ['VERTICAL']),
+    offerAnswer: where('offer.outcome.record', ['VERTICAL']),
+    firstDay: where('application.move.probation', ['VERTICAL']),
+    probationPass: where('probation.pass', ['SUBMITTED_TO_ME']),
+    probationOverride: where('probation.pass.override', ['VERTICAL']),
     mention: and(comments.comment, comments.mention)!,
   };
 }
