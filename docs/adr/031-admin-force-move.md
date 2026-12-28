@@ -1,6 +1,6 @@
 # ADR-031: Admin force move between pipeline stages
 
-Status: proposed (2026-12-28). Sources: PRD PIPE-02, PIPE-03, PIPE-06; `pipeline-state-machine.md` T26, §4; D181, D182, D189, D194, D241, D251, D297.
+Status: accepted (2026-12-28, D297, D299). Sources: PRD PIPE-02, PIPE-03, PIPE-06; `pipeline-state-machine.md` T26, §4; D181, D182, D189, D194, D241, D251, D297.
 
 ## Context
 
@@ -215,7 +215,7 @@ S4 cases:
 |                                                                               | Every consumer of `application.stage_changed` must be checked for `force_moved` (list in §4)                                 |
 |                                                                               | A polygraph write that does not lock the application row could race the gate: S3 verifies the lock                           |
 
-### 7. New UI texts (proposals)
+### 7. New UI texts (approved, D299)
 
 | Key (`messages/uk.json`)                        | Text                                                                     |
 | ----------------------------------------------- | ------------------------------------------------------------------------ |
@@ -238,7 +238,7 @@ S4 cases:
 
 Reused, under `applications.pipeline` unless noted: `schedule.consequenceStage`, `schedule.scheduledAt`, `schedule.duration`, `schedule.durationInvalid`, `schedule.teamLead`, `submit.meetUrl`, `meet.invalid`, `decline.needComment`, `decline.commentTooLong`, `error.onHold`, `error.notOpen`, `error.noTeamLead`, `error.timeInPast`, `error.stale`, `applications.polygraph.cancelConsequence`, `candidates.stages.*`.
 
-## Owner questions
+## Owner decisions (D299: every recommendation accepted)
 
 | №     | Question                                                                                                                 | Options                                                                                                           | Recommendation                                                                                                         |
 | ----- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
