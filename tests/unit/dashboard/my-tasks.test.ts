@@ -233,6 +233,66 @@ describe('My tasks block [STORY-UI-01-3, D196]', () => {
     },
   );
 
+  it('shows the probation rows with their day texts and no buttons [PROB-06, D289]', async () => {
+    serve([
+      {
+        ...base(1),
+        kind: 'PROBATION_FIRST_DAY',
+        overdue: false,
+        at: '2027-02-28T22:00:00.000Z',
+      },
+      {
+        ...base(2),
+        kind: 'PROBATION_FIRST_DAY',
+        overdue: true,
+        at: '2027-02-28T22:00:00.000Z',
+      },
+      {
+        ...base(3),
+        kind: 'PROBATION_ENDING',
+        daysLeft: 14,
+        at: '2027-05-28T21:00:00.000Z',
+      },
+      {
+        ...base(4),
+        kind: 'PROBATION_ENDING',
+        daysLeft: 0,
+        at: '2027-05-28T21:00:00.000Z',
+      },
+      {
+        ...base(5),
+        kind: 'PROBATION_OVERDUE',
+        overdue: true,
+        at: '2027-05-28T21:00:00.000Z',
+      },
+    ]);
+    show();
+    const rows = within(await screen.findByRole('list')).getAllByRole(
+      'listitem',
+    );
+    const text = rows.map((row) => row.textContent ?? '');
+    expect(text[0]).toContain(t.kind.PROBATION_FIRST_DAY);
+    expect(text[0]).toContain('Планований перший день: 01.03.2027');
+    expect(text[0]).not.toContain(t.overdue);
+    expect(text[1]).toContain(t.overdue);
+    expect(text[2]).toContain(t.kind.PROBATION_ENDING);
+    expect(text[2]).toContain('Залишилось 14 дн.');
+    expect(text[2]).toContain('Випробування до 29.05.2027');
+    expect(text[3]).toContain(t.probationLastDay);
+    expect(text[3]).not.toContain('Залишилось');
+    expect(text[4]).toContain(t.kind.PROBATION_OVERDUE);
+    expect(text[4]).toContain('Випробування до 29.05.2027');
+    expect(text[4]).toContain(t.overdue);
+    for (const [index, row] of rows.entries()) {
+      expect(within(row).queryByRole('button')).toBeNull();
+      expect(within(row).getByRole('link').getAttribute('href')).toBe(
+        `/candidates/${base(index + 1).candidateId}?app=${base(index + 1).applicationId}`,
+      );
+    }
+    for (const row of [rows[1]!, rows[2]!, rows[4]!])
+      expect(row.querySelector('.max-md\\:basis-full')).not.toBeNull();
+  });
+
   it('names the after-failure task [UI-01, D252]', async () => {
     serve([{ ...base(1), kind: 'POLYGRAPH_AFTER_FAIL' }]);
     show();

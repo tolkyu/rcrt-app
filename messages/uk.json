@@ -187,8 +187,14 @@
         "OFFER_CREATE": "Створіть офер",
         "OFFER_SEND": "Надішліть офер",
         "OFFER_ANSWER": "Внесіть відповідь на офер",
-        "OFFER_RENEW": "Нова версія оферу або відмова"
+        "OFFER_RENEW": "Нова версія оферу або відмова",
+        "PROBATION_FIRST_DAY": "Підтвердіть перший робочий день",
+        "PROBATION_ENDING": "Випробування закінчується",
+        "PROBATION_OVERDUE": "Завершіть випробування"
       },
+      "probationPlanned": "Планований перший день: {date}",
+      "probationDaysLeft": "Залишилось {n} дн.",
+      "probationLastDay": "Останній день",
       "silentNamed": "Тімлід {name} не відповів",
       "recorded": "{outcome, select, ACCEPTED {Прийнято} other {Відхилено}} · {actor}",
       "recordedAnonymous": "{outcome, select, ACCEPTED {Прийнято} other {Відхилено}}",
@@ -199,7 +205,8 @@
         "TL_RECORDED": "{date}",
         "START_SCREENING": "З {date}",
         "HAND_OVER": "Скринінг {date}",
-        "TL_SILENT": "З {date}"
+        "TL_SILENT": "З {date}",
+        "PROBATION_ENDING": "Випробування до {date}"
       },
       "decide": {
         "accept": "Прийняти",

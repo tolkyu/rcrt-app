@@ -87,10 +87,8 @@ const post = (
 
 const tasks = async (actor: Actor, at: string = TUESDAY) => {
   const result = myTasksSchema.parse(await listMyTasks(as(actor, at)));
-  return {
-    items: result.items.filter((item) => item.kind === 'MENTION'),
-    total: result.total,
-  };
+  const items = result.items.filter((item) => item.kind === 'MENTION');
+  return { items, total: result.total - (result.items.length - items.length) };
 };
 const applications = async (actor: Actor, at?: string) =>
   (await tasks(actor, at)).items.map((item) => item.applicationId);

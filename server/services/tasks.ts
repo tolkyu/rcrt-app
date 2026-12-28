@@ -25,6 +25,9 @@ export function hasTaskScopes(auth: AuthContext): boolean {
     scopes.polygraphReview,
     scopes.offerManage,
     scopes.offerAnswer,
+    scopes.firstDay,
+    scopes.probationPass,
+    scopes.probationOverride,
   ].some((scope) => scope !== null);
 }
 
@@ -101,11 +104,21 @@ export function toTaskItem(row: TaskRow): TaskItem {
     case 'MARK_ATTENDANCE':
     case 'ENTER_RESULT':
     case 'REPEAT_RESCHEDULE':
+    case 'PROBATION_FIRST_DAY':
+    case 'PROBATION_OVERDUE':
       return {
         ...base,
         at: requiredAt(row),
         kind: row.kind,
         overdue: row.overdue,
+      };
+    case 'PROBATION_ENDING':
+      if (row.days_left === null) throw new Error('TASK_ROW_WITHOUT_DAYS_LEFT');
+      return {
+        ...base,
+        at: requiredAt(row),
+        kind: row.kind,
+        daysLeft: row.days_left,
       };
     case 'REAPPOINT':
       return {

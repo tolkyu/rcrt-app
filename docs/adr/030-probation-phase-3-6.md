@@ -588,3 +588,12 @@ Answered 2026-12-28: D290 (Q-271), D291 (Q-272), D292 (Q-273).
 | Older stage rows   | Rows without `via` (before 3.6, backfilled people) stay. The demo seed now writes `via`.                                   |
 | No-show            | Its `stage_changed` row reads «Не вийшов на роботу», with the comment in the candidate history.                            |
 | Vacancy history    | Shows the same probation rows and dates, never the reason or the comment. A change to `FILLED` reads «Вакансію заповнено». |
+
+## 20. Errata (slice S11)
+
+| Topic                 | As built                                                                                                            |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Ending, overdue arms  | Also require stage `PROBATION` and a vacancy that is not deleted.                                                   |
+| First-day offer probe | Lateral probe of the `ACCEPTED` offer: a plain join gave a sequential scan of `offer`.                              |
+| Row texts             | D289 card texts: «Планований перший день: {date}», «Залишилось {n} дн.», «Останній день», «Випробування до {date}». |
+| Card link             | `?app=` only. The probation card block (S8) has no scroll anchor yet.                                               |

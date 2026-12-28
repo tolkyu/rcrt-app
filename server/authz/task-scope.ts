@@ -29,6 +29,9 @@ export interface ApplicationTaskScopes {
   readonly polygraphReview: SQL | null;
   readonly offerManage: SQL | null;
   readonly offerAnswer: SQL | null;
+  readonly firstDay: SQL | null;
+  readonly probationPass: SQL | null;
+  readonly probationOverride: SQL | null;
   readonly mention: SQL;
 }
 
@@ -82,6 +85,9 @@ export function applicationTaskScopes(ctx: AuthContext): ApplicationTaskScopes {
     polygraphReview: armWhere(ctx, 'polygraph.review', ['VERTICAL']),
     offerManage: armWhere(ctx, 'offer.send', ['VERTICAL']),
     offerAnswer: armWhere(ctx, 'offer.outcome.record', ['VERTICAL']),
+    firstDay: armWhere(ctx, 'application.move.probation', ['VERTICAL']),
+    probationPass: armWhere(ctx, 'probation.pass', ['SUBMITTED_TO_ME']),
+    probationOverride: armWhere(ctx, 'probation.pass.override', ['VERTICAL']),
     mention: and(comments.comment, comments.mention)!,
   };
 }
