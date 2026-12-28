@@ -72,6 +72,11 @@ async function openBoard(page: Page, path = BOARD) {
   ).toBeAttached();
 }
 
+const reveal = (page: Page, item: Seeded) =>
+  expect(() =>
+    cardOf(page, item).scrollIntoViewIfNeeded({ timeout: 2_000 }),
+  ).toPass({ timeout: 15_000 });
+
 async function chooseMenu(page: Page, item: Seeded, name: string) {
   await moreOf(page, item).click();
   await page
@@ -870,7 +875,7 @@ test.describe('Head Recruiter board at the polygraph [POLY-05, PIPE-06]', () => 
   }
 
   async function openMoveBack(page: Page, item: Seeded) {
-    await cardOf(page, item).scrollIntoViewIfNeeded();
+    await reveal(page, item);
     await chooseMenu(page, item, stages.TL_INTERVIEW);
     await expect(dialogOf(page)).toContainText(
       messages.applications.polygraph.cancelConsequence,
@@ -910,7 +915,7 @@ test.describe('Head Recruiter board at the polygraph [POLY-05, PIPE-06]', () => 
     const item = await atPolygraph(page, info, 'перетяг в офер');
     await forEachTheme(page, async (theme) => {
       await openBoard(page, `${BOARD}&stage=POLYGRAPH`);
-      await cardOf(page, item).scrollIntoViewIfNeeded();
+      await reveal(page, item);
       await armDrag(page, item);
       await dragOver(page, item, 'OFFER');
       await expect(
@@ -975,7 +980,7 @@ test.describe('Head Recruiter board at the offer [PIPE-06, D241]', () => {
   }
 
   async function openFromMenu(page: Page, item: Seeded) {
-    await cardOf(page, item).scrollIntoViewIfNeeded();
+    await reveal(page, item);
     await chooseMenu(page, item, stages.POLYGRAPH);
     await expect(dialogOf(page)).toContainText(
       copy.moveBack.consequenceAttempt,
@@ -1119,7 +1124,7 @@ test.describe('cancellation text for the recruiter on the board [POLY-02, D244, 
     await forEachTheme(page, async (theme) => {
       const item = await atScheduledPolygraph(info, `самовідвід ${theme}`);
       await openPolygraphColumn(page);
-      await cardOf(page, item).scrollIntoViewIfNeeded();
+      await reveal(page, item);
       await chooseMenu(page, item, messages.candidates.close.withdraw);
       await dialogOf(page)
         .getByRole('button', {
@@ -1144,7 +1149,7 @@ test.describe('cancellation text for the head of HR on the board [POLY-02, D244,
     await forEachTheme(page, async (theme) => {
       const item = await atScheduledPolygraph(info, `повернення ${theme}`);
       await openPolygraphColumn(page);
-      await cardOf(page, item).scrollIntoViewIfNeeded();
+      await reveal(page, item);
       await chooseMenu(page, item, stages.TL_INTERVIEW);
       await confirmMoveBack(page);
       await expect(cardOf(page, item)).toHaveCount(0);
@@ -1172,7 +1177,7 @@ test.describe('cancellation text after a late read on the board [POLY-02, D244]'
       await written;
       await route.fulfill({ response });
     });
-    await cardOf(page, item).scrollIntoViewIfNeeded();
+    await reveal(page, item);
     await chooseMenu(page, item, messages.candidates.close.withdraw);
     await read;
     await dialogOf(page)
@@ -1198,7 +1203,7 @@ test.describe('cancellation text after a drag on the board [POLY-02, D244]', () 
     await freezeGalleryClock(page, { wallClock: true });
     const item = await atScheduledPolygraph(info, 'перетяг назад');
     await openPolygraphColumn(page);
-    await cardOf(page, item).scrollIntoViewIfNeeded();
+    await reveal(page, item);
     await armDrag(page, item);
     await dragOver(page, item, 'TL_INTERVIEW');
     await page.mouse.up();

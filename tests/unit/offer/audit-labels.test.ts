@@ -43,3 +43,20 @@ describe('offer audit labels [AUD-01, UI-06, D276]', () => {
     expect(useAuditFieldLabel()('versionNo')).toBe('Версія');
   });
 });
+
+describe('probation audit labels [AUD-01, D292]', () => {
+  const { action } = useAuditLabels();
+
+  it('offers the five actions in the filter with their labels', () => {
+    const codes = AUDIT_ACTION_GROUPS.applications.filter((code) =>
+      code.startsWith('probation.'),
+    );
+    expect(codes.map((code) => action(code))).toEqual([
+      'Випробування розпочато',
+      'Випробування пройдено',
+      'Випробувальний термін не пройдено',
+      'Дату початку виправлено',
+      'Завершення випробування скасовано',
+    ]);
+  });
+});

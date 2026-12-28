@@ -29,7 +29,7 @@ export async function plannedFirstDayWrite<
           : null,
       activeInGroup: false,
     },
-    new Set(step.authors.auth.grants.keys()),
+    new Set(),
     step.at.clock,
   );
   if (!planned.ok) throw probationError(planned.code);

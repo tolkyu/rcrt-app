@@ -61,6 +61,11 @@ export const AUDIT_ACTION_GROUPS = {
     'application.reschedule_requested',
     'application.reschedule_answered',
     'application.no_show',
+    'probation.started',
+    'probation.passed',
+    'probation.failed',
+    'probation.corrected',
+    'probation.reopened',
   ],
   polygraph: [
     'polygraph.assigned',

@@ -1,11 +1,17 @@
 # PROGRESS
 
+## 2026-12-28 — Probation (3.6), wave 2: server actions [PROB-01..05, D282-D293]
+
+- Built: confirm the first day, «Не вийшов на роботу», «Пройдено», «Не пройдено» (API), `GET probation`, progress in the card, list, board and vacancy rows from the probation record, Team Lead takeover of people on probation, audit labels.
+- Offer «Прийнято»: the start date is not before today and not before the letter date.
+- Undo of a rejection at «Офер» gives the current Team Lead of the vacancy. If the vacancy has none, only Admin or Head HR can close the probation until one is set.
+- Gap: no buttons for the new actions yet (S8 to S10); Newman and E2E for them come with S16.
+
 ## 2026-12-28 — Probation (3.6), wave 1: base without screens [PROB-01..09, D282-D289]
 
 - Built: table `probation` with a guard against a later end date (migration 0049), backfill, three reasons for «Не пройдено» and «Не вийшов на роботу», day and permission rules, typed events, three Admin-only codes. Design: ADR-030.
 - Nothing is visible to users yet: routes and screens come with waves 2 to 6 (ADR-030 §12).
 - Gap: undo of a fail must refuse a vacancy without a Team Lead (`VACANCY_HAS_NO_TEAM_LEAD`), slice S15.
-- Gap: «Журнал дій» shows «Інша дія» for probation actions until the owner answers Q-273.
 - Deploy: migration 0049; before it, count `OPEN` vacancies with all places taken (expected 0).
 
 ## 2026-12-28 — Date and author on the stage bar [HIST-02, D281]

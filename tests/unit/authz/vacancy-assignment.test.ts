@@ -32,7 +32,6 @@ const NARROW_SCOPES = [
   'SUBMITTED_TO_ME',
 ] as const;
 
-/** A caller whose only grant is `permission` at `scope`, as a custom role would give it; the vertical is always covered, so only the scope kind can refuse. */
 const holding = (
   permission: PermissionCode,
   scope: Scope,

@@ -151,8 +151,8 @@ const probationClosed = probationRef.extend({
 const PROBATION_EVENT_PAYLOADS = {
   'probation.started': probationRef
     .extend({
-      offerId: id,
-      offerVersionNo: z.int().positive(),
+      offerId: id.nullable().optional(),
+      offerVersionNo: z.int().positive().nullable().optional(),
       startDate: date,
       days: z.int().min(OFFER_PROBATION_DAYS_MIN).max(OFFER_PROBATION_DAYS_MAX),
       plannedEndDate: date,
