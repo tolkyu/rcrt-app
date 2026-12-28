@@ -10,6 +10,7 @@ import {
   COMMENT_MENTION_MAX,
 } from '@/lib/comment-options';
 import { restoreDraft, textProblem } from '@/lib/comment-view';
+import { refusedTexts } from '@/lib/reason-refusals';
 import {
   postComment,
   type CommentsData,
@@ -121,7 +122,11 @@ export function useSendComment(candidateId: string, enabled: () => boolean) {
           : {
               draft: restoreDraft(body, entry.draft),
               picks: appendPicks(picks, body, entry.picks, entry.draft),
-              problem: mentionProblem(error) ?? 'failed',
+              problem:
+                mentionProblem(error) ??
+                (refusedTexts(error, { body }).body === undefined
+                  ? 'failed'
+                  : 'chars'),
               pending: null,
             },
       );

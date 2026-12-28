@@ -265,6 +265,22 @@ describe('change feed bridge [ADR-007, PERF-03]', () => {
     stop();
   });
 
+  it('does not loop when the client clock is far behind the token [PERF-03]', async () => {
+    const load = vi
+      .fn<FeedDependencies['loadSession']>()
+      .mockImplementation(async () =>
+        session({
+          expiresAt: new Date(NOW.getTime() + 40 * 86_400_000).toISOString(),
+        }),
+      );
+    const stop = startChangeFeed(harness({ loadSession: load }).deps);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(load).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(load).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
   it('closes the connection, drops buffered events and stops timers on unmount', async () => {
     const h = harness();
     const stop = startChangeFeed(h.deps);

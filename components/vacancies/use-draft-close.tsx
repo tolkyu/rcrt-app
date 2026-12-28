@@ -7,7 +7,6 @@ import { useEffect, useRef, useState } from 'react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import type { RowAction } from '@/components/ui/row-actions-menu';
 import { reasonLength, VACANCY_REASON_MAX } from '@/lib/reason-length';
-import { hasOnlyReasonChars } from '@/lib/reason-text';
 import { toast } from '@/lib/toast';
 import {
   watchVacancyAccess,
@@ -99,6 +98,7 @@ const failureText = (t: Translate, failure: CloseFailure): string => {
     case 'forbidden':
       return t('draft.actions.toast.forbidden');
     case 'invalid':
+    case 'reasonChars':
       return t('draft.close.error.invalid');
     case 'network':
       return t('draft.close.error.network');
@@ -117,6 +117,7 @@ export function useDraftClose(draft: ClosableDraft, card?: CardFocus) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<CloseFailure | null>(null);
+  const [refused, setRefused] = useState<string | null>(null);
   const locked = useRef(false);
   const retry = useRef<RetryState>(CLEAR);
   const mounted = useRef(true);
@@ -176,12 +177,6 @@ export function useDraftClose(draft: ClosableDraft, card?: CardFocus) {
   }
 
   async function run(reason: string) {
-    if (kind === 'cancel' && !hasOnlyReasonChars(reason)) {
-      locked.current = false;
-      setFailure('invalid');
-      setPending(false);
-      return;
-    }
     const attempt = planAttempt(retry.current, kind, reason);
     // A call that throws before it answers still keeps what planning decided.
     retry.current = settle(attempt, { status: 'busy' });
@@ -211,7 +206,8 @@ export function useDraftClose(draft: ClosableDraft, card?: CardFocus) {
       setOpen(false);
       announceGone(t);
       refreshDraft(queryClient, draft.id);
-    } else setFailure(outcome.failure);
+    } else if (outcome.failure === 'reasonChars') setRefused(reason);
+    else setFailure(outcome.failure);
   }
 
   const confirm = (reason: string) => {
@@ -220,6 +216,7 @@ export function useDraftClose(draft: ClosableDraft, card?: CardFocus) {
     locked.current = true;
     setPending(true);
     setFailure(null);
+    setRefused(null);
     run(reason).catch(() => {
       locked.current = false;
       setFailure('failed');
@@ -237,6 +234,7 @@ export function useDraftClose(draft: ClosableDraft, card?: CardFocus) {
   const openDialog = (next: CloseKind) => {
     setKind(next);
     setFailure(null);
+    setRefused(null);
     retry.current = CLEAR;
     setOpen(true);
   };
@@ -292,6 +290,8 @@ export function useDraftClose(draft: ClosableDraft, card?: CardFocus) {
               hint: t('draft.close.cancel.reasonHint'),
               maxLength: VACANCY_REASON_MAX,
               countLength: reasonLength,
+              refused,
+              invalidMessage: t('draft.close.error.invalid'),
             }
           : undefined
       }

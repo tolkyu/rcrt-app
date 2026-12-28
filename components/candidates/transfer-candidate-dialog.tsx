@@ -1,5 +1,6 @@
 'use client';
 
+import { refusedTexts, takeRefused } from '@/lib/reason-refusals';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
@@ -67,6 +68,7 @@ export default function TransferCandidateDialog({
   const [verticalId, setVerticalId] = useState('');
   const [ownerId, setOwnerId] = useState('');
   const [pending, setPending] = useState(false);
+  const [refused, setRefused] = useState<string | null>(null);
   const [failure, setFailure] = useState<CandidateTransferFailure | null>(null);
   const attempt = useRef<{ signature: string; key: string } | null>(null);
   const options = useQuery(candidateTransferOptionsQuery(candidate.id));
@@ -113,7 +115,8 @@ export default function TransferCandidateDialog({
           .catch(() => undefined);
       if (mountedRef.current) {
         if (next === 'owner') setOwnerId('');
-        setFailure(next);
+        if (!takeRefused(refusedTexts(error, body).reason, setRefused))
+          setFailure(next);
       }
       release();
       return;
@@ -166,6 +169,7 @@ export default function TransferCandidateDialog({
         label: t('reason'),
         maxLength: CANDIDATE_TRANSFER_REASON_MAX,
         countLength: serverTextLength,
+        refused,
       }}
       confirmLabel={t('confirm')}
       pending={pending}

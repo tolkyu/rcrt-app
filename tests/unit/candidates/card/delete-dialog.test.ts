@@ -220,3 +220,40 @@ describe('delete candidate dialog [STORY-CAND-DEL-1]', () => {
     },
   );
 });
+
+describe('refused characters in the delete reason [D113]', () => {
+  it('sends nothing, keeps the text and focuses the field', async () => {
+    mount();
+    press('a\u200Bb');
+    await waitFor(() =>
+      expect(reason().getAttribute('aria-invalid')).toBe('true'),
+    );
+    expect(screen.getByText(messages.common.invalidChars)).toBeTruthy();
+    expect(document.activeElement).toBe(reason());
+    expect((reason() as HTMLTextAreaElement).value).toBe('a\u200Bb');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('puts a server refusal on the field', async () => {
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(
+        Response.json(
+          {
+            code: 'VALIDATION_FAILED',
+            errors: [{ path: 'body.reason', code: 'custom' }],
+          },
+          { status: 400 },
+        ),
+      ),
+    );
+    mount();
+    press('Дубль');
+    await waitFor(() =>
+      expect(reason().getAttribute('aria-invalid')).toBe('true'),
+    );
+    expect(screen.getByText(messages.common.invalidChars)).toBeTruthy();
+    expect(document.activeElement).toBe(reason());
+    expect((reason() as HTMLTextAreaElement).value).toBe('Дубль');
+    expect(screen.queryByText(copy.error.invalid)).toBeNull();
+  });
+});

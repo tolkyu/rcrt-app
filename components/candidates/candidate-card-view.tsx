@@ -18,6 +18,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type SyntheticEvent,
 } from 'react';
 import { FeedSkeleton } from '@/components/history/history-skeleton';
 import { useShareLink } from '@/components/share/use-share-link';
@@ -38,6 +39,7 @@ import {
 } from '@/lib/queries/candidate-card';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
 import type { Me } from '@/lib/schemas/me';
+import { outdatedCards } from '@/lib/card-outdated';
 import { cn } from '@/lib/utils';
 import {
   CommentsPlaceholder,
@@ -140,6 +142,19 @@ function HistoryPlaceholder() {
       <FeedSkeleton />
     </div>
   );
+}
+
+function holdPress(event: SyntheticEvent) {
+  const { target, currentTarget } = event;
+  if (
+    !(target instanceof Element) ||
+    !currentTarget.contains(target) ||
+    !target.closest('button') ||
+    ('key' in event && !['Enter', ' ', 'ArrowDown'].includes(String(event.key)))
+  )
+    return;
+  event.preventDefault();
+  event.stopPropagation();
 }
 
 function paneClass(active: boolean) {
@@ -278,6 +293,27 @@ function CandidateCardBody({
     enabled: access.enabled,
     subscribed,
   });
+  const fetching = cardRead.isFetching;
+  const outdated =
+    outdatedCards.has(candidateId) &&
+    (fetching ||
+      !!queryClient.getQueryState(cardOptions.queryKey)?.isInvalidated);
+  const hold = outdated ? holdPress : undefined;
+  useEffect(() => {
+    if (!outdated) outdatedCards.delete(candidateId);
+  });
+  const wasOutdated = useRef(outdated);
+  useEffect(() => {
+    if (
+      wasOutdated.current &&
+      !outdated &&
+      document.activeElement === document.body
+    )
+      root.current
+        ?.querySelector<HTMLElement>('[data-pipeline-status]')
+        ?.focus({ preventScroll: true });
+    wasOutdated.current = outdated;
+  }, [outdated]);
   useInfiniteQuery({
     ...historyOptions,
     enabled: access.enabled,
@@ -741,73 +777,99 @@ function CandidateCardBody({
           onSelect={select}
         />
         {selected && <CandidateReadonlyStepper application={selected} />}
-        {selected && (
-          <LoadBoundary
-            fallback={<ChunkFailed message={tPipelineError('loadFailed')} />}
-          >
-            <Suspense fallback={null}>
-              <CandidatePipelinePanel
-                key={selected.id}
-                candidateName={data.fullName}
-                access={access}
-                candidateId={candidateId}
-                application={selected}
-                routing={{
-                  capture: access.capture,
-                  onRouted: showRouted,
-                  onPick: () => {
+        <div
+          className={cn(
+            'contents',
+            outdated &&
+              '[&_button]:opacity-50 [&_button]:[transition:opacity_0s_300ms]',
+          )}
+          aria-busy={outdated}
+          onClickCapture={hold}
+          onKeyDownCapture={hold}
+          onPointerDownCapture={hold}
+        >
+          {selected && (
+            <LoadBoundary
+              fallback={<ChunkFailed message={tPipelineError('loadFailed')} />}
+            >
+              <Suspense fallback={null}>
+                <CandidatePipelinePanel
+                  key={selected.id}
+                  candidateName={data.fullName}
+                  access={access}
+                  candidateId={candidateId}
+                  application={selected}
+                  routing={{
+                    capture: access.capture,
+                    onRouted: showRouted,
+                    onPick: () => {
+                      if (!access.enabled()) return;
+                      routeCompleted.current = false;
+                      setRouting(selected.id);
+                    },
+                  }}
+                  grants={grants}
+                  telegram={data.contacts?.telegram}
+                  polygraphCancellation={notice}
+                  messageOpen={messageOpen}
+                  messageChange={message?.change}
+                  onMessageToggle={() =>
+                    setMessage(
+                      messageOpen
+                        ? null
+                        : {
+                            applicationId: selected.id,
+                            change: 'invite',
+                            version: selected.version,
+                            screening: null,
+                          },
+                    )
+                  }
+                  onReactivate={() => {
                     if (!access.enabled()) return;
                     routeCompleted.current = false;
-                    setRouting(selected.id);
-                  },
-                }}
-                grants={grants}
-                telegram={data.contacts?.telegram}
-                polygraphCancellation={notice}
-                messageOpen={messageOpen}
-                messageChange={message?.change}
-                onMessageToggle={() =>
-                  setMessage(
-                    messageOpen
-                      ? null
-                      : {
-                          applicationId: selected.id,
-                          change: 'invite',
-                          version: selected.version,
-                          screening: null,
-                        },
-                  )
-                }
-                onReactivate={() => {
-                  if (!access.enabled()) return;
-                  routeCompleted.current = false;
-                  setReactivating(selected.id);
-                }}
-                onPipeline={({ kind, onBehalf }) => {
-                  if (!access.enabled()) return;
-                  setClosing(null);
-                  setPipelining({
-                    kind,
-                    onBehalf,
-                    applicationId: selected.id,
-                    version: selected.version,
-                    token: crypto.randomUUID(),
-                  });
-                }}
-                onClose={(kind, reasonCode) => {
-                  if (!access.enabled()) return;
-                  setPipelining(null);
-                  setClosing({
-                    reasonCode,
-                    kind,
-                    applicationId: selected.id,
-                    version: selected.version,
-                    token: crypto.randomUUID(),
-                  });
-                }}
-              />
-            </Suspense>
-          </LoadBoundary>
+                    setReactivating(selected.id);
+                  }}
+                  onPipeline={({ kind, onBehalf }) => {
+                    if (!access.enabled()) return;
+                    setClosing(null);
+                    setPipelining({
+                      kind,
+                      onBehalf,
+                      applicationId: selected.id,
+                      version: selected.version,
+                      token: crypto.randomUUID(),
+                    });
+                  }}
+                  onClose={(kind, reasonCode) => {
+                    if (!access.enabled()) return;
+                    setPipelining(null);
+                    setClosing({
+                      reasonCode,
+                      kind,
+                      applicationId: selected.id,
+                      version: selected.version,
+                      token: crypto.randomUUID(),
+                    });
+                  }}
+                />
+              </Suspense>
+            </LoadBoundary>
+          )}
+        </div>
+        {outdated && (cardRead.isError || !fetching) && (
+          <CandidateCardLoadError
+            retrying={fetching}
+            onRetry={() => {
+              if (!access.enabled()) return;
+              void cardRead.refetch().then((result) => {
+                if (!result.isError)
+                  root.current
+                    ?.querySelector<HTMLElement>('[data-pipeline-status]')
+                    ?.focus();
+              });
+            }}
+          />
         )}
       </div>
       <div

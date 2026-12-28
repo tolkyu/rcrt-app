@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import { ApiError } from '@/lib/api-client';
 import { COMMENT_BODY_MAX, COMMENT_MENTION_MAX } from '@/lib/comment-options';
 import { textProblem } from '@/lib/comment-view';
+import { refusedTexts } from '@/lib/reason-refusals';
 import {
   mentionIdsOf,
   picksOfStored,
@@ -166,7 +167,12 @@ export function useCommentEditor(candidateId: string, enabled: () => boolean) {
       put(applicationId, {
         ...draft,
         saving: false,
-        problem: stale ? 'conflict' : (refused ?? 'failed'),
+        problem: stale
+          ? 'conflict'
+          : (refused ??
+            (refusedTexts(error, { body: draft.value }).body === undefined
+              ? 'failed'
+              : 'chars')),
       });
     },
   });

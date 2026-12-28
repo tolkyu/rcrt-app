@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type Ref } from 'react';
 import { FormField } from '@/components/ui/form-field';
 import { Textarea } from '@/components/ui/textarea';
 
@@ -12,6 +12,8 @@ export function InterviewTextField({
   max,
   error,
   readOnly,
+  charsError,
+  inputRef,
   onChange,
 }: {
   id: string;
@@ -21,6 +23,8 @@ export function InterviewTextField({
   max: number;
   error: string | null;
   readOnly: boolean;
+  charsError: string | undefined;
+  inputRef: Ref<HTMLTextAreaElement>;
   onChange: (value: string) => void;
 }) {
   const [left, setLeft] = useState(false);
@@ -31,12 +35,15 @@ export function InterviewTextField({
       label={label}
       required
       hint={hint}
-      error={error && (left || length > max) ? error : undefined}
+      error={
+        charsError ?? (error && (left || length > max) ? error : undefined)
+      }
       counter={{ count: length, max, warnFrom: Math.ceil(max * 0.9) }}
     >
       {(control) => (
         <Textarea
           {...control}
+          ref={inputRef}
           value={value}
           readOnly={readOnly}
           aria-readonly={readOnly || undefined}

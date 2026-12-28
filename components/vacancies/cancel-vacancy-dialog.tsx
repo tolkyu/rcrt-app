@@ -14,7 +14,8 @@ export default function CancelVacancyDialog({
 }: TeamDialogProps & { vacancy: StatusSubject }) {
   const t = useTranslations('vacancies.statusMenu.cancelDialog');
   const tTeam = useTranslations('vacancies.team');
-  const { pending, error, cancel, mountedRef } = useStatusWrite(vacancy);
+  const { pending, error, refused, invalidMessage, cancel, mountedRef } =
+    useStatusWrite(vacancy);
   return (
     <ConfirmDialog
       open
@@ -36,6 +37,8 @@ export default function CancelVacancyDialog({
         hint: t('reasonHint'),
         maxLength: VACANCY_REASON_MAX,
         countLength: reasonLength,
+        refused,
+        invalidMessage,
       }}
       confirmLabel={t('confirm')}
       cancelLabel={t('keep')}

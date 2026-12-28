@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import type { VacancyDetail } from '@/lib/schemas/vacancy';
@@ -22,6 +22,7 @@ export default function DeleteVacancyDialog({
   const tTeam = useTranslations('vacancies.team');
   const state = useDeleteVacancy(vacancy, preview, () => onClose('closed'));
   const loadingId = useId();
+  const fields = useRef<HTMLDivElement>(null);
   const blockedId = useId();
   const blocked = state.previewFailure === 'blocked';
   const unavailable =
@@ -73,7 +74,13 @@ export default function DeleteVacancyDialog({
       }
       blockedReason={state.blocker && t(`blocker.${state.blocker}`)}
       blockedById={blocked ? blockedId : state.loading ? loadingId : undefined}
-      onConfirm={state.submit}
+      onConfirm={() => {
+        const wrong = fields.current?.querySelector<HTMLElement>(
+          'textarea[aria-invalid="true"]',
+        );
+        if (wrong) wrong.focus();
+        else state.submit();
+      }}
     >
       {state.loading && (
         <p
@@ -101,12 +108,15 @@ export default function DeleteVacancyDialog({
         </Button>
       )}
       {state.preview && (
-        <DeleteDecisionFields
-          preview={state.preview}
-          draft={state.draft}
-          disabled={state.pending}
-          onChange={state.setDraft}
-        />
+        <div ref={fields}>
+          <DeleteDecisionFields
+            preview={state.preview}
+            draft={state.draft}
+            disabled={state.pending}
+            refused={state.refused}
+            onChange={state.setDraft}
+          />
+        </div>
       )}
     </ConfirmDialog>
   );

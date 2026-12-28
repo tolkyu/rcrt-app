@@ -11,6 +11,7 @@ Run this list before you hand work to QA or review. Every item comes from a revi
 - [ ] Every rejected promise is handled. No bare `void promise` without `.catch`.
 - [ ] A late success after unmount still updates the caches. Toast and navigation run only while mounted.
 - [ ] Mutations invalidate the right query keys. Check with a test.
+- [ ] Every multiline reason or comment field whose schema uses `multilineText` checks it in the client with `useReasonChars` (or `ConfirmDialog` `reason`): field error, `aria-invalid`, focus, text kept, no request; the server's `custom` issue for that path maps to the same field (`refusedTexts`).
 - [ ] A patch or diff builder expresses every field state or refuses it with a field error. It never drops a changed field. A field that cannot be cleared (no `null`) is required in the form.
 - [ ] A toast action repeats the action that failed, not a neighbour. Give the failure handler an explicit `retry` callback. A test asserts which request the button sends.
 - [ ] A retry of a non-idempotent write that meets a conflict checks whether the earlier attempt already stored the change before it warns.
