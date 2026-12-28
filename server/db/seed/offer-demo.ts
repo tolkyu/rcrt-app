@@ -18,6 +18,7 @@ import { OFFER_BUCKET, type FileStorage } from '../../integrations/storage';
 import { jobContext } from '../../jobs/drain-due';
 import { recountStageCounts } from '../../repositories/vacancy-stage-count';
 import { createOfferVersion } from '../../services/offer-draft';
+import { confirmFirstDay } from '../../services/probation-first-day';
 import { expireDueOffer } from '../../services/offer-expire';
 import { formOfferLetter } from '../../services/offer-letter';
 import {
@@ -60,6 +61,7 @@ const REC1 = 'recruiter1.gambling@demo';
 const REC2 = 'recruiter2.gambling@demo';
 const VACANCY = 'offer-demo';
 const PARALLEL_VACANCY = 'taras-affiliate-unassigned';
+const PROBATION_VACANCY = 'probation-demo';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -67,6 +69,10 @@ const CREATED_BEFORE = 20 * DAY;
 const ENTERED_BEFORE = 12 * DAY;
 const CURRENT = 2 * HOUR;
 const LAPSED = 10 * DAY;
+const ENDING = 83 * DAY;
+const OVERDUE = 95 * DAY;
+const CREATED_LEAD = 8 * DAY;
+const PROBATION_DAYS = 90;
 
 type Terms = Pick<
   OfferTermsInput,
@@ -79,7 +85,8 @@ type Step =
   | { readonly type: 'accept' }
   | { readonly type: 'decline'; readonly comment: string }
   | { readonly type: 'replace'; readonly terms: Terms }
-  | { readonly type: 'expire' };
+  | { readonly type: 'expire' }
+  | { readonly type: 'firstDay' };
 
 interface OfferDemo {
   readonly key: string;
@@ -87,8 +94,9 @@ interface OfferDemo {
   readonly owner: typeof REC1 | typeof REC2;
   readonly state: string;
   readonly steps: readonly Step[];
-  readonly lapsed?: true;
+  readonly back?: number;
   readonly parallel?: true;
+  readonly probation?: true;
 }
 
 const terms = (
@@ -100,6 +108,12 @@ const terms = (
 const draft = (value: Terms): Step => ({ type: 'draft', terms: value });
 const LETTER: Step = { type: 'letter' };
 const SENT: Step = { type: 'sent' };
+const ACCEPTED: readonly Step[] = [
+  draft(terms('250000')),
+  LETTER,
+  SENT,
+  { type: 'accept' },
+];
 
 export const DEMO_OFFER_CANDIDATES: readonly OfferDemo[] = [
   {
@@ -155,7 +169,7 @@ export const DEMO_OFFER_CANDIDATES: readonly OfferDemo[] = [
     name: 'Ангеліна Бойко',
     owner: REC1,
     state: 'expired',
-    lapsed: true,
+    back: LAPSED,
     steps: [draft(terms('260000')), LETTER, SENT, { type: 'expire' }],
   },
   {
@@ -170,21 +184,52 @@ export const DEMO_OFFER_CANDIDATES: readonly OfferDemo[] = [
       { type: 'replace', terms: terms('320000') },
     ],
   },
+  {
+    key: 'first-day',
+    name: 'Вероніка Гайдук',
+    owner: REC1,
+    state: 'accepted, first day planned for the seed day',
+    probation: true,
+    steps: ACCEPTED,
+  },
+  {
+    key: 'ending',
+    name: 'Ярослав Кушнір',
+    owner: REC2,
+    state: 'probation ends a week after the seed day',
+    probation: true,
+    back: ENDING,
+    steps: [...ACCEPTED, { type: 'firstDay' }],
+  },
+  {
+    key: 'overdue',
+    name: 'Мирослава Савчук',
+    owner: REC1,
+    state: 'probation ended five days before the seed day',
+    probation: true,
+    back: OVERDUE,
+    steps: [...ACCEPTED, { type: 'firstDay' }],
+  },
 ];
 
 export const offerDemoApplicationId = (key: string) =>
   demoApplicationId(`offer-${key}`, 0);
 
-const demoVacancy = (createdAt: Date): SeedVacancy => ({
-  key: VACANCY,
+const demoVacancy = (
+  key: string,
+  title: string,
+  headcount: number,
+  createdAt: Date,
+): SeedVacancy => ({
+  key,
   vertical: 'gambling',
   position: 'gambling-media-buyer-facebook',
-  title: 'Медіабаєр — Facebook (демо оферу)',
+  title,
   teamLead: 'vasyl.tl@demo',
   createdBy: 'vasyl.tl@demo',
   createdAt,
   status: 'OPEN',
-  headcount: 3,
+  headcount,
   workFormat: 'REMOTE',
   salary: { min: 200_000n, max: 300_000n, currency: 'USD' },
   recruiters: ([REC1, REC2] as const).map((email) => ({
@@ -194,9 +239,18 @@ const demoVacancy = (createdAt: Date): SeedVacancy => ({
   })),
 });
 
+const chainStart = (demo: OfferDemo, anchor: Date) =>
+  anchor.getTime() - (demo.back ?? CURRENT);
+
+const enteredAt = (demo: OfferDemo, anchor: Date) =>
+  new Date(anchor.getTime() - Math.max(ENTERED_BEFORE, (demo.back ?? 0) + DAY));
+
 const seedCandidate = (demo: OfferDemo, anchor: Date): SeedCandidate => {
-  const at = (before: number) => new Date(anchor.getTime() - before);
-  const createdAt = at(CREATED_BEFORE);
+  const createdAt = new Date(
+    anchor.getTime() -
+      Math.max(CREATED_BEFORE, (demo.back ?? 0) + CREATED_LEAD),
+  );
+  const entered = enteredAt(demo, anchor);
   return {
     key: `offer-${demo.key}`,
     name: demo.name,
@@ -208,9 +262,14 @@ const seedCandidate = (demo: OfferDemo, anchor: Date): SeedCandidate => {
     tags: ['Демо оферу'],
     createdAt,
     applications: [
-      app(VACANCY, 'OFFER', createdAt, at(ENTERED_BEFORE)),
+      app(
+        demo.probation ? PROBATION_VACANCY : VACANCY,
+        'OFFER',
+        createdAt,
+        entered,
+      ),
       ...(demo.parallel
-        ? [app(PARALLEL_VACANCY, 'IN_WORK', createdAt, at(ENTERED_BEFORE))]
+        ? [app(PARALLEL_VACANCY, 'IN_WORK', createdAt, entered)]
         : []),
     ],
   };
@@ -220,7 +279,7 @@ const stepTime = (demo: OfferDemo, index: number, anchor: Date) =>
   new Date(
     demo.steps[index]!.type === 'expire'
       ? anchor.getTime()
-      : anchor.getTime() - (demo.lapsed ? LAPSED : CURRENT) + index * 60_000,
+      : chainStart(demo, anchor) + index * 60_000,
   );
 
 async function latestOfferId(
@@ -255,13 +314,22 @@ async function runStep(
     currency: 'USD',
     period: 'MONTH',
     startDate,
-    probationDays: 90,
+    probationDays: PROBATION_DAYS,
   });
   if (step.type === 'draft') {
     await createOfferVersion(
       demoContext(db, HR, at),
       applicationId,
       { ...version, terms: fullTerms(step.terms) },
+      key,
+    );
+    return true;
+  }
+  if (step.type === 'firstDay') {
+    await confirmFirstDay(
+      demoContext(db, HR, at),
+      applicationId,
+      { ...version, startDate },
       key,
     );
     return true;
@@ -370,16 +438,31 @@ export async function seedDemoOffer(
       const anchor = first
         ? new Date(first.createdAt.getTime() + CREATED_BEFORE)
         : now;
-      const [vacancy] = await tx
-        .select({ id: schema.vacancy.id })
-        .from(schema.vacancy)
-        .where(eq(schema.vacancy.id, demoVacancyId(VACANCY)));
-      if (!vacancy)
-        await insertSeedVacancy(
-          tx,
-          demoVacancy(new Date(anchor.getTime() - CREATED_BEFORE - DAY)),
-          need,
-        );
+      for (const [key, title, headcount, age] of [
+        [VACANCY, 'Медіабаєр — Facebook (демо оферу)', 3, CREATED_BEFORE + DAY],
+        [
+          PROBATION_VACANCY,
+          'Медіабаєр — Facebook (демо випробування)',
+          5,
+          OVERDUE + CREATED_LEAD + DAY,
+        ],
+      ] as const) {
+        const [vacancy] = await tx
+          .select({ id: schema.vacancy.id })
+          .from(schema.vacancy)
+          .where(eq(schema.vacancy.id, demoVacancyId(key)));
+        if (!vacancy)
+          await insertSeedVacancy(
+            tx,
+            demoVacancy(
+              key,
+              title,
+              headcount,
+              new Date(anchor.getTime() - age),
+            ),
+            need,
+          );
+      }
       await insertSeedCandidates(
         tx,
         DEMO_OFFER_CANDIDATES.map((demo) => seedCandidate(demo, anchor)),
@@ -404,7 +487,14 @@ export async function seedDemoOffer(
       );
 
     const files = storage && (await reachableStorage(storage, OFFER_BUCKET));
-    const startDate = kyivDate(new Date(anchor.getTime() + 14 * DAY));
+    const startDateOf = (demo: OfferDemo) =>
+      kyivDate(
+        new Date(
+          demo.probation
+            ? chainStart(demo, anchor)
+            : anchor.getTime() + 14 * DAY,
+        ),
+      );
     const pending: string[] = [];
     for (const demo of DEMO_OFFER_CANDIDATES) {
       const applicationId = offerDemoApplicationId(demo.key);
@@ -420,7 +510,7 @@ export async function seedDemoOffer(
         if (!row || row.version > expectedVersion) continue;
         const seededAt = index
           ? stepTime(demo, index - 1, anchor)
-          : new Date(anchor.getTime() - ENTERED_BEFORE);
+          : enteredAt(demo, anchor);
         if (row.updatedAt.getTime() !== seededAt.getTime()) break;
         const done = await runStep(
           db,
@@ -430,7 +520,7 @@ export async function seedDemoOffer(
             expectedVersion,
             key: demoId(`offer-step:${demo.key}:${index}`),
             at: stepTime(demo, index, anchor),
-            startDate,
+            startDate: startDateOf(demo),
           },
           files,
         );

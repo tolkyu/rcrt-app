@@ -1,6 +1,7 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FIXED_CLOCK_ISO } from '../../lib/fixed-clock';
+import { kyivDate } from '../../lib/kyiv-date';
 import { DEFAULT_OFFER_BODY } from '../../lib/offer-template-default';
 import * as schema from '../../server/db/schema';
 import { seedDemoCandidates } from '../../server/db/seed/candidates';
@@ -14,6 +15,7 @@ import {
 import { seedDemoVacancies } from '../../server/db/seed/vacancies';
 import { getApplicationOffer } from '../../server/services/offer-read';
 import { getOfferTemplate } from '../../server/services/offer-template';
+import { getApplicationProbation } from '../../server/services/probation-read';
 import { listMyTasks } from '../../server/services/tasks';
 import { FakeFileStorage } from '../support/file-storage-fake';
 import { createTemporaryDatabase } from './temporary-database';
@@ -61,7 +63,7 @@ afterAll(() => db.drop());
 
 describe('offer demo seed [STORY-OFFER-01..04, ADR-029 Q1]', () => {
   it('waits for storage before the letters and finishes later', () => {
-    expect(withoutStorage.pending).toHaveLength(6);
+    expect(withoutStorage.pending).toHaveLength(9);
     expect(firstPending).toEqual([]);
   });
 
@@ -86,6 +88,9 @@ describe('offer demo seed [STORY-OFFER-01..04, ADR-029 Q1]', () => {
     ['declined', 'DECLINED', ['DECLINED'], []],
     ['expired', 'EXPIRED', ['EXPIRED'], []],
     ['replaced', 'DRAFT', ['DRAFT', 'SUPERSEDED'], ['SALARY_OUTSIDE_RANGE']],
+    ['first-day', 'ACCEPTED', ['ACCEPTED'], []],
+    ['ending', 'ACCEPTED', ['ACCEPTED'], []],
+    ['overdue', 'ACCEPTED', ['ACCEPTED'], []],
   ])('leaves %s in its state', async (key, state, versions, warnings) => {
     const view = await getApplicationOffer(
       context('admin@demo'),
@@ -108,6 +113,38 @@ describe('offer demo seed [STORY-OFFER-01..04, ADR-029 Q1]', () => {
     );
     expect(letters).toEqual([false, true]);
   });
+
+  it('waits for the first day of the accepted candidate', async () => {
+    const view = await getApplicationProbation(
+      context('hr@demo'),
+      offerDemoApplicationId('first-day'),
+    );
+    expect(view.probation).toBeNull();
+    expect(view.plannedFirstDay).toBe(kyivDate(now));
+    expect(view.actions.map(({ action }) => action)).toEqual([
+      'confirmFirstDay',
+      'noShow',
+    ]);
+  });
+
+  it.each([
+    ['ending', 'RUNNING', 6, 'PROBATION_ENDING'],
+    ['overdue', 'OVERDUE', 0, 'PROBATION_OVERDUE'],
+  ])(
+    'puts %s on probation with its task for the Team Lead',
+    async (key, phase, daysLeft, kind) => {
+      const applicationId = offerDemoApplicationId(key);
+      const view = await getApplicationProbation(
+        context('vasyl.tl@demo'),
+        applicationId,
+      );
+      expect(view.probation?.progress).toMatchObject({ phase, daysLeft });
+      const tasks = await listMyTasks(context('vasyl.tl@demo'));
+      expect(tasks.items).toContainEqual(
+        expect.objectContaining({ applicationId, kind }),
+      );
+    },
+  );
 
   it('raises the parallel application task for the owner of the accepted candidate', async () => {
     const owner = DEMO_OFFER_CANDIDATES.find(({ parallel }) => parallel)!.owner;
