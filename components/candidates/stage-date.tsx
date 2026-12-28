@@ -81,7 +81,7 @@ function StageDateButton({
         ref={button}
         type="button"
         title={failed ? `${author}, ${time}` : undefined}
-        className="text-muted-foreground hover:text-foreground -my-1.5 inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-xs underline decoration-dotted underline-offset-4"
+        className="text-muted-foreground hover:text-foreground -my-1.5 inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-xs underline underline-offset-4"
         onPointerEnter={(event) => {
           if (event.pointerType !== 'touch') show();
         }}

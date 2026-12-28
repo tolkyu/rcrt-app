@@ -85,6 +85,7 @@
 | First stage               | `application.created` stores no stage: `ROUTED` starts at `SUBMITTED_TO_TL`, every other source at `NEW`                                                   |
 | Shown                     | Passed and current steps; the closed step shows the closing event; upcoming and skipped steps show nothing                                                 |
 | Missing event             | No date                                                                                                                                                    |
+| Carrier                   | `stageEntries` of the card only; `GET /applications/{id}` does not send it                                                                                 |
 | Return to work (ROUTE-11) | A new application with its own events; the closed one keeps its dates                                                                                      |
 
 ## Hot path & budget
