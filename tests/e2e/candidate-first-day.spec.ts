@@ -102,5 +102,9 @@ test('validates the first day and records a no-show [PROB-01]', async ({
     .click();
   await expect(noShow).toHaveCount(0);
   await expect(panel.getByRole('status')).toHaveText(copy.actions.noShow);
-  await expect(panel.getByRole('progressbar')).toHaveCount(0);
+  const closed = await page.request.get(
+    `/api/v1/applications/${applicationId}`,
+  );
+  expect(closed.status(), await closed.text()).toBe(200);
+  expect(await closed.json()).toMatchObject({ stage: 'REJECTED' });
 });

@@ -23,6 +23,7 @@ import {
   viewportOf,
 } from './screens';
 import { ensureTemplate, removeOfferData } from './support/offer';
+import { mockProbation, probationViewFor } from './support/probation';
 import {
   advance,
   candidateName,
@@ -246,6 +247,35 @@ test.describe('Head HR offer captures [OFFER-01..04, SHOT-01..03]', () => {
       '449',
       'head-hr',
       'first-day-confirmation-dialog',
+      'ACCEPTED',
+      t.states.ACCEPTED,
+      async () => {
+        await page
+          .locator('[data-probation-panel]')
+          .getByRole('button', { name: title, exact: true })
+          .click();
+        await expect(page.getByRole('dialog', { name: title })).toBeVisible();
+      },
+    );
+  });
+
+  test('captures the no-show dialog [PROB-01, SHOT-01..03]', async ({
+    page,
+  }, info) => {
+    await seed(info, 'не вийшов на роботу');
+    await freeze(page);
+    await mockProbation(
+      page,
+      seeded!.applicationId,
+      probationViewFor('head-hr', { status: 'AWAITING_FIRST_DAY' }),
+    );
+    const title = messages.applications.probation.actions.noShow;
+    await card(
+      page,
+      info,
+      '450',
+      'head-hr',
+      'first-day-no-show-dialog',
       'ACCEPTED',
       t.states.ACCEPTED,
       async () => {
