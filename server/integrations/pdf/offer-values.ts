@@ -18,6 +18,8 @@ const longDate = new Intl.DateTimeFormat('uk-UA', {
   timeZone: 'UTC',
 });
 
+export const offerDraftWatermark = messages.vacancies.status.DRAFT;
+
 export interface OfferLetterData {
   readonly candidateName: string;
   readonly position: string;

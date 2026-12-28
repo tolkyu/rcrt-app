@@ -26,6 +26,8 @@ export const OFFER_PAY_PERIODS = ['MONTH', 'YEAR'] as const;
 
 export const OFFER_PROBATION_DAYS_MIN = 30;
 export const OFFER_PROBATION_DAYS_MAX = 90;
+export const OFFER_FILE_MAX_BYTES = 5 * 1024 * 1024;
+export const OFFER_FILE_MIME = 'application/pdf';
 export const OFFER_ADDITIONAL_TERMS_MAX = 2000;
 export const OFFER_ADDITIONAL_TERMS_MAX_LINES = 40;
 export const OFFER_COMMENT_MAX = 500;
