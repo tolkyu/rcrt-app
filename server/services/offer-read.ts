@@ -6,6 +6,7 @@ import { can, hasAnyGrant, requirePermission } from '../authz/can';
 import {
   applicationReadWhere,
   offerFileReadWhere,
+  offerSalaryReadWhere,
 } from '../authz/candidate-scope';
 import type { PermissionCode } from '../authz/permissions';
 import {
@@ -170,6 +171,7 @@ export async function getApplicationOffer(
     id,
     and(applicationReadWhere(ctx.auth), liveApplicationWhere())!,
     offerFileReadWhere(ctx.auth),
+    offerSalaryReadWhere(ctx.auth),
   );
   if (!found) throw new NotFoundError();
   const { application: facts, restricted, versions: rows } = found;
