@@ -77,6 +77,7 @@ const config: NextConfig = {
   outputFileTracingIncludes: {
     '/api/v1/applications/*/offer/letter': OFFER_LETTER_FILES,
     '/api/v1/applications/*/offer/letter-preview': OFFER_LETTER_FILES,
+    '/api/v1/settings/offer-template': OFFER_LETTER_FILES,
     '/api/v1/settings/offer-template/preview': OFFER_LETTER_FILES,
   },
   async headers() {
