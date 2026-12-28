@@ -39,7 +39,9 @@ export function useAuditLabels() {
       type === 'polygraph_location' ||
       type === 'vacancy' ||
       type === 'candidate' ||
-      type === 'application'
+      type === 'application' ||
+      type === 'offer' ||
+      type === 'offer_template'
       ? t(`entityTypes.${type}`)
       : type;
   };

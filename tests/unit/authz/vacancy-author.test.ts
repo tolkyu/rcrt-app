@@ -373,6 +373,7 @@ const VACANCY_TABLE_MODULES = [
   'server/repositories/vacancy-recruiter.ts',
   'server/repositories/vacancy-stage-count.ts',
   'server/repositories/open-work.ts',
+  'server/repositories/offer-vacancy.ts',
   'server/repositories/vacancy.ts',
   'server/repositories/vacancy-history.ts',
 ];

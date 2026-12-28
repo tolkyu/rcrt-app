@@ -1,5 +1,4 @@
 import 'server-only';
-import { join } from 'node:path';
 import {
   Document,
   Font,
@@ -19,10 +18,9 @@ import {
   type OfferTemplateValues,
 } from '@/lib/offer-template';
 import type { RichTextDoc } from '@/lib/schemas/rich-text';
+import { findUnprintableCharacters, fontFile } from './font-coverage';
 
 const FAMILY = 'NotoSans';
-const fontFile = (style: string) =>
-  join(process.cwd(), 'server/integrations/pdf/fonts', `NotoSans-${style}.ttf`);
 
 Font.register({
   family: FAMILY,
@@ -34,31 +32,7 @@ Font.register({
   ],
 });
 
-const VARIANTS = [
-  { fontWeight: 'normal', fontStyle: 'normal' },
-  { fontWeight: 'bold', fontStyle: 'normal' },
-  { fontWeight: 'normal', fontStyle: 'italic' },
-  { fontWeight: 'bold', fontStyle: 'italic' },
-] as const;
-
-async function loadFont(variant: (typeof VARIANTS)[number]) {
-  const descriptor = { fontFamily: FAMILY, ...variant };
-  await Font.load(descriptor);
-  const { data } = Font.getFont(descriptor)!;
-  if (!data) throw new Error('Offer letter font is not loaded');
-  return data;
-}
-
-export async function findUnprintableCharacters(
-  values: readonly string[],
-): Promise<string[]> {
-  const fonts = await Promise.all(VARIANTS.map(loadFont));
-  return [...new Set(values.join(''))].filter(
-    (char) =>
-      char !== '\n' &&
-      fonts.some((font) => !font.hasGlyphForCodePoint(char.codePointAt(0)!)),
-  );
-}
+export { findUnprintableCharacters };
 
 const LONGEST_UNBROKEN = 40;
 Font.registerHyphenationCallback((word) =>

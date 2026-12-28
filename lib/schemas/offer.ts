@@ -1,0 +1,48 @@
+import { z } from 'zod';
+import {
+  OFFER_ADDITIONAL_TERMS_MAX,
+  OFFER_GROSS_NET,
+  OFFER_PAY_PERIODS,
+} from '../offer-options';
+import { VACANCY_SALARY_CURRENCIES } from '../vacancy-options';
+import { multilineText } from './reason';
+import { uuid } from './uuid';
+import { expectedVersion } from './vacancy';
+
+export const offerTermsInputSchema = z
+  .strictObject({
+    amountMinor: z
+      .string()
+      .regex(/^(?:0|[1-9]\d{0,14})$/)
+      .meta({
+        description: 'Salary in minor units as a digit string, above zero.',
+      }),
+    currency: z.enum(VACANCY_SALARY_CURRENCIES),
+    grossNet: z.enum(OFFER_GROSS_NET),
+    period: z.enum(OFFER_PAY_PERIODS),
+    startDate: z.iso.date(),
+    probationDays: z.number().int(),
+    additionalTerms: multilineText(OFFER_ADDITIONAL_TERMS_MAX).nullish(),
+  })
+  .meta({ id: 'OfferTermsInput' });
+export type OfferTermsInput = z.output<typeof offerTermsInputSchema>;
+
+export const createOfferVersionSchema = z
+  .strictObject({
+    expectedVersion,
+    terms: offerTermsInputSchema.optional().meta({
+      description:
+        'Required for the first version; without it a new version copies the last one.',
+    }),
+  })
+  .meta({ id: 'CreateOfferVersion' });
+export type CreateOfferVersionInput = z.output<typeof createOfferVersionSchema>;
+
+export const updateOfferDraftSchema = z
+  .strictObject({
+    expectedVersion,
+    offerId: uuid,
+    terms: offerTermsInputSchema,
+  })
+  .meta({ id: 'UpdateOfferDraft' });
+export type UpdateOfferDraftInput = z.output<typeof updateOfferDraftSchema>;

@@ -33,6 +33,11 @@ export const taskItemSchema = z
     z.strictObject({ ...base, ...at, kind: z.literal('MENTION') }),
     z.strictObject({
       ...base,
+      ...at,
+      kind: z.literal('OFFER_ACCEPTED_ELSEWHERE'),
+    }),
+    z.strictObject({
+      ...base,
       at: z.iso.datetime().nullable(),
       kind: z.literal('HAND_OVER'),
       meetMissing: z.boolean(),
@@ -54,6 +59,10 @@ export const taskItemSchema = z
         'POLYGRAPH_RESCHEDULE',
         'POLYGRAPH_REVIEW',
         'POLYGRAPH_AFTER_FAIL',
+        'OFFER_CREATE',
+        'OFFER_SEND',
+        'OFFER_ANSWER',
+        'OFFER_RENEW',
       ] as const
     ).map((kind) => z.strictObject({ ...base, ...at, kind: z.literal(kind) })),
     ...(
