@@ -24,3 +24,11 @@ Spec: `tests/e2e/candidate-offer-captures.spec.ts`. Each row: light and dark, de
 | 445 | Recruiter | Restricted view: sent                |
 | 446 | Head HR   | Board chips                          |
 | 447 | Recruiter | Board chips                          |
+
+## Stage bar (HIST-02, D281)
+
+Spec: `tests/e2e/candidates-card-screens.spec.ts`.
+
+| №   | Role  | Screen                                |
+| --- | ----- | ------------------------------------- |
+| 448 | Admin | Stage bar with the open author bubble |
