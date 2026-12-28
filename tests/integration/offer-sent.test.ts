@@ -12,6 +12,7 @@ import { markOfferVersionSent } from '../../server/services/offer-sent';
 import { OFFER_SECRETS } from '../support/offer-exit-world';
 import {
   offerWriteWorld,
+  START,
   TERM_END,
   type Actor,
   type OfferWriteWorld,
@@ -93,6 +94,30 @@ describe('mark sent [OFFER-02, D263, D209]', () => {
     await send('headHr', id);
     expect(await w.tasksOf('headHr')).toEqual(['OFFER_ANSWER']);
     expect(await w.tasksOf('hr')).toEqual(['OFFER_ANSWER']);
+  });
+
+  it('marks a formed letter after its template changed and its signer left [D263]', async () => {
+    const id = await w.seedFormed();
+    await w.db.admin`update app.offer_template set version = version + 1,
+      company_name = 'Інша компанія'`;
+    await w.db.admin`update app.app_user set is_active = false,
+      deactivated_at = ${new Date(START)}
+      where id = ${w.users.headHr.id}`;
+    try {
+      await expect(send('admin', id)).resolves.toMatchObject({
+        stage: 'OFFER',
+      });
+      expect(
+        await w.db.admin`select status, signer_name as "signerName",
+          template_version as "templateVersion" from app.offer where id = ${id}`,
+      ).toMatchObject([
+        { status: 'SENT', signerName: 'Олена Тестова', templateVersion: 1 },
+      ]);
+    } finally {
+      await w.db
+        .admin`update app.app_user set is_active = true, deactivated_at = null
+        where id = ${w.users.headHr.id}`;
+    }
   });
 
   it('refuses a draft without a letter', async () => {

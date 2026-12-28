@@ -456,7 +456,7 @@ Security review: K0, P0, B2, B6, B7. Performance check: B7, B8, B8b, T1, U1. Aud
 | `pg_cron` misses a call                        | refusal does not depend on the job; daily backstop |
 | Acceptance by mistake                          | new version with comment (D268)                    |
 
-## 18. Corrections needed elsewhere (not made yet)
+## 18. Corrections elsewhere (made 2026-12-28)
 
 | Document             | Correction                                             |
 | -------------------- | ------------------------------------------------------ |

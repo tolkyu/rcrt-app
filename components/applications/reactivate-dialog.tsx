@@ -248,7 +248,10 @@ export default function ReactivateDialog({
       );
       if (mountedRef.current) onReactivated(created.id);
     } catch (failed) {
-      const answered = failed instanceof ApiError && failed.status < 500;
+      const limitedRetry =
+        attempt === unsent && codeOf(failed) === 'RATE_LIMITED';
+      const answered =
+        failed instanceof ApiError && failed.status < 500 && !limitedRetry;
       if (mountedRef.current) setUnsent(answered ? null : attempt);
       await explain(failed, body);
     } finally {

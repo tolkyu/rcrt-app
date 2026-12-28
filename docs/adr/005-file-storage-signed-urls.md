@@ -54,14 +54,16 @@
 
 ### Download / preview flow
 
-- `GET /api/v1/files/{fileId}/url?disposition=inline|attachment` → load `file_object` → load parent with read scope (404) → file-class permission (`candidate.file.read`, `polygraph.file.read`, `offer.read`) (404 for polygraph files when not permitted, so existence is not confirmed) → current object size/etag re-checked against the READY record (mismatch → 409, file quarantined) → `createSignedUrl(key, 60 s, { download })` → `{ url, expiresAt }`. Minted on click only; rate-limited (DG-09).
+- `GET /api/v1/files/{fileId}/url?disposition=inline|attachment` → load `file_object` → load parent with read scope (404) → file-class permission (`candidate.file.read`, `polygraph.file.read`, `offer.file.read`) (404 for polygraph files when not permitted, so existence is not confirmed) → current object size/etag re-checked against the READY record (mismatch → 409, file quarantined) → `createSignedUrl(key, 60 s, { download })` → `{ url, expiresAt }`. Minted on click only; rate-limited (DG-09).
+- Offer letters have their own route, `GET /api/v1/applications/{applicationId}/offer/versions/{offerId}/file-url`: Admin, Head HR and HR of the vertical (`offer.file.read`, D264); URL 60 s; download name `offer-{versionNo}.pdf`; audited; 60 URLs per user per minute.
 - Audit log entry for every polygraph PDF and CV URL issued (DG-21 volume alerts).
 - **Inline preview is PDF only** (DG-12): lazy-loaded pdf.js **≥ 4.2.67** (CVE-2024-4367) with `isEvalSupported: false` and `enableScripting: false`; bytes fetched into memory and rendered to canvas. CSP: storage host only in `connect-src` (and `worker-src 'self' blob:` for the pdf.js worker); **no `frame-src`** for the storage host — files are never iframed.
 - DOC/DOCX are always `disposition=attachment` with a "file not virus-scanned" warning until Phase 7 AV. ⚠ OWNER (O-06): accept this, PDF-only until AV, or bring AV forward.
 
 ### Server-generated files
 
-- Offer letter: `@react-pdf/renderer` (Cyrillic font embedded, ADR-009) → uploaded with the service key → `file_object` + `offer.letter_file_id`. Each offer version keeps its own file (OFFER-04).
+- Offer letter: `@react-pdf/renderer` (Cyrillic TTF embedded, ADR-009, ADR-029), private bucket `offer`, PDF up to 5 MB, written only by the server. Three steps: insert `file_object` `PENDING`; upload with the service key; in the write transaction mark it `READY` and set `offer.letter_file_id`. Each offer version keeps its own file (OFFER-04).
+- A failed or lost forming leaves `PENDING` or unreferenced `READY` rows. `files-cleanup` purges both (`PENDING` after the upload token lifetime, unreferenced `READY` after 24 h).
 
 ### Lifecycle
 

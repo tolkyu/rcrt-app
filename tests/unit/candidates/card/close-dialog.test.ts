@@ -267,6 +267,23 @@ describe('withdraw dialog [STORY-CAND-03-4]', () => {
     expect(second!.key).toBe(first!.key);
   });
 
+  it('keeps the key of a lost response through a rate limit on the retry', async () => {
+    serve(() => {
+      throw new TypeError('offline');
+    });
+    mount('withdraw');
+    fireEvent.click(confirm('withdraw'));
+    await screen.findByText(copy.error.network);
+    serve(refusal(429, 'RATE_LIMITED'));
+    fireEvent.click(confirm('withdraw'));
+    await screen.findByText(copy.error.rateLimited);
+    serve(closed);
+    fireEvent.click(confirm('withdraw'));
+    await waitFor(() => expect(onClosed).toHaveBeenCalledTimes(1));
+    const keys = posts().map((item) => item.key);
+    expect(new Set(keys).size).toBe(1);
+  });
+
   it.each([
     [409, 'STALE_STATE', copy.error.stale, true],
     [409, 'INVALID_TRANSITION', copy.error.stale, true],

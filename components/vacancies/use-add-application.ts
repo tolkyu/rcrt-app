@@ -87,7 +87,8 @@ export function useAddApplication({
       return 'added';
     } catch (error) {
       const failure = classifyAddFailure(error);
-      if (failure !== 'network') keys.current.delete(slot);
+      if (failure !== 'network' && failure !== 'rateLimited')
+        keys.current.delete(slot);
       if (failure === 'ownerRequired') return 'owner';
       if (failure === 'warning') {
         const next = warningsOfError(error);

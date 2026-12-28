@@ -238,6 +238,26 @@ describe('submit to a position [ROUTE-02, D216]', () => {
     expect(keys[1]).toBe(keys[0]);
   });
 
+  it('keeps the key of a lost response through a rate limit on the retry', async () => {
+    onSubmit = () => {
+      throw new TypeError('network');
+    };
+    await open();
+    await pickPosition();
+    await screen.findByText(preview(1));
+    onPreview = () => problem(409, 'ACTIVE_APPLICATION_IN_GROUP');
+    await userEvent.click(confirm());
+    await screen.findByText(messages.applications.errors.network);
+    onSubmit = () => problem(429, 'RATE_LIMITED');
+    await userEvent.click(confirm());
+    await screen.findByText(messages.applications.errors.rateLimited);
+    expect(confirm().getAttribute('aria-disabled')).toBeNull();
+    onSubmit = () => json(created, 201);
+    await userEvent.click(confirm());
+    await waitFor(() => expect(onSubmitted).toHaveBeenCalled());
+    expect(keys).toEqual(Array(3).fill(keys[0]));
+  });
+
   it.each(['preview', 'submit'] as const)(
     'clears a position that is gone, found by the %s',
     async (source) => {

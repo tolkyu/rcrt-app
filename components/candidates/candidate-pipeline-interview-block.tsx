@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarPlus, ChevronRight, ExternalLink } from 'lucide-react';
+import { CalendarPlus, ExternalLink } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 import { useIcsDownload } from '@/components/calendar/use-ics-download';
@@ -11,6 +11,7 @@ import {
   plannedInterview,
   repeatedNoShow,
 } from './candidate-pipeline-interview';
+import { DisclosureSummary } from '@/components/ui/disclosure-summary';
 
 type Application = CandidateCard['applications'][number];
 type Interview = NonNullable<Application['interview']>;
@@ -140,13 +141,7 @@ function Result({
       )}
       {interview.feedback && (
         <details className="group break-words">
-          <summary className="focus-visible:ring-ring flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-md focus-visible:ring-2 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
-            <ChevronRight
-              aria-hidden="true"
-              className="size-3.5 shrink-0 group-open:rotate-90"
-            />
-            {labels('feedback')}
-          </summary>
+          <DisclosureSummary>{labels('feedback')}</DisclosureSummary>
           <p className="whitespace-pre-line">{interview.feedback}</p>
         </details>
       )}

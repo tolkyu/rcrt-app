@@ -6,6 +6,7 @@ import { lazy, useEffect, useId, useRef, useState } from 'react';
 import { LazyPart } from '@/components/candidates/lazy-part';
 import type { useCandidateCardAccess } from '@/components/candidates/use-candidate-card-access';
 import { Button } from '@/components/ui/button';
+import { DisclosureSummary } from '@/components/ui/disclosure-summary';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StickyActionBar } from '@/components/ui/sticky-action-bar';
 import type { Me } from '@/lib/schemas/me';
@@ -239,6 +240,10 @@ export default function CandidateOffer({
     view.actions.includes(action),
   );
   const primary = actions[0];
+  const barSize =
+    primary === 'MARK_SENT' || (primary === 'FORM_LETTER' && current?.letter)
+      ? 1
+      : PHONE_BAR_ACTIONS;
   const buttons = actions.map((action) => (
     <Button
       key={action}
@@ -328,13 +333,13 @@ export default function CandidateOffer({
         {buttons.length > 0 && (
           <>
             <div className="hidden flex-wrap gap-2 md:flex">{buttons}</div>
-            {buttons.length > PHONE_BAR_ACTIONS && (
+            {buttons.length > barSize && (
               <div className="flex flex-wrap gap-2 md:hidden">
-                {buttons.slice(PHONE_BAR_ACTIONS)}
+                {buttons.slice(barSize)}
               </div>
             )}
             <StickyActionBar label={stages('OFFER')}>
-              {buttons.slice(0, PHONE_BAR_ACTIONS)}
+              {buttons.slice(0, barSize)}
             </StickyActionBar>
           </>
         )}
@@ -342,13 +347,13 @@ export default function CandidateOffer({
           <ul className="border-border flex flex-col border-t pt-1">
             {earlier.map((version) => (
               <li key={version.id}>
-                <details>
-                  <summary className="focus-visible:ring-ring flex min-h-11 cursor-pointer items-center rounded-md outline-none focus-visible:ring-2">
+                <details className="group">
+                  <DisclosureSummary>
                     {t('versionState', {
                       n: version.versionNo,
                       state: stateOf(version),
                     })}
-                  </summary>
+                  </DisclosureSummary>
                   <div className="flex flex-col gap-2 pb-2">
                     <OfferTerms version={version} />
                     {fileButtons(version)}

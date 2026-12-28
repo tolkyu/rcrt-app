@@ -148,7 +148,10 @@ describe('polygraph assignment dialog [POLY-01, D246]', () => {
     ).toBe(false);
   });
 
-  it('keeps the retry key after a server failure', async () => {
+  it.each([
+    [500, 'INTERNAL_ERROR'],
+    [429, 'RATE_LIMITED'],
+  ])('keeps the retry key after a %i', async (status, code) => {
     const view = mount();
     await waitFor(() => expect(view.request).toHaveBeenCalled());
     fireEvent.click(screen.getByRole('radio', { name: 'Head HR' }));
@@ -158,7 +161,7 @@ describe('polygraph assignment dialog [POLY-01, D246]', () => {
     view.request.mockImplementation((_path, init) =>
       Promise.resolve(
         init?.method === 'POST'
-          ? json({ code: 'INTERNAL_ERROR' }, 500)
+          ? json({ code }, status)
           : json({
               items: [
                 { id: hr, fullName: 'HR' },
