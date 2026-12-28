@@ -265,6 +265,18 @@ describe('cron job offer-expire [OFFER-03, D11, ADR-029 §12]', () => {
     }
   });
 
+  it('expires a sent offer while the vacancy is on hold', async () => {
+    const offer = await sentOffer();
+    const vacancy = db.admin`(select vacancy_id from app.application where id = ${offer.applicationId})`;
+    await db.admin`update app.vacancy set status = 'ON_HOLD' where id = ${vacancy}`;
+    try {
+      expect(await run()).toMatchObject({ stats: { expired: 1, failed: 0 } });
+      expect((await state(offer)).status).toBe('EXPIRED');
+    } finally {
+      await db.admin`update app.vacancy set status = 'OPEN' where id = ${vacancy}`;
+    }
+  });
+
   it('finds nothing on a second run and skips a repeated slot', async () => {
     const offer = await sentOffer();
     const now = nextSlot();
