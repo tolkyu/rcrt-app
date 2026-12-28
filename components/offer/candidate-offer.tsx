@@ -47,6 +47,7 @@ const ACTION_ORDER = [
   'REPLACE_ACCEPTED',
 ] as const satisfies readonly OfferView['actions'][number][];
 type Action = (typeof ACTION_ORDER)[number];
+const PHONE_BAR_ACTIONS = 2;
 
 const createDraftDialog = () => lazy(() => import('./offer-draft-dialog'));
 const createLetterDialog = () => lazy(() => import('./offer-letter-dialog'));
@@ -312,7 +313,14 @@ export default function CandidateOffer({
         {buttons.length > 0 && (
           <>
             <div className="hidden flex-wrap gap-2 md:flex">{buttons}</div>
-            <StickyActionBar label={stages('OFFER')}>{buttons}</StickyActionBar>
+            {buttons.length > PHONE_BAR_ACTIONS && (
+              <div className="flex flex-wrap gap-2 md:hidden">
+                {buttons.slice(PHONE_BAR_ACTIONS)}
+              </div>
+            )}
+            <StickyActionBar label={stages('OFFER')}>
+              {buttons.slice(0, PHONE_BAR_ACTIONS)}
+            </StickyActionBar>
           </>
         )}
         {earlier.length > 0 && (

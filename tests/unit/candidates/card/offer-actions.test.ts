@@ -96,6 +96,21 @@ describe('actions per reader [OFFER-02, VIS-01, D279]', () => {
       ]),
     );
     expect(region.textContent).toContain('Вона дійсна до 15.03.2030 включно.');
+    expect(
+      screen
+        .getByRole('link', {
+          name: messages.applications.pipeline.message.openTelegram,
+        })
+        .getAttribute('href'),
+    ).toBe('https://t.me/candidate');
+    const bar = screen.getByRole('group', {
+      name: messages.candidates.stages.OFFER,
+    });
+    expect(
+      within(bar)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual([copy.actions.MARK_SENT, copy.actions.FORM_LETTER_AGAIN]);
     expect(region.textContent).not.toContain(copy.errors.letterNotDue);
   });
 

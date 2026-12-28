@@ -320,6 +320,8 @@ Errata (D279): an offer is marked sent only from its letter date (Kyiv); earlier
 | 429    | write, URL and preview limits                                                                                                                                                                                                                    |
 | 503    | `OFFER_RENDER_FAILED`, storage unavailable; nothing saved                                                                                                                                                                                        |
 
+Errata (slice U2): buttons follow `actions`, so where a story shows an unavailable button the card shows its reason as a line (no letter, outdated letter, letter date ahead). The signer list is asked only for a global `offer.send` grant, because anyone else may sign only as themselves. On a phone the action bar holds the first two actions; the rest stay in the block.
+
 ## 11. Letter PDF
 
 | Item      | Design                                                                                                                                                                                                                                                                                                                                                    |
