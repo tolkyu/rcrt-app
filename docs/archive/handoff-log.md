@@ -22,6 +22,25 @@ Next: U1a result dialog, U1b, U1c, U2, U3, Q1.
 - Release steps are in `docs/ops/deploy-checklist.md`; `pnpm cron:schedule` is required before candidate email is switched on.
 - The limit «200 ms» of the audit screen in `tests/perf/foundation.spec.ts` failed once with exactly 200 ms on `main` (run 51542370936); the next run was green.
 
+## Checkpoint - 2026-12-25 night (3.2 closing, 3.3 started)
+
+- Claude coordinates and runs all lanes; Codex is stopped. Only Claude edits this file.
+- Merged: PR 90 to 122. All slices of part 3.2 are on `main`. Last migration on `main`: 0043.
+- Closing PR of 3.2: branch `tolkyu/p32-closing-docs` (documents, theme menu, task rows, D222, lazy card history).
+- Decisions D214 to D223 were taken by recommendation; show them to the owner. Next free: D224, migration 0045.
+- Owner gallery: `D:/orca/recruiting-app/phase-3-gallery/index.html` (copy of `screenshots/phase-3` on `main`).
+
+**Part 3.3** (stories `docs/stories/phase-3-3.md`, ADR-026, slices in its section 12; both on `tolkyu/p33-stories`). Not merged.
+
+| Slice        | Branch                      | Checkout            | State                           |
+| ------------ | --------------------------- | ------------------- | ------------------------------- |
+| R1, R2a, R2b | `tolkyu/p33-r2b-contract`   | `pr55-finish-1213`  | Reviews passed (migration 0044) |
+| R6           | `tolkyu/p33-r6-handover`    | `c2a-create`        | In progress                     |
+| R4, R3       | `tolkyu/p33-r4-r3-settings` | `c1-list-bootstrap` | In progress                     |
+| R0           | `tolkyu/p32-closing`        | `ba-p2-readiness`   | In progress, ships with 3.2     |
+
+Next: R10, R8, R12, R14, then R7, R9, R11, R13 one after another (shared card files), R15.
+
 ## Archived checkpoint - 2026-12-24 morning (closing 3.1, building 3.2)
 
 - Claude coordinates and runs all lanes; Codex is stopped. Only Claude edits this file.

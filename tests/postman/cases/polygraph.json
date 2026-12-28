@@ -1150,5 +1150,389 @@
     "query": { "cursor": "x" },
     "status": 400,
     "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "listRejectionReasons",
+    "name": "the polygraph flow starts",
+    "as": "head_recruiter_gambling",
+    "status": 200,
+    "script": "flow-run-start",
+    "freshRateWindow": true
+  },
+  {
+    "operation": "createPosition",
+    "name": "throwaway position of the polygraph flow",
+    "as": "head_recruiter_gambling",
+    "body": "{\"verticalId\": \"642fca3c-ce33-4a80-a5e4-159390faf912\", \"name\": \"Тест API — polygraph {{flow_run}}\"}",
+    "status": 201,
+    "script": "flow-position"
+  },
+  {
+    "operation": "createVacancy",
+    "name": "publish the throwaway vacancy of Василь",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-vacancy-a-{{flow_run}}"
+    },
+    "body": "{\"mode\": \"PUBLISH\", \"verticalId\": \"642fca3c-ce33-4a80-a5e4-159390faf912\", \"positionId\": \"{{flow_position}}\", \"title\": \"Тест API — polygraph a {{flow_run}}\", \"teamLeadId\": \"37211bf7-c7ef-4099-aa9d-d4fd3da8eb9d\"}",
+    "status": 201,
+    "script": "flow-vacancy-a"
+  },
+  {
+    "operation": "createCandidate",
+    "name": "throwaway candidate A of the polygraph flow",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-candidate-a-{{flow_run}}"
+    },
+    "body": "{\"verticalId\": \"642fca3c-ce33-4a80-a5e4-159390faf912\", \"fullName\": \"Тест API — polygraph a {{flow_run}}\", \"email\": \"newman-polygraph-a-{{flow_run}}@fixture.test\"}",
+    "status": 201,
+    "script": "flow-candidate-a"
+  },
+  {
+    "operation": "createApplication",
+    "name": "add candidate A to the vacancy (polygraph)",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-add-{{flow_run}}"
+    },
+    "body": "{\"candidateId\": \"{{flow_cand_a}}\", \"vacancyId\": \"{{flow_vac_a}}\"}",
+    "status": 201,
+    "script": "flow-app-new"
+  },
+  {
+    "operation": "startScreening",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "name": "plan the screening (polygraph)",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-screening-{{flow_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"scheduledAt\": \"2090-01-10T10:00:00+02:00\", \"meetUrl\": \"https://meet.google.com/abc-defg-hij\"}",
+    "status": 200,
+    "script": "flow-app-work"
+  },
+  {
+    "operation": "submitToTeamLead",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "name": "submit to the Team Lead (polygraph)",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-submit-tl-{{flow_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"screeningNotes\": \"Перевірка API\", \"tlSummary\": \"Перевірка API\"}",
+    "status": 200,
+    "script": "flow-app-submitted"
+  },
+  {
+    "operation": "acceptByTeamLead",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "name": "the Team Lead accepts the candidate",
+    "as": "tl_vasyl",
+    "headers": {
+      "Idempotency-Key": "newman-polyflow-accept-{{flow_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}}",
+    "status": 200,
+    "script": "flow-app-submitted"
+  },
+  {
+    "operation": "scheduleTlInterview",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "name": "plan the Team Lead interview a few seconds ahead",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-polyflow-interview-{{flow_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"scheduledAt\": \"{{flow_soon}}\", \"meetUrl\": \"https://meet.google.com/abc-defg-hij\"}",
+    "status": 200,
+    "script": "flow-app-interview"
+  },
+  {
+    "operation": "passTlInterview",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "name": "the held interview passes to the polygraph",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-polyflow-pass-{{flow_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"feedback\": \"Перевірка API: співбесіду пройдено\"}",
+    "status": 200,
+    "script": "flow-app-polygraph",
+    "waitMs": 7000
+  },
+  {
+    "operation": "assignPolygraph",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "name": "HR takes the new attempt",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-polyflow-assign-{{flow_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"hrUserId\": \"13edb8c8-47d3-4530-ae87-55b9624212d0\"}",
+    "status": 200,
+    "script": "flow-app"
+  },
+  {
+    "operation": "schedulePolygraph",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "name": "HR schedules a session a few seconds ahead",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-polyflow-schedule-1-{{flow_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"city\": \"Демо-місто\", \"address\": \"вул. Демонстраційна, 1\", \"scheduledAt\": \"{{flow_soon}}\"}",
+    "status": 200,
+    "script": "flow-app"
+  },
+  {
+    "operation": "recordPolygraphNoShow",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "name": "HR records a no-show after the start",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-polyflow-no-show-{{flow_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"comment\": \"Перевірка API\"}",
+    "status": 200,
+    "script": "flow-app",
+    "waitMs": 7000
+  },
+  {
+    "operation": "schedulePolygraph",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "name": "HR schedules the missed session again",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-polyflow-schedule-2-{{flow_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"city\": \"Демо-місто\", \"address\": \"вул. Демонстраційна, 1\", \"scheduledAt\": \"{{flow_soon}}\"}",
+    "status": 200,
+    "script": "flow-app"
+  },
+  {
+    "operation": "createFileUploadIntent",
+    "name": "upload intent for the conclusion 1",
+    "as": "hr",
+    "body": "{\"purpose\": \"polygraph\", \"entityType\": \"application\", \"entityId\": \"{{flow_app}}\", \"filename\": \"conclusion.pdf\", \"size\": 32, \"mime\": \"application/pdf\"}",
+    "status": 201,
+    "script": "flow-upload",
+    "waitMs": 7000
+  },
+  {
+    "operation": "completeFileUpload",
+    "params": {
+      "fileId": "{{flow_file}}"
+    },
+    "name": "complete the conclusion upload 1",
+    "as": "hr",
+    "body": "{}",
+    "status": 200
+  },
+  {
+    "operation": "recordPolygraphResult",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "name": "HR records the result 1",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-polyflow-result-1-{{flow_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"fileId\": \"{{flow_file}}\", \"outcome\": \"PASS\", \"comment\": \"Перевірка API, висновок 1\"}",
+    "status": 200,
+    "script": "flow-app"
+  },
+  {
+    "operation": "returnPolygraphResult",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "name": "Head HR returns the result",
+    "as": "head_hr",
+    "headers": {
+      "Idempotency-Key": "newman-polyflow-return-{{flow_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"comment\": \"Перевірка API\"}",
+    "status": 200,
+    "script": "flow-app"
+  },
+  {
+    "operation": "recordPolygraphResult",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "name": "HR records the result 1, corrected",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-polyflow-result-2-{{flow_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"outcome\": \"PASS\", \"comment\": \"Перевірка API, висновок 1, corrected\"}",
+    "status": 200,
+    "script": "flow-app"
+  },
+  {
+    "operation": "reviewPolygraph",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "name": "Head HR does not confirm attempt 1",
+    "as": "head_hr",
+    "headers": {
+      "Idempotency-Key": "newman-polyflow-review-1-{{flow_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"decision\": \"NOT_CONFIRM\", \"comment\": \"Перевірка API\"}",
+    "status": 200,
+    "script": "flow-app"
+  },
+  {
+    "operation": "retakePolygraph",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "name": "Head HR asks for a retake",
+    "as": "head_hr",
+    "headers": {
+      "Idempotency-Key": "newman-polyflow-retake-{{flow_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"hrUserId\": \"13edb8c8-47d3-4530-ae87-55b9624212d0\", \"comment\": \"Перевірка API\"}",
+    "status": 200,
+    "script": "flow-app"
+  },
+  {
+    "operation": "schedulePolygraph",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "name": "HR schedules the retake",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-polyflow-schedule-3-{{flow_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"city\": \"Демо-місто\", \"address\": \"вул. Демонстраційна, 1\", \"scheduledAt\": \"{{flow_soon}}\"}",
+    "status": 200,
+    "script": "flow-app"
+  },
+  {
+    "operation": "createFileUploadIntent",
+    "name": "upload intent for the conclusion 2",
+    "as": "hr",
+    "body": "{\"purpose\": \"polygraph\", \"entityType\": \"application\", \"entityId\": \"{{flow_app}}\", \"filename\": \"conclusion.pdf\", \"size\": 32, \"mime\": \"application/pdf\"}",
+    "status": 201,
+    "script": "flow-upload",
+    "waitMs": 7000
+  },
+  {
+    "operation": "completeFileUpload",
+    "params": {
+      "fileId": "{{flow_file}}"
+    },
+    "name": "complete the conclusion upload 2",
+    "as": "hr",
+    "body": "{}",
+    "status": 200
+  },
+  {
+    "operation": "recordPolygraphResult",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "name": "HR records the result 2",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-polyflow-result-3-{{flow_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"fileId\": \"{{flow_file}}\", \"outcome\": \"PASS\", \"comment\": \"Перевірка API, висновок 2\"}",
+    "status": 200,
+    "script": "flow-app"
+  },
+  {
+    "operation": "reviewPolygraph",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "name": "Head HR does not confirm attempt 2",
+    "as": "head_hr",
+    "headers": {
+      "Idempotency-Key": "newman-polyflow-review-2-{{flow_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"decision\": \"NOT_CONFIRM\", \"comment\": \"Перевірка API\"}",
+    "status": 200,
+    "script": "flow-app"
+  },
+  {
+    "operation": "rejectAfterPolygraph",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "name": "Head HR refuses after the retake",
+    "as": "head_hr",
+    "headers": {
+      "Idempotency-Key": "newman-polyflow-reject-{{flow_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"reasonCode\": \"POLYGRAPH_FAILED\", \"comment\": \"Перевірка API\"}",
+    "status": 200,
+    "script": "flow-app-rejected"
+  },
+  {
+    "operation": "getCandidate",
+    "params": {
+      "candidateId": "{{flow_cand_a}}"
+    },
+    "name": "the polygraph candidate A has no open application",
+    "as": "head_recruiter_gambling",
+    "status": 200,
+    "script": "flow-card-a"
+  },
+  {
+    "operation": "deleteCandidate",
+    "params": {
+      "candidateId": "{{flow_cand_a}}"
+    },
+    "name": "Admin removes the polygraph candidate A",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-delete-a-{{flow_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_cand_a_ver}}, \"reason\": \"Тестовий запис\"}",
+    "status": 200
+  },
+  {
+    "operation": "changeVacancyStatus",
+    "params": {
+      "vacancyId": "{{flow_vac_a}}"
+    },
+    "name": "Admin cancels the polygraph vacancy A",
+    "as": "admin",
+    "body": "{\"action\": \"CANCEL\", \"reason\": \"Тест API {{flow_run}}\", \"expectedVersion\": {{flow_vac_a_ver}}}",
+    "status": 200
+  },
+  {
+    "operation": "patchPosition",
+    "params": {
+      "positionId": "{{flow_position}}"
+    },
+    "name": "the polygraph position is switched off",
+    "as": "admin",
+    "body": "{\"expectedVersion\": {{flow_position_ver}}, \"isActive\": false}",
+    "status": 200
   }
 ]

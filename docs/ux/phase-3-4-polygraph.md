@@ -203,26 +203,36 @@ Eager: one `LazyPart` mount and the action ids. Stepper captions are eager: meas
 
 ## 11. Screenshots (desktop and phone, light and dark)
 
-| №   | Screen                                                         |
-| --- | -------------------------------------------------------------- |
-| 400 | HR: unassigned, «Взяти собі»                                   |
-| 401 | Head HR: assign dialog                                         |
-| 402 | HR: schedule dialog with a place and «Як знайти»               |
-| 403 | HR: schedule, empty list and field errors                      |
-| 404 | HR: scheduled with ready message                               |
-| 405 | HR: result dialog, no file                                     |
-| 406 | HR: result dialog, uploading                                   |
-| 407 | HR: result dialog, uploaded; wrong file                        |
-| 408 | Recruiter: waiting, no outcome                                 |
-| 409 | Head HR: waiting, three buttons                                |
-| 410 | Head HR: confirm dialog                                        |
-| 411 | Head HR: return dialog                                         |
-| 412 | HR: returned result                                            |
-| 413 | Head HR: failed, earlier attempt with two files; retake dialog |
-| 414 | HR home: queue and tasks                                       |
-| 415 | Calendar panel                                                 |
-| 416 | Admin: places list and dialog                                  |
-| 417 | Admin: empty places                                            |
+| №             | Screen                                                                   |
+| ------------- | ------------------------------------------------------------------------ |
+| 314           | Card moves at «Поліграф»: entry, rejection, return to and from the stage |
+| 391, 392, 393 | Admin: places list, place dialog with field errors, empty list           |
+| 394, 395      | Admin: deactivation and role removal with open polygraphs                |
+| 403           | HR: unassigned with «Взяти собі»; assigned                               |
+| 404           | Recruiter: unassigned, no HR actions                                     |
+| 405           | Head HR: assign and reassign dialogs                                     |
+| 406           | HR: schedule and reschedule dialogs with a place                         |
+| 407           | HR: no-show dialog                                                       |
+| 408           | HR: ready message for the candidate                                      |
+| 409           | Calendar: month list, week, day, panel                                   |
+| 410           | Board: state chips, move-back and «Офер» refusal                         |
+| 411           | History of the polygraph                                                 |
+| 412           | Cancellation text                                                        |
+| 413           | HR: result dialog, no file                                               |
+| 414           | Head HR: confirm dialog                                                  |
+| 415           | Head HR: second attempt and earlier attempts                             |
+| 416           | HR and Head HR home: queue and tasks                                     |
+| 417           | Board: cancellation text                                                 |
+| 418           | HR: schedule dialog, empty place list                                    |
+| 419           | HR: schedule dialog, field errors                                        |
+| 420           | HR: result dialog, uploading                                             |
+| 421           | HR: result dialog, uploaded                                              |
+| 422           | HR: result dialog, wrong file                                            |
+| 423           | Recruiter: «Очікує висновку»                                             |
+| 424           | Head HR: card with the three decisions                                   |
+| 425           | Head HR: return dialog                                                   |
+| 426           | HR: returned result                                                      |
+| 427           | Head HR: retake dialog                                                   |
 
 ## 12. Further texts (D256)
 

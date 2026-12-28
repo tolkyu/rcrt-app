@@ -1,5 +1,27 @@
 # PROGRESS
 
+## 2026-12-28 — Closing: comments (3.1b), routing (3.3), polygraph (3.4)
+
+| Part                                               | In the product                                                                                                                                                                                            | Demo (local seed, log in through the dev login)                                                                                                                                                                                                                                                                                                               |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 3.1b comments and private notes [CAND-04, CAND-07] | Comments per application with «@» mentions, edit and delete, history row, task «Вас згадали», private notes of the reader                                                                                 | `recruiter1.gambling@demo`: «Кандидати» → «Андрій Мельник» → «Коментарі»: type «@», pick a colleague, «Додати»; then «+ Нотатка». Log in as `head.recruiter.gambling@demo` and open the same card: the comment is visible, the note is not                                                                                                                    |
+| 3.3 routing [ROUTE-01, ROUTE-03, ROUTE-11]         | «Подати на посаду», hand-over to the next Team Lead after a decline (job `handover-finalize`), offer on the card for a direct submission, «Повернути в роботу», routing group and priority on the vacancy | 1. `vasyl.tl@demo`: open «Євген Ґудзь» → «Відхилити», pick a reason. 2. After 10 s log in as `recruiter2.gambling@demo`, open the card: «Запропонувати наступному тімліду» → the vacancy of «Тарас Лисенко» → «Передати». 3. `recruiter1.gambling@demo`: «Катерина Бойко» → «Подати на посаду» → «Медіабаєр — Facebook»; «Юрій Гнатюк» → «Повернути в роботу» |
+| 3.4 polygraph [POLY-01..05]                        | Places (Admin), assign, schedule, no-show, ready message, PDF result, return, review, retake, reject, board, calendar, «Мої задачі», cancellation text, handover on deactivation                          | Run `pnpm db:seed:polygraph` after the other seeds (states in the table of the Q1 entry below). `hr@demo`: «Кирило Ткаченко» → «Взяти собі» → «Призначити поліграф»; «Мілана Гнатенко» → «Внести результат» (PDF up to 15 MB). `head.hr@demo`: «Уляна Семенюк» → «Відкрити висновок» → «Підтвердити»                                                          |
+
+Closed in this slice:
+
+- Newman success paths: submit to position, submit to the Team Lead, finalize hand-over, routing options, route next, reactivate, vacancy priority override; polygraph assign, schedule, no-show, result with a real PDF upload, return, review, retake, reject. The flows create their own throwaway position, vacancies and candidates.
+- A case may now borrow a request of another folder and wait before it (`waitMs`). `vacancies-newest-page` skips `Тест API` vacancies.
+- Plan test of the routing group and of the Team Lead rejection history on the PERF-01 seed: `tests/integration/routing-group-plans.test.ts`.
+- Polygraph captures 418-427 (`tests/e2e/candidate-polygraph-captures.spec.ts`); the capture table of `docs/ux/phase-3-4-polygraph.md` has the real numbers.
+
+Gaps:
+
+- Newman needs a fresh seed. A second run on the same data fails in older folders (Candidates, Comments, Notes, Polygraph refusal cases): their keys and seed rows are fixed. The new flows pass on a second run.
+- Newman cannot cover `confirm` of a polygraph result: the run covers «Не підтверджено», retake and reject.
+- The native date field shows the browser locale format in the captures.
+- Hosted deployment and real devices are not verified.
+
 ## 2026-12-28 — Candidate card: no old actions after a write [PIPE-02, D196]
 
 - After any application write, including `STALE_STATE`, the pipeline panel buttons stay in place but are dimmed and do nothing until a server read of the card succeeds. A local cache patch during that read does not unblock them; fresh data hydrated from the server does. The dim starts after 300 ms; the block is immediate. A failed read shows the existing retry block under the panel.
