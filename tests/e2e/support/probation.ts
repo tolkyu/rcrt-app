@@ -87,8 +87,12 @@ export async function closeAsAdmin(
     `/applications/${applicationId}/probation/${action}`,
     {
       expectedVersion: view.applicationVersion,
-      comment: 'Прибирання після тесту',
-      ...(action === 'fail' ? { reasonCode: 'PROBATION_DISCIPLINE' } : {}),
+      ...(action === 'fail'
+        ? {
+            reasonCode: 'PROBATION_DISCIPLINE',
+            comment: 'Кілька запізнень без попередження.',
+          }
+        : { comment: 'Усі завдання випробування виконані.' }),
     },
   );
   expect(response.status(), await response.text()).toBe(200);

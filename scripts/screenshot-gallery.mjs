@@ -4144,8 +4144,12 @@ const groups3 = [
       ],
       ['456-head-hr-candidate-probation-last-day', 'Останній день'],
       ['457-head-hr-candidate-probation-overdue', 'Термін минув'],
-      ['459-head-hr-candidate-probation-passed', 'Пройдено достроково'],
+      ['459-head-hr-candidate-probation-passed', 'Пройдено'],
       ['461-head-hr-candidate-probation-failed', 'Не пройдено'],
+      [
+        '463-head-hr-candidate-probation-pass-dialog',
+        'Вікно дострокового завершення',
+      ],
       ['464-head-hr-candidate-probation-fail-dialog', 'Вікно «Не пройдено»'],
     ].map(([file, heading]) => ({ file, dir: 'phase-3', heading })),
   },
@@ -4156,7 +4160,7 @@ const groups3 = [
     states: [
       ['453-admin-candidate-probation-running', 'Триває'],
       ['458-admin-candidate-probation-overdue', 'Термін минув'],
-      ['460-admin-candidate-probation-passed', 'Пройдено достроково'],
+      ['460-admin-candidate-probation-passed', 'Пройдено'],
       ['462-admin-candidate-probation-failed', 'Не пройдено'],
       [
         '465-admin-candidate-probation-correction-dialog',

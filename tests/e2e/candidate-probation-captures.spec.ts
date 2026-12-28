@@ -26,6 +26,7 @@ import {
   candidateName,
   capture,
   dialogOf,
+  openCard,
   seedApplication,
   type Seeded,
 } from './support/pipeline';
@@ -61,9 +62,9 @@ const OVERDUE: Shown = {
 const PASSED: Shown = {
   status: 'PASSED',
   startDate: '2026-10-01',
-  days: 60,
-  plannedEndDate: '2026-11-29',
-  actualEndDate: '2026-11-16',
+  days: 46,
+  plannedEndDate: '2026-11-15',
+  actualEndDate: '2026-11-15',
 };
 const FAILED: Shown = { ...PASSED, status: 'FAILED' };
 
@@ -82,14 +83,23 @@ const SHOWN = {
 };
 type Kind = keyof typeof SHOWN;
 const seeded = new Map<Kind, Seeded>();
+const messageErrors: string[] = [];
 
-test.beforeEach(() => {
+const stepperProbation = (page: Page) =>
+  page.locator('li[data-stage="PROBATION"]').filter({ visible: true });
+
+test.beforeEach(({ page }) => {
   test.setTimeout(600_000);
+  page.on('console', (message) => {
+    if (/MISSING_MESSAGE|IntlError/.test(message.text()))
+      messageErrors.push(message.text());
+  });
 });
 test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: 'ignoreErrors' });
   for (const item of seeded.values()) await cleanupProbation(item);
   seeded.clear();
+  expect(messageErrors.splice(0)).toEqual([]);
 });
 
 async function seed(info: TestInfo, kind: Kind, label: string) {
@@ -133,6 +143,8 @@ async function shoot(
       await expect(probationPanel(page).getByRole('status').first()).toHaveText(
         headline,
       );
+      if (kind !== 'passed' && kind !== 'failed')
+        await expect(stepperProbation(page)).toContainText(headline);
       if (open) {
         await probationPanel(page)
           .getByRole('button', { name: open.action, exact: true })
@@ -204,7 +216,7 @@ test.describe('Head HR probation captures [PROB-03, PROB-04, PROB-07, SHOT-01..0
       role,
       'probation-passed',
       'passed',
-      copy.states.passedEarly,
+      copy.states.passed,
     );
     await shoot(
       page,
@@ -293,7 +305,7 @@ test.describe('Admin probation captures [PROB-04, PROB-05, SHOT-01..03]', () => 
       role,
       'probation-passed',
       'passed',
-      copy.states.passedEarly,
+      copy.states.passed,
     );
     await shoot(
       page,
@@ -328,7 +340,7 @@ test.describe('Admin probation captures [PROB-04, PROB-05, SHOT-01..03]', () => 
       role,
       'probation-undo-dialog',
       'passed',
-      copy.states.passedEarly,
+      copy.states.passed,
       {
         action: copy.actions.undo,
         fill: () =>
@@ -354,6 +366,19 @@ test.describe('Team Lead probation captures [PROB-03, PROB-07, SHOT-01..03]', ()
       dayOf(14, 30),
     );
   });
+
+  test('shows the overdue stage bar without missing texts', async ({
+    page,
+  }, info) => {
+    await seed(info, 'overdue', 'тімлід прострочення');
+    await freeze(page);
+    await openCard(
+      page,
+      seeded.get('overdue')!,
+      candidateName(info, 'тімлід прострочення'),
+    );
+    await expect(stepperProbation(page)).toContainText(copy.overdue);
+  });
 });
 
 test.describe('Recruiter probation captures [PROB-07, SHOT-01..03]', () => {
@@ -372,6 +397,19 @@ test.describe('Recruiter probation captures [PROB-07, SHOT-01..03]', () => {
       dayOf(47, 60),
     );
     await expect(probationPanel(page).getByRole('button')).toHaveCount(0);
+  });
+
+  test('shows the overdue stage bar without missing texts', async ({
+    page,
+  }, info) => {
+    await seed(info, 'overdue', 'рекрутер прострочення');
+    await freeze(page);
+    await openCard(
+      page,
+      seeded.get('overdue')!,
+      candidateName(info, 'рекрутер прострочення'),
+    );
+    await expect(stepperProbation(page)).toContainText(copy.overdue);
   });
 });
 
