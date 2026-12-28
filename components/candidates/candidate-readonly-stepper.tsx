@@ -1,6 +1,7 @@
 import { Check, Minus, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { StageChip } from '@/components/ui/stage-chip';
+import { useProbationLeftText } from '@/components/probation/probation-summary';
 import { StageDate } from './stage-date';
 import {
   focusedStep,
@@ -75,6 +76,7 @@ function StepItem({
   connected: boolean;
 }) {
   const t = useTranslations('candidates');
+  const leftText = useProbationLeftText();
   const focused = step.state === 'current' || step.state === 'closed';
   const entry = shownEntry(step, application);
   return (
@@ -107,10 +109,12 @@ function StepItem({
       )}
       {probation && step.stage === 'PROBATION' && (
         <span className="text-muted-foreground text-xs">
-          {t('card.probation', {
-            day: probation.day,
-            length: probation.length,
-          })}
+          {probation.phase === 'OVERDUE'
+            ? leftText(probation)
+            : t('card.probation', {
+                day: probation.day,
+                length: probation.length,
+              })}
         </span>
       )}
       {entry && <StageDate entry={entry} interactive={!offscreen} />}

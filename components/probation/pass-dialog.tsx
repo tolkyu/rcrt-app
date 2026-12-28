@@ -63,10 +63,12 @@ export default function PassDialog(props: ProbationDialogProps) {
       }}
     >
       {endsOn && (
-        <dl role="status" className="flex flex-wrap gap-x-2 text-sm">
-          <dt className="text-muted-foreground-strong">{t('fields.end')}</dt>
-          <dd className="font-medium">{day(endsOn)}</dd>
-        </dl>
+        <div role="status">
+          <dl className="flex flex-wrap gap-x-2 text-sm">
+            <dt className="text-muted-foreground-strong">{t('fields.end')}</dt>
+            <dd className="font-medium">{day(endsOn)}</dd>
+          </dl>
+        </div>
       )}
       <OfferCommentField
         id={`${id}-comment`}

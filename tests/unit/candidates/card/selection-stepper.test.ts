@@ -259,6 +259,20 @@ describe('read-only stepper [CAND-04-2, HIST-02]', () => {
     ).not.toContain('День');
   });
 
+  it('says the term is over instead of a day past the length', () => {
+    const { container } = mountStepper(
+      application(FIRST, {
+        stage: 'PROBATION',
+        reachedStage: 'PROBATION',
+        probation: { day: 47, length: 30, daysLeft: -17, phase: 'OVERDUE' },
+      }),
+    );
+    expect(
+      screen.getAllByText('Термін минув, чекає підтвердження'),
+    ).toHaveLength(2);
+    expect(container.textContent).not.toContain('День');
+  });
+
   it('does not invent probation facts when none are supplied or the stage differs', () => {
     const { container: bare } = mountStepper(
       application(FIRST, { stage: 'PROBATION', reachedStage: 'PROBATION' }),
