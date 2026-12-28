@@ -1,5 +1,11 @@
 # PROGRESS
 
+## 2026-12-28 — Probation (3.6), wave 3: screens, tasks, history [PROB-01..07, D282-D293]
+
+- Built: card block «Випробування», dialogs for the first day, «Не вийшов на роботу», «Пройдено», «Не пройдено», board move «Офер» → «Випробування», progress on the board and in the list, probation tasks, records in both histories, vacancy fill and reopen guard, API for the date correction and the undo.
+- Gap: no dialogs for the correction and the undo yet (S15b); tasks «Відкрити знову?» and «Перевірте кандидатуру» come with S12; Newman, E2E and captures with S16.
+- Gap: the board lets the user drag to «Випробування» when the vacancy is on hold or cancelled, then shows the general refusal text.
+
 ## 2026-12-28 — Probation (3.6), wave 2: server actions [PROB-01..05, D282-D293]
 
 - Built: confirm the first day, «Не вийшов на роботу», «Пройдено», «Не пройдено» (API), `GET probation`, progress in the card, list, board and vacancy rows from the probation record, Team Lead takeover of people on probation, audit labels.
