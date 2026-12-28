@@ -398,6 +398,19 @@ describe('machine guards and actor identity [PIPE-01, PIPE-10, D178, D194]', () 
       code: 'INVALID_TRANSITION',
     });
   });
+  it('refuses a move back out of probation as immutable and leaves no transition from it [PROB-05, D181]', () => {
+    expect(plan(state('PROBATION'), 'MOVE_BACK', context())).toEqual({
+      ok: false,
+      code: 'PROBATION_IMMUTABLE',
+    });
+    expect(plan(state('PROBATION'), 'MOVE_BACK', context(new Set()))).toEqual({
+      ok: false,
+      code: 'FORBIDDEN',
+    });
+    for (const action of PIPELINE_ACTIONS)
+      expect(transitionFor(action, 'PROBATION')).toBeNull();
+    expect(availableActions(state('PROBATION'), context())).toEqual([]);
+  });
   it('preserves ADD_TO_VACANCY guards', () => {
     expect(
       plan(

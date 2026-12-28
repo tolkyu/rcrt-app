@@ -18,7 +18,7 @@ import {
 } from '../authz/candidate-scope';
 import { rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
-import { probationProgress } from '../domain/probation';
+import { stageEntryProgress } from '../domain/probation/stage-entry';
 import { ValidationError } from '../http/errors';
 import {
   listCandidateOwners,
@@ -57,7 +57,7 @@ function present(
       },
       ...(app.stage === 'PROBATION'
         ? {
-            probation: probationProgress(
+            probation: stageEntryProgress(
               { startedAt: app.stageEnteredAt, lengthDays: app.probationDays },
               ctx.clock,
             ),

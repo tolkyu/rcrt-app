@@ -134,6 +134,7 @@ export type TransitionRefusal =
   | 'TIME_IN_PAST'
   | 'SLOT_IN_PAST'
   | 'INPUT_REQUIRED'
+  | 'PROBATION_IMMUTABLE'
   | Extract<UndoDecision, { ok: false }>['code'];
 
 export interface AvailableAction {
@@ -341,7 +342,14 @@ function evaluate(
   if (state.version !== expectedVersion)
     return { ok: false, code: 'STALE_STATE' };
   const row: PipelineTransition | null = transitionFor(action, state.stage);
-  if (row === null) return { ok: false, code: 'INVALID_TRANSITION' };
+  if (row === null)
+    return {
+      ok: false,
+      code:
+        action === 'MOVE_BACK' && state.stage === 'PROBATION'
+          ? 'PROBATION_IMMUTABLE'
+          : 'INVALID_TRANSITION',
+    };
   const refusal =
     vacancyRefusal(action, state) ??
     (write && inputMissing(action, write.input) ? 'INPUT_REQUIRED' : null) ??

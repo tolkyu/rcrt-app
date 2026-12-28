@@ -14,7 +14,7 @@ import {
 import { findVisibleVacancyOrThrow } from '../authz/vacancy-scope';
 import { rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
-import { probationProgress } from '../domain/probation';
+import { stageEntryProgress } from '../domain/probation/stage-entry';
 import { NotFoundError, ValidationError } from '../http/errors';
 import { uuidOf } from '../http/params';
 import { findVacancyHead } from '../repositories/vacancy';
@@ -79,7 +79,7 @@ function present(
     lastActivityAt: row.lastActivityAt.toISOString(),
     ...(row.stage === 'PROBATION'
       ? {
-          probation: probationProgress(
+          probation: stageEntryProgress(
             { startedAt: row.stageEnteredAt, lengthDays: probationDays },
             ctx.clock,
           ),

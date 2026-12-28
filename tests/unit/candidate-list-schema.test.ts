@@ -8,7 +8,7 @@ import {
   sealCandidateCursor,
 } from '@/server/security/candidate-cursor';
 import { fixedClock } from '@/server/domain/clock';
-import { probationProgress } from '@/server/domain/probation';
+import { stageEntryProgress } from '@/server/domain/probation/stage-entry';
 
 const ID = '3f2c1d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
 const SECRET = 'unit-test-cursor-secret-0123456789abcdef';
@@ -158,7 +158,7 @@ describe('probation marker [D64, ADR-021 decision 9]', () => {
     ['2026-11-15T21:30:00.000Z', 30, { day: 2, length: 30, daysLeft: 28 }],
   ])('counts Kyiv calendar days from %s', (startedAt, lengthDays, expected) => {
     expect(
-      probationProgress({ startedAt: new Date(startedAt), lengthDays }, clock),
+      stageEntryProgress({ startedAt: new Date(startedAt), lengthDays }, clock),
     ).toEqual(expected);
   });
 });

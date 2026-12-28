@@ -34,7 +34,7 @@ import { addsApplicationsIn, vacancyReadWhere } from '../authz/vacancy-scope';
 import { rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
 import type { DbExecutor } from '../db';
-import { probationProgress } from '../domain/probation';
+import { stageEntryProgress } from '../domain/probation/stage-entry';
 import { NotFoundError, ValidationError } from '../http/errors';
 import { uuidOf } from '../http/params';
 import { logger } from '../observability/logger';
@@ -107,7 +107,7 @@ export function presentApplication(
       : {}),
     ...(app.stage === 'PROBATION'
       ? {
-          probation: probationProgress(
+          probation: stageEntryProgress(
             { startedAt: app.stageEnteredAt, lengthDays: app.probationDays },
             ctx.clock,
           ),
