@@ -179,6 +179,7 @@ export const BUILTIN_ROLES: Readonly<Record<BuiltinRole, readonly Grant[]>> = {
       'polygraph.message',
       'offer.read',
       'offer.salary.read',
+      'offer.file.read',
     ),
   ],
   HR: [
@@ -208,6 +209,7 @@ export const BUILTIN_ROLES: Readonly<Record<BuiltinRole, readonly Grant[]>> = {
       'polygraph.message',
       'offer.read',
       'offer.salary.read',
+      'offer.file.read',
     ),
     ...grant(OWN, 'statistics.hr.read', 'statistics.export'),
   ],

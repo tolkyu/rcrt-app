@@ -109,6 +109,7 @@ export const PERMISSIONS = {
   'offer.draft': write(['application'], [G, V]),
   'offer.send': write(['application'], [G, V]),
   'offer.outcome.record': write(['application'], [G, V]),
+  'offer.file.read': read(['application'], [G, VP]),
   'probation.length.set': write(['application'], [G, V]),
   'probation.pass': write(['application'], [G, V, S]),
   'probation.pass.override': write(['application'], [G, V]),
