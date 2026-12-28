@@ -426,6 +426,106 @@ describe('first day task [PROB-01, D287]', () => {
   });
 });
 
+describe('probation tasks after a candidate transfer [CAND-06, D287]', () => {
+  const moved = async (user: User, subjects: readonly Subject[]) =>
+    (await tasks(user, RUNNING)).items
+      .filter(
+        (item) =>
+          /^(PROBATION|POLYGRAPH|OFFER)_/.test(item.kind) &&
+          subjects.some(({ id }) => id === item.applicationId),
+      )
+      .map((item) => item.kind)
+      .sort();
+
+  const mixedUser = async (role: BuiltinRole, from: string, to: string) => {
+    const user = await addUser(db, role, from);
+    await db.admin`insert into app.user_role (user_id, role, vertical_id)
+      values (${user.id}, 'RECRUITER', ${to})`;
+    user.roles.push({ role: 'RECRUITER', verticalId: to });
+    return user;
+  };
+
+  const restage = (subject: Subject, stage: string, maxStage: number) =>
+    change(
+      (tx) => tx`update app.application set stage = ${stage},
+        max_stage_reached = ${maxStage} where id = ${subject.id}`,
+    );
+
+  const stageOf = async (subject: Subject) => {
+    const [row] = await db.admin<{ stage: string; maxStage: number }[]>`
+      select stage, max_stage_reached as "maxStage" from app.application
+      where id = ${subject.id}`;
+    return row!;
+  };
+
+  const reassign = (
+    subject: Subject,
+    { verticalId, ownerId }: { verticalId: string; ownerId: string | null },
+  ) =>
+    change(
+      (tx) => tx`update app.candidate set vertical_id = ${verticalId},
+        owner_id = ${ownerId} where id = ${subject.candidateId}`,
+    );
+
+  const ownerOf = async (subject: Subject) => {
+    const [row] = await db.admin<{ ownerId: string | null }[]>`
+      select owner_id as "ownerId" from app.candidate
+      where id = ${subject.candidateId}`;
+    return row!.ownerId;
+  };
+
+  it('gives the old vertical no rows, also to a Recruiter of the new one', async () => {
+    const from = running.verticalId;
+    const to = users.foreignHr.roles[0]!.verticalId!;
+    const offering = await pickApplication(db, 'NEW', [], from);
+    const checked = await pickApplication(db, 'IN_WORK', [], from);
+    const subjects = [running, waiting, offering, checked];
+    const lead = await mixedUser('TEAM_LEAD', from, to);
+    const head = await mixedUser('HEAD_HR', from, to);
+    await giveOffer('ACCEPTED');
+    await change(
+      (tx) => tx`update app.application set team_lead_id = ${lead.id}
+        where id = ${running.id}`,
+    );
+    const originals = [
+      [offering, await stageOf(offering)],
+      [checked, await stageOf(checked)],
+    ] as const;
+    await restage(offering, 'OFFER', 6);
+    await restage(checked, 'POLYGRAPH', 5);
+    await db.admin`insert into app.polygraph (application_id, attempt_no, status)
+      values (${checked.id}, 1, 'UNASSIGNED')`;
+    const viewers = [lead, head, users.owner, users.headHr, users.hr];
+    const transfers = await Promise.all(
+      subjects.map(async (subject) => ({
+        subject,
+        ownerId: await ownerOf(subject),
+        newOwnerId: subject === running ? lead.id : head.id,
+      })),
+    );
+    try {
+      expect(await moved(lead, subjects)).toEqual(['PROBATION_ENDING']);
+      expect(await moved(head, subjects)).toEqual([
+        'OFFER_CREATE',
+        'POLYGRAPH_ASSIGN',
+        'PROBATION_ENDING',
+        'PROBATION_FIRST_DAY',
+      ]);
+      for (const { subject, newOwnerId } of transfers)
+        await reassign(subject, { verticalId: to, ownerId: newOwnerId });
+      for (const viewer of viewers)
+        expect(await moved(viewer, subjects)).toEqual([]);
+    } finally {
+      for (const { subject, ownerId } of transfers)
+        await reassign(subject, { verticalId: from, ownerId });
+      await db.admin`delete from app.polygraph
+        where application_id = ${checked.id}`;
+      for (const [subject, { stage, maxStage }] of originals)
+        await restage(subject, stage, maxStage);
+    }
+  });
+});
+
 describe('probation tasks: badge and list [UI-01]', () => {
   it('counts exactly the listed rows, overdue first', async () => {
     await giveOffer('ACCEPTED');

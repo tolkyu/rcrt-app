@@ -573,12 +573,12 @@ Answered 2026-12-28: D290 (Q-271), D291 (Q-272), D292 (Q-273).
 
 ## 18. Errata (slice S15a)
 
-| Topic                  | As built                                                                                                                                     |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Undo refusal           | 409 `VACANCY_HAS_NO_TEAM_LEAD` when the vacancy has no Team Lead, checked after the group rule; `actions` omits `undo` too.                  |
-| `correct` in `actions` | Omitted when the start is on or before the acceptance day: every earlier date is refused.                                                    |
-| Inactive Team Lead     | Undo takes `vacancy.team_lead_id` as is, like «Скасувати відмову»: a Team Lead deactivated after the close can come back to the application. |
-| Fill after an undo     | Only an undo of a fail (§5.1).                                                                                                               |
+| Topic                  | As built                                                                                                                                                       |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Undo refusal           | 409 `VACANCY_HAS_NO_TEAM_LEAD` when the vacancy has no Team Lead, checked after the group rule; `actions` omits `undo` too.                                    |
+| `correct` in `actions` | Omitted when the start is on or before the acceptance day: every earlier date is refused.                                                                      |
+| Inactive Team Lead     | Undo answers 409 `VACANCY_HAS_NO_TEAM_LEAD` when the Team Lead of the vacancy is deactivated or has no Team Lead role in the vertical; `actions` omits `undo`. |
+| Fill after an undo     | Only an undo of a fail (§5.1).                                                                                                                                 |
 
 ## 19. Errata (slice S13)
 
@@ -604,3 +604,13 @@ Answered 2026-12-28: D290 (Q-271), D291 (Q-272), D292 (Q-273).
 | --------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | Several failed on a vacancy | One «Відкрити знову?» row per failed probation (per application), as STORY-PROB-06-1: one row per probation.   |
 | Row date                    | Reopen: `actual_end_date`; filled check: `vacancy.closed_at`. Both rows show the date only and are never late. |
+| Row link                    | «Відкрити знову?» opens the vacancy, not the candidate card: the reopen action is there.                       |
+
+## 22. Correction limit without an offer (D295)
+
+| Topic      | Rule                                                                                                                                    |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| With offer | Unchanged: not before the Kyiv acceptance day, 400 `DATE_BEFORE_ACCEPTANCE`.                                                            |
+| No offer   | Not before the Kyiv day of `application.created_at` (that day is allowed), 400 `DATE_BEFORE_APPLICATION`, text «Вкажіть коректну дату». |
+| `actions`  | `correct` is omitted when the start is on or before the limit.                                                                          |
+| Read model | `ProbationView.createdOn` carries the day for the dialog.                                                                               |

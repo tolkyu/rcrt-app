@@ -683,6 +683,7 @@ Side states: `CANCELLED` (trigger never reached, e.g. probation failed before tr
 | D292 | Part 3.6: labels in «Журнал дій» (Q-273) | **Approved by owner 2026-12-28 («все за реками, тексти ок»).** «Випробування розпочато», «Випробування пройдено», «Випробувальний термін не пройдено», «Дату початку виправлено», «Завершення випробування скасовано». |
 | D293 | Part 3.6: Team Lead texts (Q-274) | **Approved by owner 2026-12-28 («все за реками, тексти ок»).** Four texts (Team Lead change: consequence and note; deactivation; role removal) now name people on probation; the words are in `messages/uk.json`. |
 | D294 | Part 3.6: board chip on the last day | **Approved by owner 2026-12-28.** The board card shows «Випробування · останній день» instead of «Випробування · 0 дн.». |
+| D295 | Part 3.6: correction limit without an offer | **Approved by owner 2026-12-28.** When a probation has no accepted offer, a corrected start date must not be earlier than the Kyiv day the application was created; that day is allowed. With an offer the acceptance day stays the limit. |
 
 ---
 

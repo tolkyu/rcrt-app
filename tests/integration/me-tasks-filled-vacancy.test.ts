@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { myTasksSchema, type TaskKind } from '../../lib/schemas/tasks';
 import * as schema from '../../server/db/schema';
+import { fixedClock } from '../../server/domain/clock';
 import { NotFoundError } from '../../server/http/errors';
 import { recountStageCounts } from '../../server/repositories/vacancy-stage-count';
 import { failProbation } from '../../server/services/probation-close';
@@ -11,7 +12,8 @@ import { undoProbation } from '../../server/services/probation-undo';
 import { listMyTasks } from '../../server/services/tasks';
 import { changeVacancyStatus } from '../../server/services/vacancy-status';
 import { addOffer } from '../support/offer-exit-world';
-import type { App } from './comment-fixtures';
+import { candidateContextFactory } from './candidate-context';
+import { addUser, type App, type User } from './comment-fixtures';
 import { firstDayWorld, type FirstDayWorld } from './first-day-world';
 import { START, type Actor } from './offer-write-world';
 
@@ -21,6 +23,7 @@ const NEXT_DAY = Date.parse('2026-12-11T09:00:00Z');
 
 let w: FirstDayWorld;
 let second: App;
+let foreignHead: User;
 
 beforeAll(async () => {
   w = await firstDayWorld();
@@ -38,6 +41,11 @@ beforeAll(async () => {
   await w.db.admin`update app.application set vacancy_id = ${w.app.vacancyId}
     where id = ${other!.id}`;
   second = { ...other!, vacancyId: w.app.vacancyId };
+  foreignHead = await addUser(
+    w.db,
+    'HEAD_RECRUITER',
+    w.users.foreignHr.roles[0]!.verticalId,
+  );
 }, 300_000);
 afterAll(() => w.close());
 
@@ -101,11 +109,24 @@ const fail = (app: App, at = FAILED) =>
     randomUUID(),
   );
 
-const listOf = async (actor: Actor, at: number) =>
-  myTasksSchema.parse(await listMyTasks(w.as(actor, at)));
+type Viewer = Actor | 'foreignHead';
+
+const contextOf = (viewer: Viewer, at: number) =>
+  viewer === 'foreignHead'
+    ? {
+        ...candidateContextFactory(() => w.db.runtime)('unused@demo', {
+          as: foreignHead.id,
+          roles: foreignHead.roles,
+        }),
+        clock: fixedClock(new Date(at)),
+      }
+    : w.as(viewer, at);
+
+const listOf = async (viewer: Viewer, at: number) =>
+  myTasksSchema.parse(await listMyTasks(contextOf(viewer, at)));
 
 const rows = async (
-  actor: Actor,
+  actor: Viewer,
   kind: TaskKind,
   at = NEXT_DAY,
   app: App = w.app,
@@ -114,7 +135,7 @@ const rows = async (
     (item) => item.kind === kind && item.applicationId === app.id,
   );
 
-const reopened = (actor: Actor, at = NEXT_DAY) =>
+const reopened = (actor: Viewer, at = NEXT_DAY) =>
   rows(actor, 'VACANCY_REOPEN', at);
 
 const reopen = async () => {
@@ -135,6 +156,7 @@ const DENIED = [
   'admin',
   'foreignHeadHr',
   'foreignHr',
+  'foreignHead',
   'mixed',
 ] as const;
 
@@ -230,7 +252,7 @@ describe('several failed people on one vacancy [VAC-02]', () => {
 });
 
 describe('«Вакансію заповнено: перевірте кандидатуру» [VAC-02]', () => {
-  const checks = (actor: Actor) =>
+  const checks = (actor: Viewer) =>
     rows(actor, 'VACANCY_FILLED_CHECK', NEXT_DAY, second);
 
   beforeEach(async () => {
@@ -259,6 +281,24 @@ describe('«Вакансію заповнено: перевірте кандид
       await w.db.admin`update app.application set stage = ${stage}
       where id = ${second.id}`;
       expect(await checks('head')).toHaveLength(1);
+    },
+  );
+
+  it.each(['REJECTED', 'WITHDRAWN', 'PROBATION_PASSED'])(
+    'does not list a candidature at %s',
+    async (stage) => {
+      expect(await checks('head')).toHaveLength(1);
+      await w.db.admin.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update app.application set stage = ${stage},
+          max_stage_reached = ${stage === 'PROBATION_PASSED' ? 8 : 6},
+          closed_at = ${new Date(HIRED)}, closed_by = ${w.users.owner.id},
+          closed_from_stage = ${stage === 'PROBATION_PASSED' ? null : 'OFFER'},
+          closed_reason_code = ${stage === 'REJECTED' ? 'OTHER' : null}
+          where id = ${second.id}`;
+      });
+      expect(await checks('head')).toEqual([]);
+      expect(await checks('owner')).toEqual([]);
     },
   );
 

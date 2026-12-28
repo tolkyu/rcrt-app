@@ -42,6 +42,7 @@ export interface ProbationCase {
   } | null;
   readonly activeInGroup: boolean;
   readonly vacancyTeamLeadId: string | null;
+  readonly applicationCreatedAt: Date;
 }
 
 export type ProbationWrite =
@@ -100,6 +101,7 @@ export type ProbationRefusal =
   | 'VACANCY_NOT_OPEN'
   | 'DATE_IN_FUTURE'
   | 'DATE_BEFORE_ACCEPTANCE'
+  | 'DATE_BEFORE_APPLICATION'
   | 'FIRST_DAY_NOT_REACHED'
   | 'PROBATION_MIN_30_DAYS'
   | 'PROBATION_ENDED'
@@ -117,6 +119,11 @@ type ProbationPlan =
 const refuse = (code: ProbationRefusal): ProbationPlan => ({ ok: false, code });
 const accept = (write: ProbationWrite): ProbationPlan => ({ ok: true, write });
 const blank = (comment: string | null) => !comment?.trim();
+const earliestStart = ({
+  acceptedOffer,
+  applicationCreatedAt,
+}: ProbationCase): KyivDate =>
+  acceptedOffer?.answeredOn ?? kyivDate(applicationCreatedAt);
 
 function stateRefusal(
   type: ProbationCommand['type'],
@@ -236,8 +243,10 @@ export function probationPlan(
         return refuse('PROBATION_EXTENSION_FORBIDDEN');
       if (command.startDate === current.startDate)
         return refuse('NOTHING_CHANGED');
-      if (offer && command.startDate < offer.answeredOn)
-        return refuse('DATE_BEFORE_ACCEPTANCE');
+      if (command.startDate < earliestStart(facts))
+        return refuse(
+          offer ? 'DATE_BEFORE_ACCEPTANCE' : 'DATE_BEFORE_APPLICATION',
+        );
       if (blank(command.comment)) return refuse('COMMENT_REQUIRED');
       return accept({
         type: command.type,
@@ -302,9 +311,7 @@ export function probationActions(
     return grants.has('probation.fail.after_end') ? offered('fail', true) : [];
   };
   const correct = () =>
-    current &&
-    facts.acceptedOffer &&
-    current.startDate <= facts.acceptedOffer.answeredOn
+    current && current.startDate <= earliestStart(facts)
       ? []
       : simple('correct', 'probation.correct', true);
   return [
