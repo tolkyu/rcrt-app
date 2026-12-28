@@ -4278,5 +4278,383 @@
       "comment": "Потрібне уточнення"
     },
     "code": "STALE_STATE"
+  },
+  {
+    "operation": "listRejectionReasons",
+    "name": "the routing flow starts",
+    "as": "head_recruiter_gambling",
+    "status": 200,
+    "script": "flow-run-start",
+    "freshRateWindow": true
+  },
+  {
+    "operation": "createPosition",
+    "name": "throwaway position of the routing flow",
+    "as": "head_recruiter_gambling",
+    "body": "{\"verticalId\": \"642fca3c-ce33-4a80-a5e4-159390faf912\", \"name\": \"Тест API — routing {{flow_run}}\"}",
+    "status": 201,
+    "script": "flow-position"
+  },
+  {
+    "operation": "createVacancy",
+    "name": "publish the throwaway vacancy of Василь",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-routing-vacancy-a-{{flow_run}}"
+    },
+    "body": "{\"mode\": \"PUBLISH\", \"verticalId\": \"642fca3c-ce33-4a80-a5e4-159390faf912\", \"positionId\": \"{{flow_position}}\", \"title\": \"Тест API — routing a {{flow_run}}\", \"teamLeadId\": \"37211bf7-c7ef-4099-aa9d-d4fd3da8eb9d\"}",
+    "status": 201,
+    "script": "flow-vacancy-a"
+  },
+  {
+    "operation": "createVacancy",
+    "name": "publish the throwaway vacancy of Тарас",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-routing-vacancy-b-{{flow_run}}"
+    },
+    "body": "{\"mode\": \"PUBLISH\", \"verticalId\": \"642fca3c-ce33-4a80-a5e4-159390faf912\", \"positionId\": \"{{flow_position}}\", \"title\": \"Тест API — routing b {{flow_run}}\", \"teamLeadId\": \"0af103f8-11f3-45e0-a55e-68e6cd60ed4f\"}",
+    "status": 201,
+    "script": "flow-vacancy-b"
+  },
+  {
+    "operation": "setVacancyTeamLeadPriority",
+    "params": {
+      "vacancyId": "{{flow_vac_b}}"
+    },
+    "name": "Admin sets the vacancy priority override",
+    "as": "admin",
+    "body": "{\"priority\": 5, \"expectedVersion\": {{flow_vac_b_ver}}}",
+    "status": 200,
+    "script": "flow-vacancy-b"
+  },
+  {
+    "operation": "createCandidate",
+    "name": "throwaway candidate A of the routing flow",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-routing-candidate-a-{{flow_run}}"
+    },
+    "body": "{\"verticalId\": \"642fca3c-ce33-4a80-a5e4-159390faf912\", \"fullName\": \"Тест API — routing a {{flow_run}}\", \"email\": \"newman-routing-a-{{flow_run}}@fixture.test\"}",
+    "status": 201,
+    "script": "flow-candidate-a"
+  },
+  {
+    "operation": "previewRouting",
+    "name": "preview offers the first Team Lead of the throwaway group",
+    "as": "head_recruiter_gambling",
+    "query": {
+      "candidateId": "{{flow_cand_a}}",
+      "positionId": "{{flow_position}}"
+    },
+    "status": 200,
+    "script": "flow-choice"
+  },
+  {
+    "operation": "submitToPosition",
+    "name": "submit to the position creates the application",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-routing-position-{{flow_run}}"
+    },
+    "body": "{\"candidateId\": \"{{flow_cand_a}}\", \"positionId\": \"{{flow_position}}\", \"expectedVacancyId\": \"{{flow_choice}}\"}",
+    "status": 201,
+    "script": "flow-app-new"
+  },
+  {
+    "operation": "startScreening",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "name": "plan the screening (routing-position)",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-routing-position-screening-{{flow_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"scheduledAt\": \"2090-01-10T10:00:00+02:00\", \"meetUrl\": \"https://meet.google.com/abc-defg-hij\"}",
+    "status": 200,
+    "script": "flow-app-work"
+  },
+  {
+    "operation": "submitToTeamLead",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "name": "submit to the Team Lead (routing-position)",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-routing-position-submit-tl-{{flow_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"screeningNotes\": \"Перевірка API\", \"tlSummary\": \"Перевірка API\"}",
+    "status": 200,
+    "script": "flow-app-submitted"
+  },
+  {
+    "operation": "declineByTeamLead",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "name": "the Team Lead declines the position submission",
+    "as": "tl_vasyl",
+    "headers": {
+      "Idempotency-Key": "newman-routing-decline-a-{{flow_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"reasonCode\": \"TL_DECLINED_PROFILE\"}",
+    "status": 200,
+    "script": "flow-app-rejected"
+  },
+  {
+    "operation": "finalizeHandover",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "name": "finalize the hand-over after the window",
+    "as": "head_recruiter_gambling",
+    "body": "{}",
+    "status": 200,
+    "script": "flow-app-rejected",
+    "waitMs": 8000
+  },
+  {
+    "operation": "getCandidate",
+    "params": {
+      "candidateId": "{{flow_cand_a}}"
+    },
+    "name": "the card shows the routed successor",
+    "as": "head_recruiter_gambling",
+    "status": 200,
+    "script": "flow-successor"
+  },
+  {
+    "operation": "withdrawApplication",
+    "params": {
+      "applicationId": "{{flow_next}}"
+    },
+    "name": "withdraw the routed successor",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-routing-withdraw-a-{{flow_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_next_ver}}}",
+    "status": 200,
+    "script": "flow-next-withdrawn"
+  },
+  {
+    "operation": "reactivateApplication",
+    "params": {
+      "applicationId": "{{flow_next}}"
+    },
+    "name": "return the withdrawn application to work",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-routing-reactivate-{{flow_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_next_ver}}, \"vacancyId\": \"{{flow_vac_b}}\"}",
+    "status": 201,
+    "script": "flow-app"
+  },
+  {
+    "operation": "withdrawApplication",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "name": "withdraw the returned application",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-routing-withdraw-back-{{flow_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}}",
+    "status": 200,
+    "script": "flow-app-withdrawn"
+  },
+  {
+    "operation": "createCandidate",
+    "name": "throwaway candidate B of the routing flow",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-routing-candidate-b-{{flow_run}}"
+    },
+    "body": "{\"verticalId\": \"642fca3c-ce33-4a80-a5e4-159390faf912\", \"fullName\": \"Тест API — routing b {{flow_run}}\", \"email\": \"newman-routing-b-{{flow_run}}@fixture.test\"}",
+    "status": 201,
+    "script": "flow-candidate-b"
+  },
+  {
+    "operation": "createApplication",
+    "name": "add candidate B to the vacancy (routing)",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-routing-add-{{flow_run}}"
+    },
+    "body": "{\"candidateId\": \"{{flow_cand_b}}\", \"vacancyId\": \"{{flow_vac_a}}\"}",
+    "status": 201,
+    "script": "flow-app-new"
+  },
+  {
+    "operation": "startScreening",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "name": "plan the screening (routing)",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-routing-screening-{{flow_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"scheduledAt\": \"2090-01-10T10:00:00+02:00\", \"meetUrl\": \"https://meet.google.com/abc-defg-hij\"}",
+    "status": 200,
+    "script": "flow-app-work"
+  },
+  {
+    "operation": "submitToTeamLead",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "name": "submit to the Team Lead (routing)",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-routing-submit-tl-{{flow_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"screeningNotes\": \"Перевірка API\", \"tlSummary\": \"Перевірка API\"}",
+    "status": 200,
+    "script": "flow-app-submitted"
+  },
+  {
+    "operation": "declineByTeamLead",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "name": "the Team Lead declines the direct submission",
+    "as": "tl_vasyl",
+    "headers": {
+      "Idempotency-Key": "newman-routing-decline-b-{{flow_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"reasonCode\": \"TL_DECLINED_PROFILE\"}",
+    "status": 200,
+    "script": "flow-app-rejected"
+  },
+  {
+    "operation": "finalizeHandover",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "name": "finalize stores an offer for the direct submission",
+    "as": "head_recruiter_gambling",
+    "body": "{}",
+    "status": 200,
+    "script": "flow-app-rejected",
+    "waitMs": 8000
+  },
+  {
+    "operation": "listRoutingOptions",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "name": "the offer lists the next vacancy",
+    "as": "head_recruiter_gambling",
+    "status": 200,
+    "script": "flow-options"
+  },
+  {
+    "operation": "routeToNextTeamLead",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "name": "pass the candidate to the next Team Lead",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-routing-next-{{flow_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"vacancyId\": \"{{flow_vac_b}}\"}",
+    "status": 200,
+    "script": "flow-routed"
+  },
+  {
+    "operation": "withdrawApplication",
+    "params": {
+      "applicationId": "{{flow_next}}"
+    },
+    "name": "withdraw the passed application",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-routing-withdraw-next-{{flow_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_next_ver}}}",
+    "status": 200,
+    "script": "flow-next-withdrawn"
+  },
+  {
+    "operation": "getCandidate",
+    "params": {
+      "candidateId": "{{flow_cand_a}}"
+    },
+    "name": "the routing candidate A has no open application",
+    "as": "head_recruiter_gambling",
+    "status": 200,
+    "script": "flow-card-a"
+  },
+  {
+    "operation": "deleteCandidate",
+    "params": {
+      "candidateId": "{{flow_cand_a}}"
+    },
+    "name": "Admin removes the routing candidate A",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-routing-delete-a-{{flow_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_cand_a_ver}}, \"reason\": \"Тестовий запис\"}",
+    "status": 200
+  },
+  {
+    "operation": "getCandidate",
+    "params": {
+      "candidateId": "{{flow_cand_b}}"
+    },
+    "name": "the routing candidate B has no open application",
+    "as": "head_recruiter_gambling",
+    "status": 200,
+    "script": "flow-card-b"
+  },
+  {
+    "operation": "deleteCandidate",
+    "params": {
+      "candidateId": "{{flow_cand_b}}"
+    },
+    "name": "Admin removes the routing candidate B",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-routing-delete-b-{{flow_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_cand_b_ver}}, \"reason\": \"Тестовий запис\"}",
+    "status": 200
+  },
+  {
+    "operation": "changeVacancyStatus",
+    "params": {
+      "vacancyId": "{{flow_vac_a}}"
+    },
+    "name": "Admin cancels the routing vacancy A",
+    "as": "admin",
+    "body": "{\"action\": \"CANCEL\", \"reason\": \"Тест API {{flow_run}}\", \"expectedVersion\": {{flow_vac_a_ver}}}",
+    "status": 200
+  },
+  {
+    "operation": "changeVacancyStatus",
+    "params": {
+      "vacancyId": "{{flow_vac_b}}"
+    },
+    "name": "Admin cancels the routing vacancy B",
+    "as": "admin",
+    "body": "{\"action\": \"CANCEL\", \"reason\": \"Тест API {{flow_run}}\", \"expectedVersion\": {{flow_vac_b_ver}}}",
+    "status": 200
+  },
+  {
+    "operation": "patchPosition",
+    "params": {
+      "positionId": "{{flow_position}}"
+    },
+    "name": "the routing position is switched off",
+    "as": "admin",
+    "body": "{\"expectedVersion\": {{flow_position_ver}}, \"isActive\": false}",
+    "status": 200
   }
 ]

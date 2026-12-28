@@ -9,13 +9,14 @@ pm.test('newest first by public number', () => {
   pm.expect(numbers).to.deep.equal([...numbers].sort((a, b) => b - a));
   pm.expect(page.items[0].number).to.match(/^V-\d{4,}$/);
 });
-pm.collectionVariables.set('vacancy_gambling_id', page.items[0].id);
+const seeded = page.items.filter((v) => !v.title.startsWith('Тест API'));
+pm.collectionVariables.set('vacancy_gambling_id', seeded[0].id);
 pm.collectionVariables.set(
   'vacancy_gambling_vertical_id',
   page.items[0].vertical.id,
 );
 pm.collectionVariables.set(
   'vacancy_gambling_position_id',
-  page.items.find((v) => v.position).position.id,
+  seeded.find((v) => v.position).position.id,
 );
 pm.collectionVariables.set('vacancy_run', Date.now().toString(36));
