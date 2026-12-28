@@ -15,7 +15,7 @@ import {
 import { DEMO_USERS, demoId, seedDemo } from '../../server/db/seed/index';
 import { seedDemoVacancies } from '../../server/db/seed/vacancies';
 import { fixedClock } from '../../server/domain/clock';
-import { ForbiddenError, NotFoundError } from '../../server/http/errors';
+import { NotFoundError } from '../../server/http/errors';
 import {
   getCandidateCard,
   getCandidateHistory,
@@ -105,7 +105,7 @@ describe('stage entries on the card [HIST-02, D281, VIS-01, VIS-02]', () => {
     [TARAS, 'ihor-bondarenko', NotFoundError],
     [HR, 'andrii-melnyk', NotFoundError],
     [VASYL, 'andrii-melnyk', NotFoundError],
-    [FINANCE, 'ihor-bondarenko', ForbiddenError],
+    [FINANCE, 'ihor-bondarenko', NotFoundError],
   ])('%s gets nothing of %s', async (email, key, error) => {
     await expect(card(email, key)).rejects.toBeInstanceOf(error);
   });
@@ -149,12 +149,12 @@ describe('stage entries on the card [HIST-02, D281, VIS-01, VIS-02]', () => {
       });
     await adminDb()
       .update(schema.appUser)
-      .set({ isActive: false })
+      .set({ isActive: false, deactivatedAt: new Date(FIXED_CLOCK_ISO) })
       .where(eq(schema.appUser.id, userId(REC1)));
     const entries = await entriesOf(ADMIN, 'andrii-melnyk');
     await adminDb()
       .update(schema.appUser)
-      .set({ isActive: true })
+      .set({ isActive: true, deactivatedAt: null })
       .where(eq(schema.appUser.id, userId(REC1)));
     expect(entries).toEqual([
       expect.objectContaining({

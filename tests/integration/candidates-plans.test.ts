@@ -1007,7 +1007,6 @@ describe('C1-API-2 card and history at PERF-01 volume [ADR-021 gate: card < 100 
       };
       expect(statements.row.text).toContain('candidate_pkey');
       expect(statements.stages.text).toContain('entity_event_application_idx');
-      console.info(`${role} stage entries plan\n${statements.stages.text}`);
       expect(statements.applications.text).toMatch(
         /Index (?:Only )?Scan using application_\w+_idx|Bitmap Index Scan on application_\w+_idx/,
       );
