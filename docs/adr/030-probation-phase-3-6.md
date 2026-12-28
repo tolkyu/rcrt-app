@@ -555,9 +555,10 @@ Q-271 blocks the reopen part of S6; Q-272 and Q-273 block S13 and S15 texts only
 
 ## 16. Errata (slice S7)
 
-| Topic                      | As built                                                                                              |
-| -------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Event subject              | Every `probation.*` event has `subjectType = 'probation'` and `subjectId` = the probation row id.     |
-| Seeded `probation.started` | No `offerId`, `offerVersionNo`: seeded probations have no offer (`offer_id` null).                    |
-| `GET probation`            | Also answers `applicationVersion` for `expectedVersion`.                                              |
-| Vacancy rows               | A correlated probe on the unique index, not a join: the join became a sequential scan of `probation`. |
+| Topic                      | As built                                                                                                             |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Event subject              | Every `probation.*` event has `subjectType = 'probation'` and `subjectId` = the probation row id.                    |
+| Seeded `probation.started` | No `offerId`, `offerVersionNo`: seeded probations have no offer (`offer_id` null).                                   |
+| `GET probation`            | Also answers `applicationVersion` for `expectedVersion`.                                                             |
+| Vacancy rows               | A correlated probe on the unique index, not a join: the join became a sequential scan of `probation`.                |
+| `GET probation` (slice S8) | Also answers `plannedDays`, the length of the accepted offer: the first-day dialog shows the end date before saving. |

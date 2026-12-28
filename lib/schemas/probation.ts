@@ -10,6 +10,9 @@ export const probationViewSchema = z
     plannedFirstDay: z.iso.date().nullable().meta({
       description: 'Start date of the accepted offer.',
     }),
+    plannedDays: z.number().int().positive().nullable().meta({
+      description: 'Probation length of the accepted offer.',
+    }),
     probation: z
       .strictObject({
         status: z.enum(PROBATION_STATUSES),

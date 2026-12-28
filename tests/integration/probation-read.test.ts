@@ -145,6 +145,7 @@ describe('probation view readers [PROB-01, ADR-030 §7, §9]', () => {
     });
     expect(result).toMatchObject({
       plannedFirstDay: null,
+      plannedDays: null,
       reason: null,
       comment: null,
       actions: list,
@@ -268,6 +269,7 @@ describe('before the first day [PROB-01, D284]', () => {
     const result = await view(email, atOffer, '2026-11-20T08:00:00Z');
     expect(result).toMatchObject({
       plannedFirstDay: '2026-11-20',
+      plannedDays: expect.any(Number),
       probation: null,
       reason: null,
       comment: null,

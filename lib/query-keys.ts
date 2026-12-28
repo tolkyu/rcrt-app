@@ -145,6 +145,13 @@ export const queryKeys = {
       'offer',
       applicationId.toLowerCase(),
     ] as const,
+  candidateProbation: (candidateId: string, applicationId: string) =>
+    [
+      'candidate',
+      candidateId.toLowerCase(),
+      'probation',
+      applicationId.toLowerCase(),
+    ] as const,
   offerDraft: (candidateId: string, applicationId: string, mode: string) =>
     [
       'candidate',
