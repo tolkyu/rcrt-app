@@ -5,12 +5,17 @@ import {
   CalendarClock,
   CalendarPlus,
   CalendarX,
+  CircleAlert,
   CircleCheck,
   CircleX,
   ClipboardCheck,
   Clock,
+  FilePlus,
+  FileX,
+  MailCheck,
   Phone,
   Send,
+  SendHorizontal,
   UserCheck,
   UserPlus,
   type LucideIcon,
@@ -31,6 +36,7 @@ const TINT = {
   rejected: 'bg-stage-rejected-bg text-stage-rejected-fg',
   interview: 'bg-stage-interview-bg text-stage-interview-fg',
   polygraph: 'bg-stage-polygraph-bg text-stage-polygraph-fg',
+  offer: 'bg-stage-offer-bg text-stage-offer-fg',
 } as const;
 
 const POLYGRAPH_ICON = {
@@ -40,6 +46,13 @@ const POLYGRAPH_ICON = {
   POLYGRAPH_RESCHEDULE: CalendarX,
   POLYGRAPH_REVIEW: UserCheck,
   POLYGRAPH_AFTER_FAIL: CircleX,
+} as const;
+
+const OFFER_ICON = {
+  OFFER_CREATE: FilePlus,
+  OFFER_SEND: SendHorizontal,
+  OFFER_ANSWER: MailCheck,
+  OFFER_RENEW: FileX,
 } as const;
 
 const INTERVIEW_ICON = {
@@ -104,6 +117,13 @@ function look(item: TaskItem): { icon: LucideIcon; tint: string } {
       return { icon: AlarmClock, tint: TINT.rejected };
     case 'MENTION':
       return { icon: AtSign, tint: TINT.submitted };
+    case 'OFFER_ACCEPTED_ELSEWHERE':
+      return { icon: CircleAlert, tint: TINT.offer };
+    case 'OFFER_CREATE':
+    case 'OFFER_SEND':
+    case 'OFFER_ANSWER':
+    case 'OFFER_RENEW':
+      return { icon: OFFER_ICON[item.kind], tint: TINT.offer };
     case 'POLYGRAPH_ASSIGN':
     case 'POLYGRAPH_SCHEDULE':
     case 'POLYGRAPH_UPLOAD':

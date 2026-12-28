@@ -1,6 +1,6 @@
 # ADR-029: Phase 3.5 — Offer («Офер»)
 
-Status: **Accepted** (2026-12-28). Decisions D263 – D275 (PRD §14) answer Q-252 – Q-263. UI texts, the letter text, the company name, the logo and the signature title value wait for the owner. Stories: `docs/stories/phase-3-5.md`. Patterns: ADR-028.
+Status: **Accepted** (2026-12-28). Decisions D263 – D275 (PRD §14) answer Q-252 – Q-263. UI texts and audit labels are approved (D276); D277 gives the letter inputs: short letter text, signature title «Керівник HR», no company name, no logo. Stories: `docs/stories/phase-3-5.md`. Patterns: ADR-028.
 
 ## 1. Context: code on `main`
 
@@ -89,7 +89,7 @@ Status: **Accepted** (2026-12-28). Decisions D263 – D275 (PRD §14) answer Q-2
 | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | `id, name, body jsonb, company_name, signer_title, version, is_active, created_by, updated_by, [ts]` | UQ `lower(name)`; UQ `(is_active) where is_active`; migrations insert no row (D190) |
 
-`version` is the optimistic lock of the template screen. v1 has one active row. Old versions are not kept: each letter keeps its PDF.
+`company_name` is an optional field of the letter (D277): it may be empty, the column stays `NOT NULL`. `version` is the optimistic lock of the template screen. v1 has one active row. Old versions are not kept: each letter keeps its PDF.
 
 ### 4.3 Money and dates
 
@@ -318,7 +318,7 @@ Errata (slice B1): `POST …/offer/versions` takes `{expectedVersion, terms?}`; 
 | Font      | full static TTF of Noto Sans (OFL) regular, bold, italic, bold italic, committed with the licence; `outputFileTracingIncludes` for the three render routes (fonts and the library files that the build trace misses: hyphenation data, standard fonts); hyphenation callback returns the whole word, a word over 40 characters may break without a hyphen |
 | Test      | render with `і ї є ґ ’ ₴ €` and no-break spaces; extract text; no missing glyph                                                                                                                                                                                                                                                                           |
 | Fields    | `{{ПІБ кандидата}}`, посада, вертикаль, зарплата, валюта, брутто/нетто, період, дата виходу, випробувальний термін, додаткові умови, дата листа, дійсна до, ПІБ керівника HR, назва компанії                                                                                                                                                              |
-| Placement | logo (committed asset, optional) on top; signature block = `signer_title` + `signer_name`; no stamp                                                                                                                                                                                                                                                       |
+| Placement | no logo (D277); signature block = `signer_title` + `signer_name`; no stamp                                                                                                                                                                                                                                                                                |
 | Format    | `uk-UA` long dates and grouped money, built from the minor-unit string, no float                                                                                                                                                                                                                                                                          |
 | Safety    | the document tree maps to PDF primitives; values are text, never markup; no remote images or links fetched; unknown token refuses the save                                                                                                                                                                                                                |
 
@@ -335,11 +335,12 @@ Forming, in three steps so that no lock is held during the render:
 | Draft superseded               | keeps its file                                                                                                      |
 | Download                       | `offer.file.read`; `offer-{versionNo}.pdf`; `noopener noreferrer`                                                   |
 
-| Before the owner supplies   | Works                                                                                                   | Does not                                         |
-| --------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| Letter text, company name   | schema, drafts, renderer, template screen, preview, seed with a clearly marked test template, all tests | forming in production (`OFFER_TEMPLATE_MISSING`) |
-| Logo                        | everything; the letter has no logo                                                                      | —                                                |
-| Signature title, requisites | everything; typed into the template                                                                     | —                                                |
+| Owner input (D277) | Effect                                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------- |
+| Letter text        | goes into the template; without a template forming stays refused (`OFFER_TEMPLATE_MISSING`) |
+| Company name       | none; «Назва компанії» is optional                                                          |
+| Logo               | none; the letter has no logo                                                                |
+| Signature title    | «Керівник HR», typed into the template                                                      |
 
 ## 12. Expiry job `offer-expire`
 
@@ -425,7 +426,7 @@ No Admin tasks, no buttons, no amounts. The parallel task starts from the owner'
 | 5    | U1 → U2                        | card panel                                        |
 | 6    | Q1                             |                                                   |
 
-Security review: K0, P0, B2, B6, B7. Performance check: B7, B8, B8b, T1, U1. Audit labels and UI texts wait for approval (stories §5).
+Security review: K0, P0, B2, B6, B7. Performance check: B7, B8, B8b, T1, U1. Audit labels and UI texts are approved (D276, stories §5).
 
 ## 17. Consequences
 
