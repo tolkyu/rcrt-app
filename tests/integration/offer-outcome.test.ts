@@ -155,6 +155,27 @@ describe.each(answers)('%s [OFFER-03, D272]', (_name, answer, status, type) => {
     expect(text).toContain('offer_changed');
   });
 
+  it('is not found for a deleted candidate, also on a replay', async () => {
+    const id = await w.seed('SENT');
+    const key = randomUUID();
+    await answer('hr', id, { key });
+    await w.deleteCandidate();
+    await expect(answer('hr', id, { key })).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+    await expect(answer('hr', id, { version: 2 })).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+  });
+
+  it('refuses the offer of another application', async () => {
+    await w.seed('SENT');
+    const foreign = await w.foreignOffer();
+    await expect(answer('headHr', foreign)).rejects.toEqual(
+      new ConflictError('STALE_STATE'),
+    );
+  });
+
   it('refuses another version id, a stale version and another stage', async () => {
     const id = await w.seed('SENT');
     await expect(answer('headHr', randomUUID())).rejects.toEqual(
@@ -203,6 +224,18 @@ describe.each(answers)('%s [OFFER-03, D272]', (_name, answer, status, type) => {
 });
 
 describe('accept [D182, D270]', () => {
+  it('refuses the same key with another date', async () => {
+    const id = await w.seed('SENT');
+    const key = randomUUID();
+    await accept('hr', id, { key, date: '2026-12-01' });
+    await expect(accept('hr', id, { key, date: '2026-12-02' })).rejects.toEqual(
+      new ConflictError('IDEMPOTENCY_KEY_REUSED'),
+    );
+    expect(await w.offers()).toMatchObject([
+      { confirmedStartDate: '2026-12-01' },
+    ]);
+  });
+
   it('stores the confirmed date, takes a place and clears the tasks', async () => {
     const id = await w.seed('SENT');
     const before = await w.committedCount();
@@ -258,6 +291,16 @@ describe('accept [D182, D270]', () => {
 });
 
 describe('decline [D272]', () => {
+  it('refuses the same key with another comment', async () => {
+    const id = await w.seed('SENT');
+    const key = randomUUID();
+    await decline('hr', id, { key, comment: 'Перший' });
+    await expect(decline('hr', id, { key, comment: 'Другий' })).rejects.toEqual(
+      new ConflictError('IDEMPOTENCY_KEY_REUSED'),
+    );
+    expect(await w.offers()).toMatchObject([{ declineComment: 'Перший' }]);
+  });
+
   it.each(['OPEN', 'ON_HOLD', 'FILLED', 'CANCELLED'])(
     'works on a %s vacancy, takes no place and asks for a new version',
     async (vacancyStatus) => {

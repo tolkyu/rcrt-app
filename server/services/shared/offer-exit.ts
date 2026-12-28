@@ -47,6 +47,7 @@ export async function exitOffers(
             offerId,
             versionNo,
             wasSent: offer.sentAt !== null,
+            commented: write.comment !== null,
           },
     );
   }

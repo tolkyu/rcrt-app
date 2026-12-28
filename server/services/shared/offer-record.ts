@@ -33,7 +33,11 @@ export type OfferRecord = {
       readonly type: 'letter_prepared' | 'sent' | 'accepted' | 'declined';
     }
   | { readonly type: 'expired' }
-  | { readonly type: 'superseded'; readonly wasSent: boolean }
+  | {
+      readonly type: 'superseded';
+      readonly wasSent: boolean;
+      readonly commented: boolean;
+    }
 );
 
 export function assertOfferApplied(applied: boolean): void {
@@ -155,6 +159,9 @@ export async function recordOfferWrite(
       versionNo,
       fields: [
         ...('fields' in record ? record.fields : AUDITED_FIELDS[record.type]),
+        ...(record.type === 'superseded' && record.commented
+          ? ['superseded_comment']
+          : []),
       ],
     },
   });

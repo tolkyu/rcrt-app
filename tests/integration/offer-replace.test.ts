@@ -66,7 +66,7 @@ describe.each(['SENT', 'ACCEPTED'] as const)(
       },
     );
 
-    it.each(['head', 'owner', 'sourcer', 'lead', 'hr'] as const)(
+    it.each(['head', 'owner', 'sourcer', 'lead', 'hr', 'mixed'] as const)(
       'is forbidden for %s',
       async (actor) => {
         await w.seed(state);
@@ -86,6 +86,18 @@ describe.each(['SENT', 'ACCEPTED'] as const)(
         ).rejects.toBeInstanceOf(NotFoundError);
       },
     );
+
+    it('names the comment in the audit only when it is stored', async () => {
+      await w.seed(state);
+      await replace('headHr', { comment: COMMENT });
+      const [audit] = await w.db.admin<{ details: { fields: string[] } }[]>`
+        select details from app.audit_log
+        where action = 'offer.superseded' order by id desc limit 1`;
+      expect(audit!.details.fields.includes('superseded_comment')).toBe(
+        state === 'ACCEPTED',
+      );
+      expect(JSON.stringify(audit)).not.toContain(COMMENT);
+    });
 
     it('writes once on a replay and keeps comment and salary out of the trail', async () => {
       await w.seed(state);

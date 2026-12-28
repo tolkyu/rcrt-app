@@ -7,6 +7,7 @@ import {
   NotFoundError,
 } from '../../server/http/errors';
 import { rejectApplication } from '../../server/services/application-close';
+import { editOfferDraft } from '../../server/services/offer-draft';
 import { markOfferVersionSent } from '../../server/services/offer-sent';
 import { OFFER_SECRETS } from '../support/offer-exit-world';
 import {
@@ -51,14 +52,19 @@ describe('mark sent [OFFER-02, D263, D209]', () => {
     expect(w.recipients(event!.payload)).toEqual(['lead', 'owner']);
   });
 
-  it.each(['head', 'owner', 'sourcer', 'lead', 'hr', 'foreignHr'] as const)(
-    'is forbidden for %s',
-    async (actor) => {
-      const id = await w.seedFormed();
-      await expect(send(actor, id)).rejects.toBeInstanceOf(ForbiddenError);
-      expect(await w.offers()).toMatchObject([{ status: 'DRAFT' }]);
-    },
-  );
+  it.each([
+    'head',
+    'owner',
+    'sourcer',
+    'lead',
+    'hr',
+    'foreignHr',
+    'mixed',
+  ] as const)('is forbidden for %s', async (actor) => {
+    const id = await w.seedFormed();
+    await expect(send(actor, id)).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await w.offers()).toMatchObject([{ status: 'DRAFT' }]);
+  });
 
   it.each(['finance', 'foreignHeadHr'] as const)(
     'is not found for %s',
@@ -141,6 +147,70 @@ describe('mark sent [OFFER-02, D263, D209]', () => {
     await expect(send('headHr', id)).rejects.toBeInstanceOf(
       InvalidTransitionError,
     );
+  });
+
+  it('refuses the same key with another version id', async () => {
+    const id = await w.seedFormed();
+    const key = randomUUID();
+    await send('headHr', id, { key });
+    await expect(send('headHr', randomUUID(), { key })).rejects.toEqual(
+      new ConflictError('IDEMPOTENCY_KEY_REUSED'),
+    );
+  });
+
+  it('is not found for a deleted candidate, also on a replay', async () => {
+    const id = await w.seedFormed();
+    const key = randomUUID();
+    await send('headHr', id, { key });
+    await w.deleteCandidate();
+    await expect(send('headHr', id, { key })).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+    await expect(send('headHr', id, { version: 2 })).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+  });
+
+  it('refuses the offer of another application', async () => {
+    await w.seedFormed();
+    const foreign = await w.foreignOffer();
+    await expect(send('headHr', foreign)).rejects.toEqual(
+      new ConflictError('STALE_STATE'),
+    );
+  });
+
+  it('lets one of marking and editing the draft win', async () => {
+    for (let round = 0; round < 5; round++) {
+      await w.reset();
+      const id = await w.seedFormed();
+      const [marked] = await w.oneWinner([
+        markOfferVersionSent(
+          w.pooled('headHr'),
+          w.app.id,
+          { expectedVersion: 1, offerId: id },
+          randomUUID(),
+        ),
+        editOfferDraft(
+          w.pooled('admin'),
+          w.app.id,
+          {
+            expectedVersion: 1,
+            offerId: id,
+            terms: {
+              amountMinor: '111000',
+              currency: 'USD',
+              grossNet: 'NET',
+              period: 'MONTH',
+              startDate: '2026-12-01',
+              probationDays: 90,
+            },
+          },
+          randomUUID(),
+        ),
+      ]);
+      expect((await w.offers())[0]!.status).toBe(marked ? 'SENT' : 'DRAFT');
+      expect(await w.events()).toHaveLength(1);
+    }
   });
 
   it('lets one of marking and rejecting win', async () => {
