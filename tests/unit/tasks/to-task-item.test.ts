@@ -16,6 +16,7 @@ const row = (overrides: Partial<TaskRow>): TaskRow => ({
   person_name: null,
   meet_missing: null,
   summary: null,
+  days_left: null,
   total: 1,
   ...overrides,
 });
@@ -47,6 +48,15 @@ describe('toTaskItem [UI-01]', () => {
     [{ kind: 'START_SCREENING' }, { kind: 'START_SCREENING' }],
     [{ kind: 'CHOOSE_NEXT_TL' }, { kind: 'CHOOSE_NEXT_TL' }],
     [{ kind: 'MENTION' }, { kind: 'MENTION' }],
+    [{ kind: 'PROBATION_FIRST_DAY' }, { kind: 'PROBATION_FIRST_DAY' }],
+    [
+      { kind: 'PROBATION_OVERDUE', overdue: true },
+      { kind: 'PROBATION_OVERDUE', overdue: true },
+    ],
+    [
+      { kind: 'PROBATION_ENDING', days_left: 0 },
+      { kind: 'PROBATION_ENDING', daysLeft: 0 },
+    ],
     [
       { kind: 'OFFER_ACCEPTED_ELSEWHERE' },
       { kind: 'OFFER_ACCEPTED_ELSEWHERE' },

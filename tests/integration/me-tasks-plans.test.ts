@@ -34,6 +34,7 @@ const SCANNED_BY_INDEX = [
   'comment_mention',
   'polygraph',
   'offer',
+  'probation',
 ];
 let db: Awaited<ReturnType<typeof createTemporaryDatabase>>;
 let captured: { query: string; params: unknown[] } | null = null;
@@ -52,7 +53,7 @@ async function seedOffers() {
       'Олена Тестова', ${fix.userId}, now(), '2026-12-20', 5, '2026-12-25',
       '2026-12-25T22:00:00Z', ${fix.userId}, now(),
       case when a.status = 'ACCEPTED' then now() end,
-      case when a.status = 'ACCEPTED' then date '2026-12-28' end,
+      case when a.status = 'ACCEPTED' then date '2026-12-21' end,
       case when a.status in ('ACCEPTED', 'DECLINED') then date '2026-12-21' end,
       case when a.status = 'DECLINED' then now() end,
       case when a.status = 'DECLINED' then 'OFFER_DECLINED_BY_CANDIDATE' end
@@ -98,6 +99,7 @@ beforeAll(async () => {
     where p.id = pick.id`;
   await seedOffers();
   await db.admin`vacuum (analyze) app.offer`;
+  await db.admin`vacuum (analyze) app.probation`;
   await db.admin`vacuum (analyze) app.polygraph`;
   await db.admin`vacuum (analyze) app.comment`;
   await db.admin`vacuum (analyze) app.comment_mention`;
@@ -242,6 +244,14 @@ describe('my tasks plan at PERF-01 volume [UI-01, PIPE-09, PERF-02]', () => {
       if (subject.role === 'HR' || subject.role === 'HEAD_HR')
         expect(nodes.map((node) => node['Index Name'])).toContain(
           'offer_application_version_uq',
+        );
+      if (['TEAM_LEAD', 'RECRUITER', 'HEAD_HR'].includes(subject.role))
+        expect(nodes.map((node) => node['Index Name'])).toContain(
+          'probation_active_end_idx',
+        );
+      if (subject.role === 'HR' || subject.role === 'HEAD_HR')
+        expect(nodes.map((node) => node['Index Name'])).toContain(
+          'offer_one_accepted_uq',
         );
       if (subject.role === 'RECRUITER') {
         for (const index of [

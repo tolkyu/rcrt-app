@@ -561,3 +561,12 @@ Q-271 blocks the reopen part of S6; Q-272 and Q-273 block S13 and S15 texts only
 | Seeded `probation.started` | No `offerId`, `offerVersionNo`: seeded probations have no offer (`offer_id` null).                    |
 | `GET probation`            | Also answers `applicationVersion` for `expectedVersion`.                                              |
 | Vacancy rows               | A correlated probe on the unique index, not a join: the join became a sequential scan of `probation`. |
+
+## 17. Errata (slice S11)
+
+| Topic                 | As built                                                                                                            |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Ending, overdue arms  | Also require stage `PROBATION` and a vacancy that is not deleted.                                                   |
+| First-day offer probe | Lateral probe of the `ACCEPTED` offer: a plain join gave a sequential scan of `offer`.                              |
+| Row texts             | D289 card texts: «Планований перший день: {date}», «Залишилось {n} дн.», «Останній день», «Випробування до {date}». |
+| Card link             | `?app=` only. The probation card block (S8) has no scroll anchor yet.                                               |
