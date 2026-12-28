@@ -302,6 +302,18 @@ function CandidateCardBody({
   useEffect(() => {
     if (!outdated) outdatedCards.delete(candidateId);
   });
+  const wasOutdated = useRef(outdated);
+  useEffect(() => {
+    if (
+      wasOutdated.current &&
+      !outdated &&
+      document.activeElement === document.body
+    )
+      root.current
+        ?.querySelector<HTMLElement>('[data-pipeline-status]')
+        ?.focus({ preventScroll: true });
+    wasOutdated.current = outdated;
+  }, [outdated]);
   useInfiniteQuery({
     ...historyOptions,
     enabled: access.enabled,

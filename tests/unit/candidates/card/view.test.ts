@@ -1920,6 +1920,30 @@ it.each([
   },
   20_000,
 );
+it('moves focus to the stage status when the fresh card removes the focused action [PIPE-02, D196]', async () => {
+  const app = application(1, 'IN_WORK', 'V-0001');
+  cards.set(ID, ok(buildCard(ID, NAME, [{ ...app, canWithdraw: true }])));
+  mount();
+  await ready(NAME);
+  const button = await screen.findByRole('button', {
+    name: copy.close.withdraw,
+  });
+  button.focus();
+  cards.set(ID, () => 'hold');
+  act(() => refreshApplicationCaches(client, ID, VACANCY));
+  await waitFor(() => expect(heldCards).toHaveLength(1));
+  expect(document.activeElement).toBe(button);
+  const fresh = { ...app, version: 2, canWithdraw: false };
+  await act(async () =>
+    heldCards.splice(0)[0]?.resolve(json(buildCard(ID, NAME, [fresh]))),
+  );
+  await waitFor(() => expect(button.isConnected).toBe(false));
+  await waitFor(() =>
+    expect(document.activeElement?.hasAttribute('data-pipeline-status')).toBe(
+      true,
+    ),
+  );
+});
 it.each(['an older cached card', 'no cached card'])(
   'keeps actions live when a write elsewhere is followed by hydration over %s [PIPE-02]',
   async (start) => {

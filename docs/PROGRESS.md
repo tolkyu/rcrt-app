@@ -9,8 +9,8 @@
 - QA in the browser with a held card read: submit, reject, withdraw, stale state, polygraph take, schedule and result ignore mouse, touch, Enter, Space, ArrowDown, the more menu and the phone sticky bar, and send no request. Reads of 0 and 120 ms never dim; a 700 ms read dims after about 300 ms. Retry block passed at 320 and 390 px. A dialog with a failed write stays usable. A board write followed by the card gives live buttons.
 - Added E2E: `candidates-pipeline.spec.ts` holds the card read.
 - Gap: the blocked buttons are not announced as disabled to screen readers (the wrapper has `aria-busy` only). Header card actions are not blocked.
-- Open (Low): after a stale-state dialog closes during a slow read, focus returns to the old button; when the read ends the button goes and focus falls to the page body.
-- Open (Low, older code): a client clock more than about 24 days behind makes the live-update session delay overflow the timer limit, and the page asks `/auth/realtime` in a loop. Seen only with the frozen test clock.
+- Fixed after QA: when the fresh card removes the focused button, focus moves to the stage status (unit test).
+- Fixed after QA (older code): the live-update session is refreshed at most one hour later, so a client clock far behind no longer calls `/auth/realtime` in a loop (unit test).
 
 ## 2026-12-28 — Refused characters in reasons and comments; position toggle focus [D113]
 
