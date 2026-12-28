@@ -291,6 +291,36 @@ describe('interview on the board [PIPE-08, RESCH-01..05]', () => {
   });
 });
 
+describe('offer chip [HIST-02, D278]', () => {
+  const t = messages.applications.offer.board;
+  const at = (stage: BoardCard['stage'], offerState: BoardCard['offerState']) =>
+    show({
+      column: column({ stage, items: [card({ stage, offerState })] }),
+    });
+  const chip = () =>
+    document.querySelector('[data-board-interview]')?.textContent;
+
+  it.each([
+    ['NONE', 'Немає оферу'],
+    ['PREPARING', t.PREPARING],
+    ['DRAFT', t.DRAFT],
+    ['SENT', 'Чекаємо відповідь'],
+    ['ACCEPTED', t.ACCEPTED],
+    ['DECLINED', t.DECLINED],
+    ['EXPIRED', 'Термін минув'],
+    ['SUPERSEDED', 'Немає оферу'],
+  ] as const)('shows %s', (state, text) => {
+    at('OFFER', { state });
+    expect(chip()).toBe(text);
+    expect(screen.getByRole('link').getAttribute('aria-label')).toContain(text);
+  });
+
+  it('shows no chip off the offer stage', () => {
+    at('PROBATION', { state: 'ACCEPTED' });
+    expect(chip()).toBeUndefined();
+  });
+});
+
 describe('polygraph chip [POLY-05, D242, D258]', () => {
   const t = messages.applications.polygraph;
   const scheduledAt = '2026-12-07T10:00:00.000Z';

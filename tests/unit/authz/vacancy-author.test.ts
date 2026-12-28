@@ -353,6 +353,7 @@ function sources(dir: string): string[] {
 const VACANCY_TABLE_MODULES = [
   'server/authz/vacancy-scope.ts',
   'server/db/seed/candidates.ts',
+  'server/db/seed/offer-demo.ts',
   'server/db/seed/perf.ts',
   'server/db/seed/polygraph-demo.ts',
   'server/db/seed/vacancies.ts',

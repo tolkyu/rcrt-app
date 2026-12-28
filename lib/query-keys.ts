@@ -138,6 +138,21 @@ export const queryKeys = {
       'polygraph',
       applicationId.toLowerCase(),
     ] as const,
+  candidateOffer: (candidateId: string, applicationId: string) =>
+    [
+      'candidate',
+      candidateId.toLowerCase(),
+      'offer',
+      applicationId.toLowerCase(),
+    ] as const,
+  offerDraft: (candidateId: string, applicationId: string, mode: string) =>
+    [
+      'candidate',
+      candidateId.toLowerCase(),
+      'offer-draft',
+      applicationId.toLowerCase(),
+      mode,
+    ] as const,
   interviewDraft: (applicationId: string, kind: string) =>
     ['interview-draft', applicationId, kind] as const,
   candidateHistory: (id: string, filter: HistoryFilter) =>
@@ -155,6 +170,7 @@ export const queryKeys = {
   candidatePhoto: (id: string, fileId: string) =>
     ['candidatePhoto', id.toLowerCase(), fileId] as const,
   polygraphLocations: () => ['polygraph-locations'] as const,
+  settingsOfferTemplate: () => ['settings', 'offer-template'] as const,
   settingsPolygraphLocations: () =>
     ['settings', 'polygraph-locations'] as const,
   settingsVerticals: () => ['settings', 'verticals'] as const,

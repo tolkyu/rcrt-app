@@ -227,7 +227,7 @@ describe('My tasks block [STORY-UI-01-3, D196]', () => {
         `${title}Кандидат 1 · Медіабаєр — Facebook`,
       );
       expect(screen.getByRole('link').getAttribute('href')).toBe(
-        '/candidates/11111111-0000-4000-8000-000000000001?app=00000000-0000-4000-8000-000000000001',
+        '/candidates/11111111-0000-4000-8000-000000000001?app=00000000-0000-4000-8000-000000000001#offer',
       );
       expect(screen.queryByRole('button')).toBeNull();
     },

@@ -8,7 +8,13 @@ import {
   unknownOfferTokens,
   type OfferTemplateField,
   type OfferTemplateValues,
+  usesOfferField,
 } from '@/lib/offer-template';
+import {
+  DEFAULT_OFFER_BODY,
+  DEFAULT_OFFER_SIGNER_TITLE,
+} from '@/lib/offer-template-default';
+import { richTextDocSchema } from '@/lib/schemas/rich-text';
 import type { RichTextDoc } from '@/lib/schemas/rich-text';
 
 const fields = Object.keys(OFFER_TEMPLATE_FIELDS) as OfferTemplateField[];
@@ -99,9 +105,9 @@ describe('offer template tokens', () => {
   });
 
   it('drops a node left empty by a missing optional value', () => {
-    const out = fillOfferTemplate(paragraph('{{додаткові умови}}'), {
+    const out = fillOfferTemplate(paragraph('{{дата листа}}'), {
       ...values,
-      additionalTerms: '',
+      letterDate: '',
     });
     expect(out.content[0]).toEqual({ type: 'paragraph', content: [] });
   });
@@ -167,5 +173,61 @@ describe('offer template field limit', () => {
     expect(hasTooManyOfferFields(doc)).toBe(false);
     doc.content.push(...paragraph(token).content);
     expect(hasTooManyOfferFields(doc)).toBe(true);
+  });
+});
+
+describe('blank additional terms leave no gap [OFFER-02]', () => {
+  const token = offerTemplateToken('additionalTerms');
+  const text = (value: string) => ({
+    type: 'paragraph' as const,
+    content: [{ type: 'text' as const, text: value }],
+  });
+  const doc: RichTextDoc = {
+    type: 'doc',
+    content: [
+      text('до'),
+      text(` ${token} `),
+      {
+        type: 'bulletList',
+        content: [{ type: 'listItem', content: [text(token)] }],
+      },
+      text(`Умови: ${token}`),
+      {
+        type: 'bulletList',
+        content: [
+          { type: 'listItem', content: [text('пункт')] },
+          { type: 'listItem', content: [text(token)] },
+        ],
+      },
+    ],
+  };
+  const blank = { ...values, additionalTerms: ' ' };
+
+  it('drops paragraphs, list items and lists that hold only the empty field', () => {
+    expect(fillOfferTemplate(doc, blank).content).toEqual([
+      text('до'),
+      text('Умови:  '),
+      {
+        type: 'bulletList',
+        content: [{ type: 'listItem', content: [text('пункт')] }],
+      },
+    ]);
+  });
+
+  it('keeps every block when the terms have a value', () => {
+    expect(fillOfferTemplate(doc, values).content).toHaveLength(5);
+  });
+});
+
+describe('approved default letter [OFFER-02]', () => {
+  it('is a savable document with known fields and no company name', () => {
+    expect(richTextDocSchema.parse(DEFAULT_OFFER_BODY)).toEqual(
+      DEFAULT_OFFER_BODY,
+    );
+    expect(unknownOfferTokens(DEFAULT_OFFER_BODY)).toEqual([]);
+    expect(hasTooManyOfferFields(DEFAULT_OFFER_BODY)).toBe(false);
+    expect(usesOfferField(DEFAULT_OFFER_BODY, 'companyName')).toBe(false);
+    expect(usesOfferField(DEFAULT_OFFER_BODY, 'additionalTerms')).toBe(true);
+    expect(DEFAULT_OFFER_SIGNER_TITLE).toBe('Керівник HR');
   });
 });

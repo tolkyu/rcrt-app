@@ -152,7 +152,8 @@ const form = (
     storage,
   );
 
-const preview = (user: User) => previewOfferLetter(as(user), app.id);
+const preview = (user: User, signerId?: string) =>
+  previewOfferLetter(as(user), app.id, signerId);
 
 const fileUrl = (
   user: User,
@@ -696,6 +697,31 @@ describe('preview [OFFER-02, D264]', () => {
   it.each(fileStrangers)('is not found for %s', async (actor) => {
     await seedOffer('DRAFT');
     await expect(preview(users[actor])).rejects.toBeInstanceOf(NotFoundError);
+    expect(await audits()).toEqual([]);
+  });
+
+  it('prints the signer an Admin picked', async () => {
+    await seedOffer('DRAFT');
+    const [chosen] = await db.admin<{ name: string }[]>`
+      select full_name as name from app.app_user
+      where id = ${users.secondHeadHr.id}`;
+    const pdf = readPdf(
+      Buffer.from(await preview(users.admin, users.secondHeadHr.id)),
+    );
+    expect(pdf.text.replace(/\s/g, '')).toContain(
+      chosen!.name.replace(/\s/g, ''),
+    );
+  });
+
+  it.each([
+    ['headHr', 'secondHeadHr'],
+    ['hr', 'headHr'],
+    ['admin', 'hr'],
+  ] as const)('refuses %s the signer %s', async (actor, signer) => {
+    await seedOffer('DRAFT');
+    await expect(preview(users[actor], users[signer].id)).rejects.toEqual(
+      new ValidationError([{ path: 'body.signerId', code: 'not_eligible' }]),
+    );
     expect(await audits()).toEqual([]);
   });
 

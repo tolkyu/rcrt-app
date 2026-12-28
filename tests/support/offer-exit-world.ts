@@ -46,7 +46,7 @@ export interface OfferSeed {
   readonly now: Date;
 }
 
-async function formLetter(
+export async function formLetter(
   db: DbExecutor,
   seed: OfferSeed,
   offerId: string,

@@ -19,6 +19,7 @@ import type { CandidateMessageChange } from '@/lib/candidate-message';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
 import type { Me } from '@/lib/schemas/me';
 import { cn } from '@/lib/utils';
+import { offerPlaceholderClass } from '@/components/offer/offer-placeholder';
 import { CandidateCloseActions } from './candidate-close-actions';
 import { LazyPart } from './lazy-part';
 import type { RoutingActions } from './candidate-pipeline-routing';
@@ -71,6 +72,14 @@ const NoShowPolygraph = createNoShowPolygraph();
 const createPolygraphMessage = () =>
   lazy(() => import('./polygraph/candidate-polygraph-message'));
 const PolygraphCancellationMessage = createPolygraphMessage();
+
+const createOfferCancellationMessage = () =>
+  lazy(() => import('@/components/offer/offer-cancellation-message'));
+const OfferCancellationMessage = createOfferCancellationMessage();
+
+const createOfferBlock = () =>
+  lazy(() => import('@/components/offer/candidate-offer'));
+const OfferBlock = createOfferBlock();
 
 type Application = CandidateCard['applications'][number];
 
@@ -683,9 +692,11 @@ export function CandidatePipelinePanel({
   access,
   candidateName,
   polygraphCancellation,
+  offerCancellation,
   ...props
 }: Parameters<typeof PipelineActions>[0] & {
   polygraphCancellation?: { scheduledAt: string } | undefined;
+  offerCancellation?: { letterDate: string } | undefined;
   telegram?: string | null | undefined;
   access?: PolygraphAccess;
   candidateName?: string;
@@ -894,6 +905,33 @@ export function CandidatePipelinePanel({
           )}
         </LazyPart>
       )}
+      {application.offerState && access && (
+        <LazyPart
+          key={`offer-${application.id}`}
+          initial={OfferBlock}
+          create={createOfferBlock}
+          fallback={
+            <span
+              aria-hidden="true"
+              className={offerPlaceholderClass(application.offerState.state)}
+            />
+          }
+        >
+          {(Part) => (
+            <Part
+              candidateId={props.candidateId}
+              applicationId={application.id}
+              vacancyId={application.vacancy.id}
+              verticalId={application.verticalId ?? ''}
+              candidateName={candidateName ?? t('title')}
+              telegram={telegram}
+              state={application.offerState!.state}
+              grants={props.grants}
+              access={access}
+            />
+          )}
+        </LazyPart>
+      )}
       {application.polygraph && access && (
         <LazyPart
           key={application.id}
@@ -929,6 +967,19 @@ export function CandidatePipelinePanel({
                 scheduledAt: polygraphCancellation.scheduledAt,
               }}
               telegram={telegram}
+            />
+          )}
+        </LazyPart>
+      )}
+      {offerCancellation && (
+        <LazyPart
+          initial={OfferCancellationMessage}
+          create={createOfferCancellationMessage}
+        >
+          {(Part) => (
+            <Part
+              letterDate={offerCancellation.letterDate}
+              telegram={telegram ?? null}
             />
           )}
         </LazyPart>

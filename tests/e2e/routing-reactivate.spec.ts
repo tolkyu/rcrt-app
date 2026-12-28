@@ -2,6 +2,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import messages from '../../messages/uk.json' with { type: 'json' };
 import type { CandidateCard } from '../../lib/schemas/candidate-card';
 import { demoVacancyId } from '../../server/db/seed/vacancies';
+import { resetRateLimits } from '../support/candidate-db';
 import { sessionFile, type E2EUser } from '../support/e2e-session';
 import { openHydrated } from '../support/hydration';
 import {
@@ -35,8 +36,9 @@ const submit = messages.applications.submitPosition;
 
 const seeded: Seeded[] = [];
 
-test.beforeEach(() => {
+test.beforeEach(async () => {
   test.setTimeout(300_000);
+  await resetRateLimits();
 });
 test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: 'ignoreErrors' });

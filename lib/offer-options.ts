@@ -14,6 +14,8 @@ export const OFFER_VIEW_STATES = [
   'PREPARING',
 ] as const;
 
+export const OFFER_BLOCK_REASONS = ['NO_HEAD_HR', 'VACANCY_NOT_OPEN'] as const;
+
 export const OFFER_SUPERSEDED_CAUSES = [
   'NEW_VERSION',
   'CLOSED',

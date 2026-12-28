@@ -16,13 +16,15 @@ import { multilineReason, multilineText } from './reason';
 import { uuid } from './uuid';
 import { expectedVersion } from './vacancy';
 
-export const line = (max: number) =>
+const collapsedText = () =>
   z
     .string()
     .refine(hasOnlyVisibleChars, 'invalid_chars')
-    .overwrite((value) => value.normalize('NFC').replace(/\s+/g, ' ').trim())
-    .min(1)
-    .max(max);
+    .overwrite((value) => value.normalize('NFC').replace(/\s+/g, ' ').trim());
+
+export const line = (max: number) => collapsedText().min(1).max(max);
+
+export const optionalLine = (max: number) => collapsedText().max(max);
 
 export const assignPolygraphSchema = z
   .strictObject({

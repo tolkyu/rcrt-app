@@ -13,6 +13,7 @@ export const API_USERS: Record<
     email: 'head.recruiter.gambling@demo',
     totp: false,
   },
+  recruiter_gambling: { email: 'recruiter1.gambling@demo', totp: false },
   recruiter_crypto: { email: 'recruiter.crypto@demo', totp: false },
   hr: { email: 'hr@demo', totp: false },
   head_hr: { email: 'head.hr@demo', totp: false },

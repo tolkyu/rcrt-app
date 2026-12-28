@@ -93,6 +93,11 @@ const isDated = (
 ): kind is (typeof DATED_KINDS)[number] =>
   (DATED_KINDS as readonly string[]).includes(kind);
 
+const anchorOf = (kind: TaskItem['kind']) => {
+  if (kind === 'MENTION') return '&tab=comments';
+  return Object.hasOwn(OFFER_ICON, kind) ? '#offer' : '';
+};
+
 function look(item: TaskItem): { icon: LucideIcon; tint: string } {
   switch (item.kind) {
     case 'TL_DECISION':
@@ -210,7 +215,7 @@ export function MyTaskRow({
   return (
     <li>
       <Link
-        href={`/candidates/${item.candidateId}?app=${item.applicationId}${item.kind === 'MENTION' ? '&tab=comments' : ''}`}
+        href={`/candidates/${item.candidateId}?app=${item.applicationId}${anchorOf(item.kind)}`}
         className="hover:bg-surface-muted focus-visible:outline-ring flex min-h-14 flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-3 transition-colors duration-120 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
       >
         <span

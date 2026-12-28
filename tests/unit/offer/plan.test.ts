@@ -250,6 +250,25 @@ describe('offer plan inputs and writes', () => {
     expect(outcome(plan([draft], mark))).toEqual(expected);
   });
 
+  it.each([
+    ['2027-02-10T09:00:00Z', 'OFFER_LETTER_NOT_DUE'],
+    ['2027-02-10T21:59:59.999Z', 'OFFER_LETTER_NOT_DUE'],
+    ['2027-02-10T22:00:00Z', ['sent']],
+    ['2027-02-11T09:00:00Z', ['sent']],
+  ])('marks a letter dated 2027-02-11 at %s', (at, expected) => {
+    const draft = offer('DRAFT', { term: term('2027-02-11') });
+    const facts = {
+      stage: 'OFFER',
+      vacancyStatus: 'OPEN',
+      vacancyDeleted: false,
+      verticalHasHeadHr: true,
+    } as const;
+    const planned = offerPlan([draft], mark, facts, {
+      now: () => new Date(at),
+    });
+    expect(outcome(planned)).toEqual(expected);
+  });
+
   it('accepts a start on the letter date and not before it', () => {
     const from = (confirmedStartDate: string) =>
       plan(STATES.sent, { ...accept, confirmedStartDate });

@@ -1,7 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from 'vitest';
 import { boardQuerySchema } from '../../lib/schemas/application-board';
 import type { BuiltinRole } from '../../server/authz/types';
 import * as schema from '../../server/db/schema';
@@ -579,5 +587,73 @@ describe('view of one state [ADR-029 §10]', () => {
     await recountStageCounts(orm());
     const card = await getCandidateCard(as('headHr'), candidateId);
     expect(cardState(card)).toBeUndefined();
+  });
+});
+
+describe('why an offer action is missing [OFFER-02]', () => {
+  const headsOfVertical = () => db.admin`
+    select user_id from app.user_role
+    where role = 'HEAD_HR' and vertical_id = ${app.verticalId}`;
+  const setHeads = async (active: boolean) => {
+    const ids = (await headsOfVertical()).map((row) => row.user_id as string);
+    await db.admin`update app.app_user set is_active = ${active},
+      deactivated_at = ${active ? null : new Date(START)}
+      where id in ${db.admin(ids)}`;
+  };
+  const blockedFor = async (actor: Actor) =>
+    (await getApplicationOffer(as(actor), app.id)).blocked;
+  const setVacancy = (status: string) => db.admin`
+    update app.vacancy set status = ${status} where id = ${app.vacancyId}`;
+
+  afterEach(() => setHeads(true));
+
+  it('tells a sender that the vertical has no Head HR', async () => {
+    await seed('DRAFT');
+    await setHeads(false);
+    const view = await getApplicationOffer(as('admin'), app.id);
+    expect(view.actions).not.toContain('FORM_LETTER');
+    expect(view.blocked).toEqual([
+      { action: 'FORM_LETTER', reason: 'NO_HEAD_HR' },
+    ]);
+  });
+
+  it.each(['hr', 'owner', 'lead'] as const)(
+    'does not tell %s, who may not send',
+    async (actor) => {
+      await seed('DRAFT');
+      await setHeads(false);
+      expect(await blockedFor(actor)).toBeUndefined();
+    },
+  );
+
+  it('says nothing while the vertical has a Head HR', async () => {
+    await seed('DRAFT');
+    expect(await blockedFor('admin')).toBeUndefined();
+  });
+
+  it.each([
+    ['DRAFT', 'headHr', ['FORM_LETTER']],
+    ['SENT', 'headHr', ['ACCEPT']],
+    ['SENT', 'hr', ['ACCEPT']],
+  ] as const)(
+    'says on a paused vacancy why a %s offer lacks actions for %s',
+    async (state, actor, included) => {
+      await seed(state);
+      await setVacancy('ON_HOLD');
+      const view = await getApplicationOffer(as(actor), app.id);
+      const blocked = view.blocked ?? [];
+      expect(blocked.every(({ reason }) => reason === 'VACANCY_NOT_OPEN')).toBe(
+        true,
+      );
+      const actions = blocked.map(({ action }) => action);
+      expect(actions).toContain(included[0]);
+      for (const action of actions) expect(view.actions).not.toContain(action);
+    },
+  );
+
+  it.each(neutral)('gives %s no reasons on a paused vacancy', async (actor) => {
+    await seed('SENT');
+    await setVacancy('ON_HOLD');
+    expect(await blockedFor(actor)).toBeUndefined();
   });
 });

@@ -297,7 +297,9 @@ export interface OfferView {
 
 Errata (slice A1): the template PUT sends `expectedVersion` (0 creates), not `version`; a lost race answers 409 `OFFER_TEMPLATE_CHANGED`; extra 400 field codes `too_many_fields` (more than 30 merge fields) and `unsupported_char` (the letter font has no glyph).
 
-Errata (slice B1): `POST …/offer/versions` takes `{expectedVersion, terms?}`; `comment` arrives with B4b. Until then a version over `SENT` or `ACCEPTED` answers 403 without `offer.send`, else 409 `INVALID_TRANSITION`. For the first version the «unchanged» probation length is the vacancy value. Extra 400 field code `too_many_lines` (more than 40 lines in `additionalTerms`). The font check reads the TTF character map in `integrations/pdf/font-coverage.ts`, so a draft write does not load the PDF library; the two draft routes trace the fonts.
+Errata (slice B1): `POST …/offer/versions` takes `{expectedVersion, terms?, comment?}`. For the first version the «unchanged» probation length is the vacancy value. Extra 400 field code `too_many_lines` (more than 40 lines in `additionalTerms`). The font check reads the TTF character map in `integrations/pdf/font-coverage.ts`, so a draft write does not load the PDF library; the two draft routes trace the fonts.
+
+Errata (slice A2, owner 2026-12-28): `companyName` may be empty; saving a text that uses `{{назва компанії}}` with an empty name answers `required` on `body.companyName`. A missing template starts on the screen with the approved letter and the title «Керівник HR» (`lib/offer-template-default.ts`); no logo. A paragraph that holds only an empty `{{додаткові умови}}` is not printed. The screen is `app/(app)/settings/offer-template`.
 
 `PREPARING` = a non-restricted reader while the latest version is a draft; the draft is not in `versions`. `message` appears for a live `SENT` or formed draft. `cancellation` appears for an actor who may close a sent version; the client takes it before the write.
 
@@ -305,14 +307,22 @@ Errata (slice B2): the letter preview is audited as `offer.salary_viewed` with `
 
 Errata (slice B7): card and board carry `offerState {state}` (`offer` on the card is already the handover offer). On the board a non-restricted reader gets `PREPARING` also with no version (STORY-HIST-02-2 chip «Готується»). `warnings` go only to readers of `offer.file.read`, while the latest version is a draft or sent. `cancellation` covers a live sent or an accepted version, for an actor who may reject, withdraw, move back or replace it.
 
-| Status | Codes                                                                                                                                                                                                                    |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 400    | field errors: `required`, `positive`, `date_in_past`, `before_letter_date`, `probation_range`, `not_eligible` (signer), `unknown_reason`, `unknown_field`, `nothing_changed`                                             |
-| 403    | missing grant; `MFA_REQUIRED`                                                                                                                                                                                            |
-| 404    | out of scope; file or preview without the read right                                                                                                                                                                     |
-| 409    | `INVALID_TRANSITION`, `STALE_STATE`, `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `OFFER_EXPIRED`, `OFFER_LETTER_MISSING`, `OFFER_LETTER_OUTDATED`, `OFFER_TEMPLATE_MISSING`, `OFFER_TEMPLATE_CHANGED`, `OFFER_SIGNER_MISSING` |
-| 429    | write, URL and preview limits                                                                                                                                                                                            |
-| 503    | `OFFER_RENDER_FAILED`, storage unavailable; nothing saved                                                                                                                                                                |
+Errata (slices B3, B4a, B4b): the three answer routes take `expectedVersion`; `offer.sent` carries no `manual` flag, the only way of sending is by hand (D209); `reasonCode` is a string in the contract and an unknown value answers `unknown_reason`; a `comment` over a version that is not `ACCEPTED` is not stored.
+
+Errata (D279): an offer is marked sent only from its letter date (Kyiv); earlier answers 409 `OFFER_LETTER_NOT_DUE`, and `MARK_SENT` is not among the actions.
+
+| Status | Codes                                                                                                                                                                                                                                            |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 400    | field errors: `required`, `positive`, `date_in_past`, `before_letter_date`, `probation_range`, `not_eligible` (signer), `unknown_reason`, `unknown_field`, `nothing_changed`                                                                     |
+| 403    | missing grant; `MFA_REQUIRED`                                                                                                                                                                                                                    |
+| 404    | out of scope; file or preview without the read right                                                                                                                                                                                             |
+| 409    | `INVALID_TRANSITION`, `STALE_STATE`, `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `OFFER_EXPIRED`, `OFFER_LETTER_MISSING`, `OFFER_LETTER_OUTDATED`, `OFFER_LETTER_NOT_DUE`, `OFFER_TEMPLATE_MISSING`, `OFFER_TEMPLATE_CHANGED`, `OFFER_SIGNER_MISSING` |
+| 429    | write, URL and preview limits                                                                                                                                                                                                                    |
+| 503    | `OFFER_RENDER_FAILED`, storage unavailable; nothing saved                                                                                                                                                                                        |
+
+Errata (slice U2): buttons follow `actions`, so where a story shows an unavailable button the card shows its reason as a line (no letter, outdated letter, letter date ahead). The signer list is asked only for a global `offer.send` grant, because anyone else may sign only as themselves. On a phone the action bar holds the first two actions; the rest stay in the block.
+
+Errata (slice U3): `OfferView.blocked` says why an action is missing (`NO_HEAD_HR` only for `offer.send`, `VACANCY_NOT_OPEN` for any action the caller holds). `letter-preview` takes an optional `signerId` under the rule of the letter. The cancellation message is shown from what is read back, not from the write answer: the old version is superseded, or the application has left «Офер».
 
 ## 11. Letter PDF
 

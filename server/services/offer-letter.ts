@@ -337,6 +337,7 @@ export async function listSigners(
 export async function previewOfferLetter(
   ctx: RequestContext,
   rawId: string,
+  signerId?: string,
 ): Promise<Uint8Array> {
   requireFileReader(ctx);
   const applicationId = uuidOf(rawId);
@@ -358,9 +359,10 @@ export async function previewOfferLetter(
     activeTemplate(ctx.db),
     listOfferSigners(ctx.db, subject.verticalId),
   ]);
-  const signer =
-    signers.find(({ id }) => id === ctx.auth.userId) ??
-    (signers.length === 1 ? signers[0] : undefined);
+  const signer = signerId
+    ? chosenSigner(ctx.auth, signers, signerId)
+    : (signers.find(({ id }) => id === ctx.auth.userId) ??
+      (signers.length === 1 ? signers[0] : undefined));
   const draft = draftFacts(subject.offer);
   const letterDate = kyivDate(ctx.clock.now());
   const data = letterData(

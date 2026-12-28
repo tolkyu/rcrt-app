@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  OFFER_BLOCK_REASONS,
   OFFER_GROSS_NET,
   OFFER_PAY_PERIODS,
   OFFER_STATUSES,
@@ -58,6 +59,13 @@ const versionSchema = z
   })
   .meta({ id: 'OfferVersion' });
 
+const blockedOfferActionSchema = z
+  .strictObject({
+    action: z.enum(OFFER_ACTIONS),
+    reason: z.enum(OFFER_BLOCK_REASONS),
+  })
+  .meta({ id: 'BlockedOfferAction' });
+
 export const offerViewSchema = z
   .strictObject({
     applicationVersion: z.number().int().positive(),
@@ -67,6 +75,10 @@ export const offerViewSchema = z
     }),
     versions: z.array(versionSchema),
     actions: z.array(z.enum(OFFER_ACTIONS)),
+    blocked: z.array(blockedOfferActionSchema).optional().meta({
+      description:
+        'Why an action is missing from `actions`; only for a caller who may send offers.',
+    }),
     warnings: z.array(z.enum(OFFER_WARNINGS)),
     defaults: z.strictObject({ probationDays: z.number().int() }).optional(),
     message: z.strictObject({ validThrough: z.iso.date() }).optional(),

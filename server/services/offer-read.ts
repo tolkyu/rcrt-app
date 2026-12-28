@@ -22,7 +22,7 @@ import {
   type OfferFacts,
   type OfferTerms,
 } from '../domain/offer/model';
-import { OFFER_PERMISSIONS } from '../domain/offer/rules';
+import { OFFER_PERMISSIONS, vacancyRefusal } from '../domain/offer/rules';
 import { salaryOutsideRange } from '../domain/offer/salary';
 import { ForbiddenError, NotFoundError } from '../http/errors';
 import { uuidOf } from '../http/params';
@@ -180,22 +180,40 @@ export async function getApplicationOffer(
   const versions = rows.map((row) => presentVersion(row, now));
   const latest = rows[0];
   const state = found.preparing ? 'PREPARING' : (versions[0]?.state ?? 'NONE');
+  const granted = new Set(
+    Object.values(OFFER_PERMISSIONS).filter((code) => can(ctx.auth, code, ref)),
+  );
+  const actionsWith = (
+    vacancyStatus: typeof facts.vacancyStatus,
+    verticalHasHeadHr: boolean,
+  ) =>
+    offerActions(
+      rows.flatMap(factsOf),
+      {
+        stage: facts.stage,
+        vacancyStatus,
+        vacancyDeleted: false,
+        verticalHasHeadHr,
+      },
+      granted,
+      ctx.clock,
+    );
   const actions = restricted
-    ? offerActions(
-        rows.flatMap(factsOf),
-        {
-          stage: facts.stage,
-          vacancyStatus: facts.vacancyStatus,
-          vacancyDeleted: false,
-          verticalHasHeadHr: facts.hasHeadHr,
-        },
-        new Set(
-          Object.values(OFFER_PERMISSIONS).filter((code) =>
-            can(ctx.auth, code, ref),
-          ),
-        ),
-        ctx.clock,
-      )
+    ? actionsWith(facts.vacancyStatus, facts.hasHeadHr)
+    : [];
+  const blocked: NonNullable<OfferView['blocked']> = restricted
+    ? actionsWith('OPEN', true)
+        .filter((action) => !actions.includes(action))
+        .flatMap((action) => [
+          ...(vacancyRefusal(action, facts.vacancyStatus)
+            ? [{ action, reason: 'VACANCY_NOT_OPEN' as const }]
+            : []),
+          ...(action === 'FORM_LETTER' &&
+          !facts.hasHeadHr &&
+          granted.has('offer.send')
+            ? [{ action, reason: 'NO_HEAD_HR' as const }]
+            : []),
+        ])
     : [];
   const atOffer = facts.stage === 'OFFER';
   const validThrough = latest?.validThrough;
@@ -223,6 +241,7 @@ export async function getApplicationOffer(
     state,
     versions,
     actions: [...actions],
+    ...(blocked.length ? { blocked } : {}),
     warnings: restricted ? warningsOf(facts, latest, state) : [],
     ...(actions.includes('CREATE')
       ? { defaults: { probationDays: facts.probationDays } }

@@ -13,16 +13,9 @@ import {
   type POLYGRAPH_OUTCOMES,
   type POLYGRAPH_REVIEW_DECISIONS,
 } from '../../../lib/polygraph-options';
-import { buildAuthContext } from '../../authz/context';
-import type { UserId } from '../../authz/types';
 import type { RequestContext } from '../../context/request-context';
-import { fixedClock } from '../../domain/clock';
 import { StorageUnavailableError } from '../../http/errors';
-import {
-  createSupabaseFileStorage,
-  POLYGRAPH_BUCKET,
-  type FileStorage,
-} from '../../integrations/storage';
+import { POLYGRAPH_BUCKET, type FileStorage } from '../../integrations/storage';
 import { withdrawApplication } from '../../services/application-close';
 import { completeUpload } from '../../services/candidate-file';
 import { assignPolygraph } from '../../services/polygraph-assign';
@@ -43,7 +36,12 @@ import {
   insertSeedCandidates,
   type SeedCandidate,
 } from './candidates';
-import { DEMO_USERS, DEMO_VERTICALS, demoId, kyiv } from './index';
+import {
+  demoContext,
+  localStorageFrom,
+  reachableStorage,
+} from './demo-context';
+import { DEMO_VERTICALS, demoId, kyiv } from './index';
 import { seedOpenAttempts } from './polygraph';
 import {
   demoVacancyId,
@@ -283,30 +281,6 @@ export function blankPdf(): Uint8Array {
   return new TextEncoder().encode(body);
 }
 
-function contextFor(
-  db: RequestContext['db'],
-  email: Step['by'] | typeof ADMIN,
-  at: Date,
-): RequestContext {
-  const user = DEMO_USERS.find((u) => u.email === email)!;
-  const userId = demoId(`user:${email}`);
-  return {
-    requestId: demoId(`seed-request:${email}:${at.toISOString()}`),
-    ip: null,
-    userAgent: null,
-    mutationId: null,
-    identity: { authUserId: userId, sessionId: userId, aal: 'aal2' },
-    auth: buildAuthContext({
-      userId: userId as UserId,
-      roles: user.roles,
-      aal: 'aal2',
-      timezone: 'Europe/Kyiv',
-    }),
-    db,
-    clock: fixedClock(at),
-  };
-}
-
 async function uploadBlankResult(
   ctx: RequestContext,
   applicationId: string,
@@ -447,14 +421,7 @@ async function runStep(
   }
 }
 
-const reachable = (storage: FileStorage) =>
-  storage.stat(POLYGRAPH_BUCKET, 'demo-probe').then(
-    () => storage,
-    (error: unknown) => {
-      if (error instanceof StorageUnavailableError) return null;
-      throw error;
-    },
-  );
+export { localStorageFrom };
 
 export async function seedDemoPolygraph(
   source: Record<string, string | undefined>,
@@ -507,7 +474,7 @@ export async function seedDemoPolygraph(
         existing?.id ??
           (
             await createPolygraphLocation(
-              contextFor(db, ADMIN, kyiv('2026-11-02T10:00:00')),
+              demoContext(db, ADMIN, kyiv('2026-11-02T10:00:00')),
               place,
               demoId(`polygraph-place:${place.name}`),
             )
@@ -515,7 +482,8 @@ export async function seedDemoPolygraph(
       );
     }
 
-    const files = storage && (await reachable(storage));
+    const files =
+      storage && (await reachableStorage(storage, POLYGRAPH_BUCKET));
     const pending: string[] = [];
     for (const c of DEMO_POLYGRAPH_CANDIDATES) {
       const applicationId = demoApplicationId(c.key, 0);
@@ -532,7 +500,7 @@ export async function seedDemoPolygraph(
         const seededAt = c.steps[index - 1]?.at ?? ENTERED_AT;
         if (row.updatedAt.getTime() !== seededAt.getTime()) break;
         const done = await runStep(
-          contextFor(db, step.by, step.at),
+          demoContext(db, step.by, step.at),
           step,
           {
             applicationId,
@@ -552,17 +520,6 @@ export async function seedDemoPolygraph(
   } finally {
     await Promise.all([admin.end(), runtime.end()]);
   }
-}
-
-export function localStorageFrom(
-  source: Record<string, string | undefined>,
-): FileStorage | null {
-  const url = source.SUPABASE_URL;
-  if (!url || !source.SUPABASE_PUBLISHABLE_KEY || !source.SUPABASE_SECRET_KEY)
-    return null;
-  if (!['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname))
-    throw new Error('Polygraph demo seed requires a loopback SUPABASE_URL');
-  return createSupabaseFileStorage();
 }
 
 if (

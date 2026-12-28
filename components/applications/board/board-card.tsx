@@ -1,6 +1,12 @@
 'use client';
 
-import { Calendar, CalendarX, Clock, LoaderCircle } from 'lucide-react';
+import {
+  Calendar,
+  CalendarX,
+  Clock,
+  FileText,
+  LoaderCircle,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useFormatter, useNow, useTranslations } from 'next-intl';
 import {
@@ -59,6 +65,7 @@ export function BoardClockProvider({ children }: { children: ReactNode }) {
 function useStageSchedule(card: BoardCard) {
   const t = useTranslations('applications.pipeline');
   const tPolygraph = useTranslations('applications.polygraph');
+  const tOffer = useTranslations('applications.offer.board');
   const format = useFormatter();
   const loadedAt = useNow();
   const now = useContext(BoardClock) ?? loadedAt;
@@ -69,6 +76,12 @@ function useStageSchedule(card: BoardCard) {
       hour: '2-digit',
       minute: '2-digit',
     });
+  if (card.stage === 'OFFER' && card.offerState)
+    return {
+      icon: FileText,
+      text: tOffer(card.offerState.state),
+      tone: INTERVIEW_TONE.planned,
+    };
   const polygraph = card.stage === 'POLYGRAPH' ? card.polygraph : null;
   if (polygraph) {
     const { state, scheduledAt } = polygraph;

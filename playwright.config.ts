@@ -55,6 +55,7 @@ const OPEN_LIST_SPECS = [
   'e2e/candidates-board.spec.ts',
   'e2e/candidates-board-interview.spec.ts',
   'e2e/calendar.spec.ts',
+  'e2e/candidate-offer.spec.ts',
 ];
 
 export default defineConfig({
@@ -116,6 +117,7 @@ export default defineConfig({
         'e2e/settings-audit-states.spec.ts',
         'e2e/settings-audit-detail.spec.ts',
         'e2e/settings-polygraph-places.spec.ts',
+        'e2e/settings-offer-template.spec.ts',
         'e2e/settings-polygraph-open-work.spec.ts',
       ],
       workers: 1,
