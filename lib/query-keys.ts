@@ -155,6 +155,7 @@ export const queryKeys = {
   candidatePhoto: (id: string, fileId: string) =>
     ['candidatePhoto', id.toLowerCase(), fileId] as const,
   polygraphLocations: () => ['polygraph-locations'] as const,
+  settingsOfferTemplate: () => ['settings', 'offer-template'] as const,
   settingsPolygraphLocations: () =>
     ['settings', 'polygraph-locations'] as const,
   settingsVerticals: () => ['settings', 'verticals'] as const,

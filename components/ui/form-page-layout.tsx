@@ -1,13 +1,8 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
 import {
-  lazy,
-  Suspense,
-  useEffect,
   useId,
   useImperativeHandle,
-  useRef,
   type FormEventHandler,
   type KeyboardEventHandler,
   type ReactNode,
@@ -15,31 +10,8 @@ import {
 } from 'react';
 import { useStickyFooter } from '@/lib/use-sticky-bar';
 import { FormPageFooter, FormPageHeading } from './form-page-frame';
-import { LoadBoundary } from './load-boundary';
+import { LeaveQuestion } from './leave-question';
 import { useLeaveGuard, type LeaveGuardHandle } from './use-leave-guard';
-
-const ConfirmDialog = lazy(() =>
-  import('./confirm-dialog').then((module) => ({
-    default: module.ConfirmDialog,
-  })),
-);
-
-/** Fallback when the dialog chunk is gone (a tab older than the last deploy): the browser's own question keeps the input safe. */
-function NativeLeaveQuestion({
-  question,
-  onAnswer,
-}: {
-  question: string;
-  onAnswer: (leave: boolean) => void;
-}) {
-  const answered = useRef(false);
-  useEffect(() => {
-    if (answered.current) return;
-    answered.current = true;
-    onAnswer(window.confirm(question));
-  }, [question, onAnswer]);
-  return null;
-}
 
 /**
  * Create/edit page (F9): back link, title, the form body and a footer that sticks above the BottomNav.
@@ -69,7 +41,6 @@ export function FormPageLayout({
   footer: ReactNode;
   children: ReactNode;
 }) {
-  const t = useTranslations('common');
   const titleId = useId();
   const guard = useLeaveGuard(dirty);
   const footerRef = useStickyFooter();
@@ -95,29 +66,7 @@ export function FormPageLayout({
         <FormPageFooter stickyRef={footerRef}>{footer}</FormPageFooter>
       </form>
       {guard.asking && (
-        <LoadBoundary
-          fallback={
-            <NativeLeaveQuestion
-              question={t('leaveTitle')}
-              onAnswer={(leave) => (leave ? guard.confirm() : guard.stay())}
-            />
-          }
-        >
-          <Suspense fallback={null}>
-            <ConfirmDialog
-              open
-              onOpenChange={(open) => {
-                if (!open) guard.stay();
-              }}
-              tone="destructive"
-              title={t('leaveTitle')}
-              description={t('leaveDescription')}
-              confirmLabel={t('leaveConfirm')}
-              cancelLabel={t('leaveStay')}
-              onConfirm={guard.confirm}
-            />
-          </Suspense>
-        </LoadBoundary>
+        <LeaveQuestion onStay={guard.stay} onLeave={guard.confirm} />
       )}
     </>
   );

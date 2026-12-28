@@ -19,7 +19,10 @@ import { RichTextLoadFailed, RichTextSkeleton } from './rich-text-slot';
 
 export type RichTextAvailability = 'loading' | 'failed' | 'available';
 
-export type RichTextEditorHandle = { focus: () => void };
+export type RichTextEditorHandle = {
+  focus: () => void;
+  insertText: (text: string) => void;
+};
 
 export type RichTextEditorProps = FieldControlProps & {
   initialDocument: RichTextDoc | null;

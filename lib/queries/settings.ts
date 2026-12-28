@@ -34,6 +34,20 @@ export const settingsPolygraphLocationsQuery = () =>
     retry: retryServerErrors,
   });
 
+export const settingsOfferTemplateQuery = () =>
+  queryOptions({
+    queryKey: queryKeys.settingsOfferTemplate(),
+    queryFn: ({ signal }) =>
+      apiRequest('/settings/offer-template', {
+        schema: async () =>
+          (await import('@/lib/schemas/offer-template'))
+            .offerTemplateResponseSchema,
+        signal,
+        background: true,
+      }),
+    retry: retryServerErrors,
+  });
+
 export type AuditFilterValues = Readonly<
   Omit<AuditQuery, 'cursor' | 'direction' | 'limit'>
 >;

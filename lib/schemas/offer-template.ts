@@ -1,11 +1,11 @@
 import { z } from 'zod';
 import { OFFER_TEMPLATE_LINE_MAX } from '../offer-options';
-import { line } from './polygraph';
+import { line, optionalLine } from './polygraph';
 import { richTextDocSchema } from './rich-text';
 
 const fields = {
   body: richTextDocSchema,
-  companyName: line(OFFER_TEMPLATE_LINE_MAX),
+  companyName: optionalLine(OFFER_TEMPLATE_LINE_MAX),
   signerTitle: line(OFFER_TEMPLATE_LINE_MAX),
 };
 

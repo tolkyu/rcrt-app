@@ -33,7 +33,12 @@ export interface NavItem {
 }
 
 export type SettingsSectionId =
-  'users' | 'verticals' | 'priorities' | 'polygraphPlaces' | 'audit';
+  | 'users'
+  | 'verticals'
+  | 'priorities'
+  | 'polygraphPlaces'
+  | 'offerTemplate'
+  | 'audit';
 
 export const SETTINGS_SECTIONS: readonly {
   readonly id: SettingsSectionId;
@@ -58,6 +63,11 @@ export const SETTINGS_SECTIONS: readonly {
   {
     id: 'polygraphPlaces',
     href: '/settings/polygraph-places',
+    permission: 'settings.reference_data.manage',
+  },
+  {
+    id: 'offerTemplate',
+    href: '/settings/offer-template',
     permission: 'settings.reference_data.manage',
   },
   { id: 'audit', href: '/settings/audit', permission: 'audit.read' },

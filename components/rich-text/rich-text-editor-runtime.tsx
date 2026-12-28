@@ -222,6 +222,17 @@ export default function RichTextEditorRuntime({
       focus: () => {
         editor?.commands.focus();
       },
+      insertText: (text: string) => {
+        if (!editor?.isEditable) return;
+        editor
+          .chain()
+          .focus()
+          .command(({ tr }) => {
+            tr.insertText(text);
+            return true;
+          })
+          .run();
+      },
     }),
     [editor],
   );
