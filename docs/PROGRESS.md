@@ -3,7 +3,11 @@
 ## 2026-12-28 — Clone suggestions (3.7) [VAC-05, D154, D192, D296]
 
 - Card of a clone shows «Відхилені, але хороші»; `GET /api/v1/vacancies/{id}/clone-suggestions`; adding uses `POST /applications`. No migration.
-- Not done here: E2E and screen captures (QA), build and bundle budgets (CI).
+- QA (2026-12-28, isolated stack): build and `perf:size` passed, no limit changed. Initial JS (kB gzip): card 176.37 of 180, vacancies 176.50, new 183.82 and edit 183.90 of 185.
+- New E2E `vacancy-clone-suggestions.spec.ts`: 4 of 4 on `e2e-request-desktop` and `-mobile`. Clone 7 of 7 on each. Card, pool and add-to-vacancy specs: desktop 78 passed, 1 skipped; mobile 72 passed, 7 skipped. Newman, Vacancies folder: 442 requests, 0 failed.
+- Captures 470–479 (`screenshots/phase-3/index.html`). Skeleton equals a row with a title: 114 px desktop, 170 px at 390 px; more rows extend the block (90–142 px desktop, 146–220 px phone).
+- Minor, open: on a phone the source number inside a row is a tap target about 16 px high over the card link.
+- Not run here: full suites (CI).
 - Known limit: the Head Recruiter query reads `candidate` by a sequential scan (hash join), about 16 ms at the perf seed.
 
 ## 2026-12-28 — Closing: probation (3.6) [PROB-01..07, SHOT-01..03, D282-D295]

@@ -180,13 +180,13 @@ Reused: the four reason labels, «Колишній працівник», the war
 
 ## 6. Traceability
 
-| PRD ID            | Story          | Tests (filled by QA) |
-| ----------------- | -------------- | -------------------- |
-| VAC-05, D154      | VAC-05-1, 05-3 |                      |
-| D192              | VAC-05-1, 05-2 |                      |
-| ROUTE-06, CAND-03 | VAC-05-2, 05-3 |                      |
-| §2.3              | VAC-05-1, 05-3 |                      |
-| PERF-04           | VAC-05-1, 05-4 |                      |
+| PRD ID            | Story          | Tests (filled by QA)                                             |
+| ----------------- | -------------- | ---------------------------------------------------------------- |
+| VAC-05, D154      | VAC-05-1, 05-3 | `vacancy-clone-suggestions.spec.ts`, `clone-suggestions.test.ts` |
+| D192              | VAC-05-1, 05-2 | `clone-suggestions.test.ts`                                      |
+| ROUTE-06, CAND-03 | VAC-05-2, 05-3 | `clone-suggestions.test.ts`, `vacancy-clone-suggestions.spec.ts` |
+| §2.3              | VAC-05-1, 05-3 | `vacancy-clone-suggestions.spec.ts`, `clone-suggestions.test.ts` |
+| PERF-04           | VAC-05-1, 05-4 | `perf:size`, `vacancy-clone-suggestions.spec.ts` (390/320 px)    |
 
 ## 7. Owner decisions (D296: every recommendation accepted)
 
