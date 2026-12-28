@@ -2,24 +2,25 @@
 
 > Earlier checkpoints: [archive](archive/handoff-log.md). Verify GitHub before continuing.
 
-## Checkpoint - 2026-12-25 night (3.2 closing, 3.3 started)
+## Checkpoint - 2026-12-28 morning (3.4 closed, 3.5 waits for the owner)
 
-- Claude coordinates and runs all lanes; Codex is stopped. Only Claude edits this file.
-- Merged: PR 90 to 122. All slices of part 3.2 are on `main`. Last migration on `main`: 0043.
-- Closing PR of 3.2: branch `tolkyu/p32-closing-docs` (documents, theme menu, task rows, D222, lazy card history).
-- Decisions D214 to D223 were taken by recommendation; show them to the owner. Next free: D224, migration 0045.
+- Claude coordinates; Codex is stopped. Agents: Sonnet, effort medium. Only Claude edits this file.
+- Merged: PR 90 to 161. Part 3.4 (polygraph) is on `main`; parts 3.1b, 3.3 and 3.4 close with the PR of `tolkyu/p34-closing`.
+- Next free decision number: D263. Next free capture number: 428.
+- Demo data for the polygraph: `pnpm db:seed:polygraph` (optional, local only). Demo clicks: closing entry in [PROGRESS](PROGRESS.md).
 - Owner gallery: `D:/orca/recruiting-app/phase-3-gallery/index.html` (copy of `screenshots/phase-3` on `main`).
 
-**Part 3.3** (stories `docs/stories/phase-3-3.md`, ADR-026, slices in its section 12; both on `tolkyu/p33-stories`). Not merged.
+**Part 3.5 (offer).** Stories: [phase-3-5](stories/phase-3-5.md). The owner must answer Q-252 to Q-262, approve the texts of section 5, and supply the letter text, company name and logo. Slices A0, K0, D0, then A1, B6, B8 do not depend on the answers. ADR-029 is not written.
 
-| Slice        | Branch                      | Checkout            | State                           |
-| ------------ | --------------------------- | ------------------- | ------------------------------- |
-| R1, R2a, R2b | `tolkyu/p33-r2b-contract`   | `pr55-finish-1213`  | Reviews passed (migration 0044) |
-| R6           | `tolkyu/p33-r6-handover`    | `c2a-create`        | In progress                     |
-| R4, R3       | `tolkyu/p33-r4-r3-settings` | `c1-list-bootstrap` | In progress                     |
-| R0           | `tolkyu/p32-closing`        | `ba-p2-readiness`   | In progress, ships with 3.2     |
+**Left over**
 
-Next: R10, R8, R12, R14, then R7, R9, R11, R13 one after another (shared card files), R15.
+| Item                                                                                          | Where                                |
+| --------------------------------------------------------------------------------------------- | ------------------------------------ |
+| Vacancy create and edit have about 1.1 kB of bundle room; the leave guard (1.6 kB) could move | PROGRESS, bundle room step 1         |
+| Count error, loading and not-found chunks in the size check: four routes would exceed         | `tolkyu/perf-segment-chunks` (local) |
+| Screening walk E2E can get 429 next to other specs                                            | `candidates-pipeline.spec.ts`        |
+| Newman needs a fresh seed for each run                                                        | `tests/postman`                      |
+| Calendar scrolls 38 px more than needed at 1440 x 900                                         | PR 156                               |
 
 ## Working rules between the two lanes
 
@@ -31,8 +32,8 @@ Next: R10, R8, R12, R14, then R7, R9, R11, R13 one after another (shared card fi
 
 | What                                           | Needed by        |
 | ---------------------------------------------- | ---------------- |
-| Polygraph addresses                            | Part 3.4         |
-| Offer text, logo                               | Part 3.5         |
+| Real polygraph addresses                       | Launch           |
+| Offer letter text, company name, logo          | Part 3.5         |
 | Mail domain and the person who manages its DNS | Launch (Phase 7) |
 
 ## Other open items
