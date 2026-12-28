@@ -12,14 +12,14 @@
 
 Demo. Run `db:seed`, `db:seed:auth`, `db:seed:vacancies`, `db:seed:candidates`, `db:seed:offer`; log in through the dev login; open «Кандидати». Dates count from the first run of the seed: the sent offer expires 5 days later.
 
-| #   | Login                      | Clicks                                                                                                                           |
-| --- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | `hr@demo`                  | «Ярина Олійник» → «Створити офер»; enter an amount above 3 000 USD to see the warning; save                                      |
-| 2   | `head.hr@demo`             | «Богдан Савченко» → «Сформувати лист»; «Вікторія Мельничук» → «Завантажити PDF» → «Надіслано вручну»                             |
-| 3   | `hr@demo`                  | «Назар Романюк» → «Прийнято», confirm the start date                                                                             |
-| 4   | `recruiter1.gambling@demo` | «Катерина Литвин»: accepted terms, no PDF; «Мої задачі»: «Офер прийнято: перевірте іншу кандидатуру»                             |
-| 5   | `head.hr@demo`             | «Роман Поліщук» (declined) and «Ангеліна Бойко» (expired) → «Нова версія»; «Максим Кравець»: version 1 replaced, version 2 draft |
-| 6   | `admin@demo`               | `/settings/offer-template`: edit, preview                                                                                        |
+| #   | Login                      | Clicks                                                                                                                                                                |
+| --- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `hr@demo`                  | «Ярина Олійник» → «Створити офер»; enter an amount above 3 000 USD to see the warning; save                                                                           |
+| 2   | `head.hr@demo`             | «Богдан Савченко» → «Сформувати лист»; «Вікторія Мельничук» → «Завантажити PDF» → «Надіслано вручну»                                                                  |
+| 3   | `hr@demo`                  | «Назар Романюк» → «Прийнято», confirm the start date                                                                                                                  |
+| 4   | `recruiter1.gambling@demo` | «Катерина Литвин» → «Кандидатура»: pick the «Офер» one: accepted terms, no PDF; «Головна» → «Мої задачі» → «Показати ще»: «Офер прийнято: перевірте іншу кандидатуру» |
+| 5   | `head.hr@demo`             | «Роман Поліщук» (declined) and «Ангеліна Бойко» (expired) → «Нова версія»; «Максим Кравець»: version 1 replaced, version 2 draft                                      |
+| 6   | `admin@demo`               | `/settings/offer-template`: edit, preview                                                                                                                             |
 
 Deployment:
 
@@ -33,9 +33,8 @@ Known limits and gaps:
 - The cancellation message of an offer is lost on a page reload.
 - The polygraph message on the card can still be lost when the server response is lost.
 - The expired state is not covered over HTTP (Newman).
-- Return to work: a 429 on the retry after a lost response drops the saved key and disables «Повернути»; a reload is needed (Low, not changed).
-- Earlier offer versions have no disclosure marker: the row looks like plain text (captures 441, 443).
-- On a phone «Сформувати лист ще раз» wraps to two lines in the bottom bar (capture 433).
+- «Додати до вакансії» and the polygraph dialogs still drop the saved key when the retry of a lost response gets a 429 (Low).
+- Earlier polygraph attempts have no disclosure marker (Low).
 - The stage bar of the card shows no date and author of a stage (HIST-02, all stages).
 - Older captures outside this part are stale (sidebar «Календар», polygraph chips, comments block); only those with the offer chip or block were replaced.
 
