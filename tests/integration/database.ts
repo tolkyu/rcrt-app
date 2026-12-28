@@ -19,6 +19,8 @@ export const phaseOneTables = [
   'interview',
   'job_run',
   'notification_delivery',
+  'offer',
+  'offer_template',
   'polygraph',
   'polygraph_location',
   'polygraph_result',
