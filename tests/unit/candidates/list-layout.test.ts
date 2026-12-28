@@ -79,7 +79,10 @@ const tree = (children: ReactNode) =>
   createElement(NextIntlClientProvider, {
     locale: 'uk',
     timeZone: 'Europe/Kyiv',
-    messages: { candidates: copy },
+    messages: {
+      candidates: copy,
+      applications: { probation: messages.applications.probation },
+    },
     children,
   });
 const list = (items: readonly CandidateListItem[] = ITEMS) =>
