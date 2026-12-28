@@ -669,6 +669,7 @@ Side states: `CANCELLED` (trigger never reached, e.g. probation failed before tr
 | D278 | Part 3.5: more UI texts | **Approved by owner 2026-12-28.** Template: «Є невідоме поле. Видаліть його та скористайтеся «Вставити поле».», «Забагато полів у тексті: не більше 30.», «Перегляд показує збережений шаблон.». Audit: «Змінені поля». Offer form: «Тип суми», «Період оплати», «Рядків: {count} із {max}», «Не більше {max} рядків.». Board chip when the last offer is replaced or cancelled and there is no new one: «Немає оферу». Outcome dialogs: «Вакансія не відкрита. Дія з офером недоступна.», «Дата виходу не може бути раніше дати листа.» |
 | D279 | Part 3.5: letter with a future date | **Decided by owner 2026-12-28 (option A).** An offer can be marked sent only from the letter date (Kyiv date). Before it the refusal is «Дата листа ще не настала.» |
 | D280 | Part 3.5: letter form errors | **Approved by owner 2026-12-28 («Тексти ок»).** «Вкажіть дату надсилання.», «Дата надсилання вже минула.», «Ця людина не може підписати лист. Оберіть іншу.» |
+| D281 | HIST-02: date and author on the stage bar | **Decided by owner 2026-12-28 (option A).** Every passed and current stage on the card shows its date; the author shows on hover, focus or tap. Built before part 3.6. |
 
 ---
 
