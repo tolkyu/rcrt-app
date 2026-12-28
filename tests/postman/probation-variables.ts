@@ -1,0 +1,17 @@
+export const PROBATION_VARIABLES = [
+  'prob_run',
+  'prob_today',
+  'prob_past',
+  'prob_future',
+  'prob_a_app',
+  'prob_a_cand',
+  'prob_a_earlier',
+  'prob_a_later',
+  'prob_b_app',
+  'prob_b_cand',
+  'prob_b_end',
+  'prob_c_app',
+  'prob_c_cand',
+  'prob_vac_1',
+  'prob_vac_2',
+] as const;

@@ -10,6 +10,7 @@ import {
   removeThrowawayPlaces,
   removeThrowawayPositions,
 } from '../tests/postman/cleanup';
+import { createProbationFixture } from '../tests/postman/probation-fixture';
 import { signInForApi, type ApiSession } from '../tests/postman/sessions';
 import { API_USERS } from '../tests/postman/users';
 import { testedFolders, type PmCollection } from './postman-cases';
@@ -19,6 +20,8 @@ const PORT = 3100;
 const ORIGIN = `http://localhost:${PORT}`;
 const COLLECTION = resolve(root, 'tests/postman/collection.json');
 const JUNIT = resolve(root, 'test-results/newman/junit.xml');
+const FIXTURE_JUNIT = resolve(root, 'test-results/newman/junit-probation.xml');
+const FIXTURE_FOLDER = 'Probation';
 
 type LoadEnvConfig = (
   dir: string,
@@ -158,11 +161,11 @@ function environment(sessions: Map<string, ApiSession>) {
   ];
 }
 
-function testedItems() {
+function testedItems(include: (folder: string) => boolean) {
   const collection = JSON.parse(
     readFileSync(COLLECTION, 'utf8'),
   ) as PmCollection;
-  const folders = testedFolders(collection);
+  const folders = testedFolders(collection).filter(include);
   if (!folders.length) throw new Error('The collection has no tested folders');
   const items = collection.item
     .filter((folder) => folders.includes(folder.name))
@@ -173,6 +176,7 @@ function testedItems() {
 function runNewman(
   folders: string[],
   envVar: { key: string; value: string }[],
+  junit: string,
 ) {
   return new Promise<NewmanRunSummary>((done, fail) => {
     newman.run(
@@ -181,7 +185,7 @@ function runNewman(
         envVar,
         folder: folders,
         reporters: ['cli', 'junit'],
-        reporter: { junit: { export: JUNIT } },
+        reporter: { junit: { export: junit } },
         timeoutRequest: 30_000,
         ignoreRedirects: true,
       },
@@ -244,8 +248,22 @@ async function main() {
   try {
     await waitForServer(server);
     await signInAll(sessions);
-    const { folders, items } = testedItems();
-    return verdict(await runNewman(folders, environment(sessions)), items);
+    const main = testedItems((folder) => folder !== FIXTURE_FOLDER);
+    const passed = verdict(
+      await runNewman(main.folders, environment(sessions), JUNIT),
+      main.items,
+    );
+    const late = testedItems((folder) => folder === FIXTURE_FOLDER);
+    const fixture = await createProbationFixture(process.env);
+    const latePassed = verdict(
+      await runNewman(
+        late.folders,
+        [...environment(sessions), ...fixture],
+        FIXTURE_JUNIT,
+      ),
+      late.items,
+    );
+    return passed && latePassed;
   } finally {
     if (!(await cleanup())) process.exitCode = 1;
   }
