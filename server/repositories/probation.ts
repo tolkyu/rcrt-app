@@ -64,6 +64,7 @@ export async function findProbationCase(
         maxStageReached: application.maxStageReached,
       },
       vacancyStatus: vacancy.status,
+      vacancyTeamLeadId: vacancy.teamLeadId,
       placesTaken: sql<boolean>`(select coalesce(sum(c.count), 0) from ${vacancyStageCount} c where c.vacancy_id = ${vacancy.id} and c.stage in ('PROBATION', 'PROBATION_PASSED')) >= ${vacancy.headcount}`,
       activeInGroup: sql<boolean>`exists ${activeInGroup}`,
       offer: {
@@ -155,6 +156,48 @@ export async function closeActiveProbation(
     .update(probation)
     .set({ ...columns, updatedAt: close.closedAt })
     .where(and(eq(probation.id, id), eq(probation.status, 'ACTIVE')))
+    .returning({ id: probation.id });
+  return rows.length === 1;
+}
+
+export async function correctProbationStart(
+  db: DbExecutor,
+  correction: {
+    readonly id: string;
+    readonly startDate: string;
+    readonly plannedEndDate: string;
+    readonly now: Date;
+  },
+): Promise<boolean> {
+  const { id, startDate, plannedEndDate, now } = correction;
+  const rows = await db
+    .update(probation)
+    .set({ startDate, plannedEndDate, updatedAt: now })
+    .where(and(eq(probation.id, id), eq(probation.status, 'ACTIVE')))
+    .returning({ id: probation.id });
+  return rows.length === 1;
+}
+
+export async function reopenProbation(
+  db: DbExecutor,
+  reopen: {
+    readonly id: string;
+    readonly from: 'PASSED' | 'FAILED';
+    readonly now: Date;
+  },
+): Promise<boolean> {
+  const rows = await db
+    .update(probation)
+    .set({
+      status: 'ACTIVE',
+      actualEndDate: null,
+      passedByOverride: false,
+      failReasonCode: null,
+      closedAt: null,
+      closedBy: null,
+      updatedAt: reopen.now,
+    })
+    .where(and(eq(probation.id, reopen.id), eq(probation.status, reopen.from)))
     .returning({ id: probation.id });
   return rows.length === 1;
 }

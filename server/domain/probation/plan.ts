@@ -41,6 +41,7 @@ export interface ProbationCase {
     readonly confirmedStartDate: KyivDate;
   } | null;
   readonly activeInGroup: boolean;
+  readonly vacancyTeamLeadId: string | null;
 }
 
 export type ProbationWrite =
@@ -105,6 +106,7 @@ export type ProbationRefusal =
   | 'PROBATION_EXTENSION_FORBIDDEN'
   | 'UNDO_WINDOW_EXPIRED'
   | 'ACTIVE_APPLICATION_IN_GROUP'
+  | 'VACANCY_HAS_NO_TEAM_LEAD'
   | 'COMMENT_REQUIRED'
   | 'NOTHING_CHANGED';
 
@@ -151,7 +153,8 @@ function stateRefusal(
       if (!closed || !current?.closedAt) return 'INVALID_TRANSITION';
       if (!withinKyivDays(current.closedAt, clock.now(), UNDO_DAYS))
         return 'UNDO_WINDOW_EXPIRED';
-      return facts.activeInGroup ? 'ACTIVE_APPLICATION_IN_GROUP' : null;
+      if (facts.activeInGroup) return 'ACTIVE_APPLICATION_IN_GROUP';
+      return facts.vacancyTeamLeadId ? null : 'VACANCY_HAS_NO_TEAM_LEAD';
     }
   }
 }
@@ -298,12 +301,18 @@ export function probationActions(
     if (!failOutcome(current, clock).afterEnd) return offered('fail');
     return grants.has('probation.fail.after_end') ? offered('fail', true) : [];
   };
+  const correct = () =>
+    current &&
+    facts.acceptedOffer &&
+    current.startDate <= facts.acceptedOffer.answeredOn
+      ? []
+      : simple('correct', 'probation.correct', true);
   return [
     ...simple('confirmFirstDay', 'application.move.probation'),
     ...simple('noShow', 'application.reject.hr'),
     ...pass(),
     ...fail(),
-    ...simple('correct', 'probation.correct', true),
+    ...correct(),
     ...simple('undo', 'probation.undo', true),
   ];
 }

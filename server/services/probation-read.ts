@@ -4,12 +4,13 @@ import { can, requirePermission } from '../authz/can';
 import { applicationReadWhere } from '../authz/candidate-scope';
 import type { RequestContext } from '../context/request-context';
 import { probationProgress } from '../domain/probation/period';
-import { probationActions, type ProbationCase } from '../domain/probation/plan';
+import { probationActions } from '../domain/probation/plan';
 import { NotFoundError } from '../http/errors';
 import { uuidOf } from '../http/params';
 import { liveApplicationWhere } from '../repositories/polygraph';
 import { findProbationCase } from '../repositories/probation';
 import { applicationRef } from './shared/application-ref';
+import { acceptedOfferOf } from './shared/probation-step';
 
 const ACTION_PERMISSIONS = [
   'application.move.probation',
@@ -21,16 +22,6 @@ const ACTION_PERMISSIONS = [
   'probation.correct',
   'probation.undo',
 ] as const;
-
-type OfferRead = NonNullable<
-  Awaited<ReturnType<typeof findProbationCase>>
->['offer'];
-
-function acceptedOfferOf(offer: OfferRead): ProbationCase['acceptedOffer'] {
-  if (!offer?.answeredOn || !offer.confirmedStartDate) return null;
-  const { id, versionNo, days, answeredOn, confirmedStartDate } = offer;
-  return { id, versionNo, days, answeredOn, confirmedStartDate };
-}
 
 export async function getApplicationProbation(
   ctx: RequestContext,
@@ -57,6 +48,7 @@ export async function getApplicationProbation(
       stage: facts.stage,
       vacancyStatus: found.vacancyStatus,
       vacancyDeleted: false,
+      vacancyTeamLeadId: found.vacancyTeamLeadId,
       acceptedOffer,
       activeInGroup: found.activeInGroup,
     },

@@ -571,3 +571,12 @@ Answered 2026-12-28: D290 (Q-271), D291 (Q-272), D292 (Q-273).
 | Reopen guard         | Built: Q-271 approved by the owner as D290 (relayed by the coordinator). Text: «Усі місця зайняті. Щоб відкрити вакансію, збільште кількість місць.» |
 | History row          | «Статус змінено: … → Заповнена». The approved text «Вакансію заповнено» is for S13.                                                                  |
 | Vacancy history read | Returns only `from`, `to`, `reason` of `vacancy.status_changed`.                                                                                     |
+
+## 18. Errata (slice S15a)
+
+| Topic                  | As built                                                                                                                                     |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Undo refusal           | 409 `VACANCY_HAS_NO_TEAM_LEAD` when the vacancy has no Team Lead, checked after the group rule; `actions` omits `undo` too.                  |
+| `correct` in `actions` | Omitted when the start is on or before the acceptance day: every earlier date is refused.                                                    |
+| Inactive Team Lead     | Undo takes `vacancy.team_lead_id` as is, like «Скасувати відмову»: a Team Lead deactivated after the close can come back to the application. |
+| Fill after an undo     | Only an undo of a fail (§5.1).                                                                                                               |

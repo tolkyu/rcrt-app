@@ -7,7 +7,7 @@ import { writeAudit } from '../audit';
 import { can } from '../authz/can';
 import { applicationWriteWhere } from '../authz/candidate-scope';
 import type { RequestContext } from '../context/request-context';
-import { probationPlan, type ProbationCommand } from '../domain/probation/plan';
+import type { ProbationCommand } from '../domain/probation/plan';
 import { appendEvent } from '../events';
 import { ConflictError, ForbiddenError, ValidationError } from '../http/errors';
 import { probationError } from '../http/probation-errors';
@@ -28,6 +28,7 @@ import {
   type ApplicationRecordChange,
   type ApplicationRecordStep,
 } from './shared/application-record-write';
+import { plannedProbationWrite } from './shared/probation-step';
 
 const ON_ROW = [
   'probation.pass',
@@ -57,26 +58,12 @@ async function closeProbation(
   step: ApplicationRecordStep,
   command: CloseCommand,
 ): Promise<ApplicationRecordChange> {
-  const { tx, locked, vacancy, at, now } = step;
+  const { tx, locked, at, now } = step;
   const { auth } = step.authors;
   const current = await lockProbation(tx, locked.id);
   const resource = applicationRefOf(locked);
   const grants = new Set(ON_ROW.filter((code) => can(auth, code, resource)));
-  const plan = probationPlan(
-    current,
-    command,
-    {
-      stage: locked.stage,
-      vacancyStatus: vacancy.status,
-      vacancyDeleted: vacancy.deleted,
-      acceptedOffer: null,
-      activeInGroup: false,
-    },
-    grants,
-    at.clock,
-  );
-  if (!plan.ok) throw probationError(plan.code);
-  const { write } = plan;
+  const write = plannedProbationWrite(step, current, command, { grants });
   if (!current || (write.type !== 'pass' && write.type !== 'fail'))
     throw new Error(`UNEXPECTED_PROBATION_WRITE ${write.type}`);
   const overridden = write.type === 'pass' && write.passedByOverride;
