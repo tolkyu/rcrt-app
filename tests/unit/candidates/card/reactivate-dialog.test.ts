@@ -401,6 +401,24 @@ describe('return to work [ROUTE-11, D216]', () => {
     },
   );
 
+  it('keeps the lost attempt and its key through a rate limit on the retry', async () => {
+    onSubmit = () => Promise.reject(new TypeError('offline'));
+    const view = await open();
+    await pickVacancy();
+    await userEvent.click(confirm());
+    await screen.findByText(t.unconfirmed);
+    view.update(element({ ...APPLICATION, canReactivate: false }));
+    onSubmit = () => problem(429, 'RATE_LIMITED');
+    await userEvent.click(confirm());
+    await screen.findByText(errors.rateLimited);
+    expect(confirm().getAttribute('aria-disabled')).toBeNull();
+    onSubmit = () => json(created, 201);
+    await userEvent.click(confirm());
+    await waitFor(() => expect(onReactivated).toHaveBeenCalled());
+    expect(sent.map(({ key }) => key)).toEqual(Array(3).fill(sent[0]?.key));
+    expect(sent[2]?.body).toEqual(sent[0]?.body);
+  });
+
   it('sends one request for a double press', async () => {
     let release: (value: Response) => void = () => undefined;
     onSubmit = () =>
