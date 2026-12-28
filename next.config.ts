@@ -53,6 +53,7 @@ const config: NextConfig = {
     optimizePackageImports: ['radix-ui', '@tanstack/react-query'],
   },
   webpack(webpackConfig, { isServer, dev }) {
+    if (!isServer && !dev) webpackConfig.output.hashDigestLength = 8;
     const splitChunks = webpackConfig.optimization.splitChunks;
     if (!isServer && !dev && typeof splitChunks === 'object')
       splitChunks.cacheGroups.intl = {
