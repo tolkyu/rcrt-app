@@ -1009,7 +1009,6 @@ test.describe('Head Recruiter board at the offer [PIPE-06, D241]', () => {
   });
 
   test('captures the move back dialog', async ({ page }, info) => {
-    test.setTimeout(60_000);
     const item = await atOffer(page, info, 'вікно повернення з офера');
     await forEachTheme(page, async (theme) => {
       await openBoard(page, `${BOARD}&stage=OFFER`);
