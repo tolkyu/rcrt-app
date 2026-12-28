@@ -37,11 +37,13 @@ export function useBoardDnd({
   board,
   stages,
   now,
+  confirms = false,
   onDrop,
 }: {
   board: ApplicationBoard | undefined;
   stages: readonly BoardStage[];
   now: Date;
+  confirms?: boolean;
   onDrop: (card: BoardCard, move: BoardMove) => void;
 }) {
   const t = useTranslations('candidates.board');
@@ -50,6 +52,7 @@ export function useBoardDnd({
   const tMenu = useTranslations('applications.pipeline.menu');
   const tInterview = useTranslations('applications.pipeline.interview');
   const dropReason = useDropReason();
+  const tProbation = useTranslations('applications.probation.actions');
   const [Dnd, setDnd] = useState<ComponentType<BoardDndProps> | null>(null);
   const [drag, setDrag] = useState<BoardDragState | null>(null);
   const requested = useRef(false);
@@ -86,6 +89,8 @@ export function useBoardDnd({
           return tActions(move.kind);
         case 'pass':
           return tInterview('pass');
+        case 'confirmFirstDay':
+          return tProbation('confirmFirstDay');
         case 'moveBack':
           return tMenu('moveBackTo', { stage: tStages(move.to) });
       }
@@ -110,7 +115,7 @@ export function useBoardDnd({
       over: (id, stage) => {
         const value = card(id);
         if (!value || value.stage === stage) return undefined;
-        const verdict = dropVerdict(value, stage);
+        const verdict = dropVerdict(value, stage, new Date(), confirms);
         return verdict.allowed
           ? t('dnd.overAllowed', {
               stage: tStages(stage),
@@ -124,23 +129,35 @@ export function useBoardDnd({
       drop: (id, stage) => {
         const value = card(id);
         if (!value) return undefined;
-        const verdict = dropVerdict(value, stage);
+        const verdict = dropVerdict(value, stage, new Date(), confirms);
         return verdict.allowed
           ? t('dnd.drop', { action: action(verdict.move), name: nameOf(value) })
           : cancel(id);
       },
       cancel,
     };
-  }, [board, dropReason, t, tStages, tActions, tMenu, tInterview]);
+  }, [
+    board,
+    confirms,
+    dropReason,
+    t,
+    tStages,
+    tActions,
+    tMenu,
+    tInterview,
+    tProbation,
+  ]);
 
   const dragged = drag ? findBoardCard(board, drag.cardId) : undefined;
   const dropFor = (stage: BoardStage): ColumnDrop => {
     if (!dragged || dragged.stage === stage) return 'idle';
-    return dropVerdict(dragged, stage).allowed ? 'allowed' : 'forbidden';
+    return dropVerdict(dragged, stage, new Date(), confirms).allowed
+      ? 'allowed'
+      : 'forbidden';
   };
   const reasonFor = (stage: BoardStage): string | null => {
     if (!dragged || drag?.over !== stage) return null;
-    const verdict = dropVerdict(dragged, stage);
+    const verdict = dropVerdict(dragged, stage, new Date(), confirms);
     return !verdict.allowed && verdict.reason
       ? dropReason(verdict.reason)
       : null;
@@ -151,7 +168,7 @@ export function useBoardDnd({
     <Dnd
       cards={cards}
       stages={stages}
-      movable={movableCard}
+      movable={(card) => movableCard(card, confirms)}
       labels={labels}
       activeId={drag?.cardId ?? null}
       overlay={(id) => {
@@ -169,7 +186,7 @@ export function useBoardDnd({
       onDrop={(id, stage) => {
         const value = findBoardCard(board, id);
         if (!value) return;
-        const verdict = dropVerdict(value, stage);
+        const verdict = dropVerdict(value, stage, new Date(), confirms);
         if (verdict.allowed) onDrop(value, verdict.move);
       }}
     />

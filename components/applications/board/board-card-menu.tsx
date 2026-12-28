@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { Ellipsis } from 'lucide-react';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useContext, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { LoadBoundary } from '@/components/ui/load-boundary';
 import {
@@ -13,6 +13,7 @@ import {
 import { cardMenuPlan } from '@/lib/application-board';
 import { loadOrReload } from '@/lib/load-or-reload';
 import type { BoardCard } from '@/lib/schemas/application-board';
+import { BoardFirstDay } from './board-first-day';
 import type { OpenBoardAction } from './board-types';
 import { useDropReason } from './use-drop-reason';
 
@@ -71,6 +72,7 @@ export default function BoardCardMenu({
   const tClose = useTranslations('candidates.close');
   const dropReason = useDropReason();
   const [pending, setPending] = useState<string | null>(null);
+  const confirms = useContext(BoardFirstDay);
 
   const run =
     (id: string, start: (wanted: () => boolean) => Promise<boolean>) =>
@@ -85,7 +87,7 @@ export default function BoardCardMenu({
         });
     };
 
-  const plan = cardMenuPlan(card);
+  const plan = cardMenuPlan(card, confirms);
   if (!plan.usable) return null;
   const moves = plan.targets.map((target): RowAction => {
     const id = `move-${target.stage}`;
