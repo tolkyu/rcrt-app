@@ -1,5 +1,17 @@
 # PROGRESS
 
+## 2026-12-29 — Admin force move (3.7) [PIPE-02, PIPE-03, D297, D299, D300]
+
+- Admin moves an application forward from the candidate card («Дії з кандидатурою» → «Примусово перемістити»), with a required reason. Both histories show the move; only the candidate history shows the reason. No migration for the move itself. Rules: ADR-031.
+- A move to «Офер» needs a confirmed polygraph with a PDF. An open interview or polygraph session is cancelled and the card gives the ready message.
+- QA fix: at «Поліграф» the card said «Співбесіду пройдено» also when no interview took place. It now shows the stage name.
+- QA (isolated local stack): build and `perf:size` passed, no limit changed. Initial JS (kB gzip): candidate card 180.36 of 185, vacancy card 176.38 of 180.
+- New E2E `candidate-force-move.spec.ts`: 11 of 11 on `e2e-request-desktop` and on `-mobile`. Newman, Applications folder (13 force move cases): 312 requests, 1801 assertions, 0 failed.
+- Existing specs (desktop / phone): card 15 / 15, pipeline, late stages and close 35 / 35, board 29 (2 skipped) / 25 (6 skipped), polygraph card, message and schedule 9 / 9, offer and interview dialogs 13 / 13.
+- Captures 480-491 (`screenshots/phase-3/index.html`), desktop and phone, light and dark. Older captures are unchanged.
+- Not run here: full suites, unit and integration beyond the card unit folder (CI).
+- Known limits: axe reports `aria-hidden-focus` while a desktop card menu is open, with or without this item (live regions in the card); `candidates-board.spec.ts` leaves an inactive offer template, so `candidate-offer.spec.ts` fails if it runs after it on the same database (CI order is safe).
+
 ## 2026-12-28 — Clone suggestions (3.7) [VAC-05, D154, D192, D296]
 
 - Card of a clone shows «Відхилені, але хороші»; `GET /api/v1/vacancies/{id}/clone-suggestions`; adding uses `POST /applications`. No migration.
