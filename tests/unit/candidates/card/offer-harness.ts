@@ -78,6 +78,7 @@ export function mount({
   canSetProbation = false,
   permissions = ['offer.send', 'offer.file.read'],
   global = false,
+  signers = [],
   write,
   range,
 }: {
@@ -85,6 +86,7 @@ export function mount({
   canSetProbation?: boolean;
   permissions?: Me['grants'][number]['permission'][];
   global?: boolean;
+  signers?: { id: string; fullName: string }[];
   write?: (sent: Sent) => Response | Promise<Response>;
   range?: { min: string; max: string; currency: string };
 } = {}) {
@@ -109,6 +111,7 @@ export function mount({
         return write ? write(call) : json(application);
       }
       reads.push(path);
+      if (path.endsWith('/offer/signers')) return json({ items: signers });
       if (path.includes('/vacancies/'))
         return new Promise<Response>(() => undefined);
       return current ? json(current) : problem(500, 'INTERNAL');

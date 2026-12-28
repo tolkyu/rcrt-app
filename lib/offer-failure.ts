@@ -11,6 +11,7 @@ const KEYS = {
   OFFER_EXPIRED: 'expired',
   OFFER_LETTER_MISSING: 'letterRequired',
   OFFER_LETTER_OUTDATED: 'letterOutdated',
+  OFFER_LETTER_NOT_DUE: 'letterNotDue',
   OFFER_TEMPLATE_MISSING: 'templateMissing',
   OFFER_TEMPLATE_CHANGED: 'templateChanged',
   OFFER_SIGNER_MISSING: 'signerMissing',

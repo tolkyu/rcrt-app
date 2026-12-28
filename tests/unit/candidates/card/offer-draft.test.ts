@@ -314,12 +314,7 @@ describe('offer draft dialog [OFFER-01, OFFER-04]', () => {
     ],
     [403, 'FORBIDDEN', null, messages.applications.pipeline.error.forbidden],
     [404, 'NOT_FOUND', null, messages.applications.pipeline.error.gone],
-    [
-      409,
-      'VACANCY_NOT_OPEN',
-      null,
-      messages.applications.pipeline.error.notOpen,
-    ],
+    [409, 'VACANCY_NOT_OPEN', null, copy.errors.vacancyNotOpen],
     [
       409,
       'IDEMPOTENCY_KEY_REUSED',

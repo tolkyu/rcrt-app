@@ -177,7 +177,7 @@ export default function CandidateOffer({
   useEffect(() => {
     if (!ready || arrived.current || window.location.hash !== '#offer') return;
     arrived.current = true;
-    section.current?.scrollIntoView({ block: 'start' });
+    section.current?.scrollIntoView?.({ block: 'start' });
     status.current?.focus({ preventScroll: true });
   }, [ready]);
   if (closed) return null;
@@ -214,7 +214,9 @@ export default function CandidateOffer({
         ? t('notes.headHrOnly')
         : null;
     if (!draft.letter) return t('errors.letterRequired');
-    return kyivDate(new Date()) > draft.letter.validThrough
+    const today = kyivDate(new Date());
+    if (today < draft.letter.letterDate) return t('errors.letterNotDue');
+    return today > draft.letter.validThrough
       ? t('errors.letterOutdated')
       : null;
   })();

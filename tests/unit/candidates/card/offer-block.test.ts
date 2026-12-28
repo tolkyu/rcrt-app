@@ -69,6 +69,7 @@ describe('offer block on the candidate card [OFFER-01, OFFER-04, VIS-01]', () =>
     'shows the terms of a %s version (%s) read-only',
     async (state, supersededCause, label) => {
       mount({
+        permissions: [],
         data: view({
           state,
           versions: [
@@ -141,14 +142,14 @@ describe('offer block on the candidate card [OFFER-01, OFFER-04, VIS-01]', () =>
     expect(screen.getByText(copy.warnings.PLACES_TAKEN)).toBeTruthy();
   });
 
-  it('offers only the actions that have a working dialog', async () => {
+  it('shows a button for every action the server returns', async () => {
     mount({ data: view({ actions: [...OFFER_ACTIONS] }) });
     await panel();
-    expect([...new Set(buttonNames())]).toEqual([
-      copy.actions.CREATE,
-      copy.actions.EDIT,
-      copy.actions.NEW_VERSION,
-    ]);
+    expect([...new Set(buttonNames())]).toEqual(
+      expect.arrayContaining(
+        OFFER_ACTIONS.map((action) => copy.actions[action]),
+      ),
+    );
   });
 
   it('shows the load error and retries', async () => {
