@@ -1,6 +1,6 @@
 # Phase 3.5 — Offer («Офер») · User stories
 
-> **Draft, 2026-12-28. Waits for the owner.** Open questions: Q-252 – Q-262 in `docs/OPEN_QUESTIONS.md`. Where a rule depends on a question, it is marked `[Q-nnn]` and shows the **recommended** default, not a decision. Texts of §5 wait for approval.
+> **Decisions D263 – D275 (2026-12-28) answer Q-252 – Q-263.** Texts of §5, the letter text, the company name, the logo and the signature title value wait for the owner. Design and build slices: ADR-029.
 > Sources: PRD OFFER-01..05, PIPE-03/06/07/10, HIST-01..03, VIS-01..03, UI-01/04/05, NOTIF, AUD, §2.3, ROUTE-05/11, PROB-01/02/05, ROLE-06, BONUS-02, D11, D25, D136, D158, D177, D181, D182, D188, D190, D191, D209, D211, D241; `docs/pipeline-state-machine.md` (T15–T20, T23b, T24, T25b, T29, §4, §9); `docs/authz-matrix.md` §2.3; ERD (`offer`, `offer_template`); ADR-028 (patterns).
 
 ## 1. Scope
@@ -18,7 +18,7 @@
 | Salary visibility and audit of salary views                                             | §2.3, AUD-01           |
 | Card, board, history, «Мої задачі» for offers                                           | HIST-02, UI-01         |
 | Accepted offers count against vacancy places in routing; task for parallel applications | D182, D188             |
-| Offers in the deactivation flow                                                         | ROLE-06 `[Q-262]`      |
+| Offers in the deactivation flow                                                         | ROLE-06 D273           |
 
 | Not in 3.5                                                                                                                 | Goes to          |
 | -------------------------------------------------------------------------------------------------------------------------- | ---------------- |
@@ -28,7 +28,7 @@
 | Bell, staff reminders; Telegram bot                                                                                        | Phase 5; 6       |
 | Any email to the candidate; sending by the app                                                                             | not built (D209) |
 | Electronic signature, stamp; candidate answering in the app                                                                | not built (D190) |
-| Settings screen for the validity days                                                                                      | `[Q-254]`        |
+| Settings screen for the validity days                                                                                      | not built (D265) |
 
 **Already on main and reused** (checked in this branch):
 
@@ -59,22 +59,22 @@
 
 ### 2.1 Who may do what
 
-| Action                                                     | Admin | Head Recruiter (vertical) | Recruiter (owner / sourcer) | Team Lead of the application | Head HR (vertical) | HR (vertical) | Finance |
-| ---------------------------------------------------------- | ----- | ------------------------- | --------------------------- | ---------------------------- | ------------------ | ------------- | ------- |
-| Edit the template                                          | yes   | 403                       | 403                         | 403                          | 403                | 403           | 404     |
-| Create or edit a draft                                     | yes   | 403                       | 403                         | 403                          | yes                | yes           | 404     |
-| New version while one is sent or accepted `[Q-256, Q-257]` | yes   | 403                       | 403                         | 403                          | yes                | 403           | 404     |
-| New version after declined or expired                      | yes   | 403                       | 403                         | 403                          | yes                | yes (draft)   | 404     |
-| Change the probation length                                | yes   | 403                       | 403                         | 403                          | yes                | 403           | 404     |
-| Form the letter, «Надіслано вручну» `[Q-252]`              | yes   | 403                       | 403                         | 403                          | yes                | 403           | 404     |
-| Record accepted / declined                                 | yes   | 403                       | 403                         | 403                          | yes                | yes           | 404     |
-| Reject at «Офер»                                           | yes   | yes                       | 403                         | 403                          | yes                | yes           | 404     |
-| Withdraw                                                   | yes   | yes                       | owner only                  | 403                          | 403                | 403           | 404     |
-| Move back to «Поліграф»                                    | yes   | yes                       | 403                         | 403                          | yes                | 403           | 404     |
+| Action                                    | Admin | Head Recruiter (vertical) | Recruiter (owner / sourcer) | Team Lead of the application | Head HR (vertical) | HR (vertical) | Finance |
+| ----------------------------------------- | ----- | ------------------------- | --------------------------- | ---------------------------- | ------------------ | ------------- | ------- |
+| Edit the template                         | yes   | 403                       | 403                         | 403                          | 403                | 403           | 404     |
+| Create or edit a draft                    | yes   | 403                       | 403                         | 403                          | yes                | yes           | 404     |
+| New version while one is sent or accepted | yes   | 403                       | 403                         | 403                          | yes                | 403           | 404     |
+| New version after declined or expired     | yes   | 403                       | 403                         | 403                          | yes                | yes (draft)   | 404     |
+| Change the probation length               | yes   | 403                       | 403                         | 403                          | yes                | 403           | 404     |
+| Form the letter, «Надіслано вручну»       | yes   | 403                       | 403                         | 403                          | yes                | 403           | 404     |
+| Record accepted / declined                | yes   | 403                       | 403                         | 403                          | yes                | yes           | 404     |
+| Reject at «Офер»                          | yes   | yes                       | 403                         | 403                          | yes                | yes           | 404     |
+| Withdraw                                  | yes   | yes                       | owner only                  | 403                          | 403                | 403           | 404     |
+| Move back to «Поліграф»                   | yes   | yes                       | 403                         | 403                          | yes                | 403           | 404     |
 
 Head HR and HR read only applications that reached «Поліграф» in their vertical. Another vertical, another Team Lead, another recruiter's candidate → 404. Several roles give the union.
 
-### 2.2 Who sees salary and offer text `[Q-253]`
+### 2.2 Who sees salary and offer text
 
 | What                                                                                 | Admin, Head HR, HR | Head Recruiter, Recruiter (own), Team Lead (own vacancy) | Finance, others |
 | ------------------------------------------------------------------------------------ | ------------------ | -------------------------------------------------------- | --------------- |
@@ -84,12 +84,13 @@ Head HR and HR read only applications that reached «Поліграф» in their
 | Letter PDF (every version)                                                           | yes                | no                                                       | 404             |
 | Decline comment                                                                      | yes                | no                                                       | 404             |
 
+- The terms of a version that was never sent stay hidden from the second group, also after it is superseded.
 - Hidden fields are absent, not disabled. Board, lists, calendar, history rows and search never hold salary.
 - While a new draft exists, the second group reads the last sent version with the state «Офер готується».
 - Each response that returns an offer salary and each PDF link is audited (AUD: views of offer salary). PDF link: 60 s, on click, rate limited.
 - The vacancy salary range is a separate fact, visible as before (D80).
 
-### 2.3 Vacancy status `[Q-259]`
+### 2.3 Vacancy status
 
 | Vacancy     | Draft, edit        | Form letter, «Надіслано вручну» | «Прийнято»         | «Відхилено», expiry | Reject, withdraw | Move back |
 | ----------- | ------------------ | ------------------------------- | ------------------ | ------------------- | ---------------- | --------- |
@@ -99,27 +100,28 @@ Head HR and HR read only applications that reached «Поліграф» in their
 | `CANCELLED` | `VACANCY_NOT_OPEN` | `VACANCY_NOT_OPEN`              | `VACANCY_NOT_OPEN` | yes                 | yes              | no (D202) |
 
 - A pause does not stop the validity term.
+- A new version over an accepted offer is possible only while the vacancy is open (D268): `VACANCY_ON_HOLD` on a pause, otherwise `VACANCY_NOT_OPEN`.
 - Accepted offers plus people on probation or passed ≥ places: a warning in the letter and «Прийнято» dialogs, no block. Routing already treats such a vacancy as full (D182).
 
 ### 2.4 Offer states
 
-| State        | Card text                                          | Next                                             |
-| ------------ | -------------------------------------------------- | ------------------------------------------------ |
-| none         | Офер ще не створено                                | draft                                            |
-| `DRAFT`      | Чернетка (hidden group: Офер готується)            | edit, form letter, sent, superseded              |
-| `SENT`       | Надіслано. Дійсний до {date}                       | accepted, declined, expired, superseded          |
-| `ACCEPTED`   | Прийнято                                           | superseded `[Q-257]`; 3.6 confirms the first day |
-| `DECLINED`   | Відхилено                                          | new version, reject                              |
-| `EXPIRED`    | Термін дії минув                                   | new version, reject                              |
-| `SUPERSEDED` | Замінено новою версією, or Скасовано after a close | —                                                |
+| State        | Card text                                          | Next                                                  |
+| ------------ | -------------------------------------------------- | ----------------------------------------------------- |
+| none         | Офер ще не створено                                | draft                                                 |
+| `DRAFT`      | Чернетка (hidden group: Офер готується)            | edit, form letter, sent, superseded                   |
+| `SENT`       | Надіслано. Дійсний до {date}                       | accepted, declined, expired, superseded               |
+| `ACCEPTED`   | Прийнято                                           | superseded (vacancy open); 3.6 confirms the first day |
+| `DECLINED`   | Відхилено                                          | new version, reject                                   |
+| `EXPIRED`    | Термін дії минув                                   | new version, reject                                   |
+| `SUPERSEDED` | Замінено новою версією, or Скасовано after a close | —                                                     |
 
 - At most one version in `DRAFT` or `SENT`, and at most one `ACCEPTED`, per application.
 - A formed letter is a property of the draft. An edit of the draft removes the formed letter; it must be formed again.
 - A new version is filled from the previous one. Number = previous + 1.
 
-### 2.5 Validity and worked dates `[Q-254]`
+### 2.5 Validity and worked dates
 
-Rule (recommended): the person who forms the letter chooses the sending date (default today, not in the past). The letter prints «дійсна до» = sending date + 5 calendar days (D11). The term ends at 23:59 Kyiv of that day. «Надіслано вручну» takes the date from the letter. If that last day has passed, the mark is refused and the letter is formed again.
+Rule (D265): the person who forms the letter chooses the sending date (default today, not in the past). The letter prints «дійсна до» = sending date + 5 calendar days (D11). The term ends at 23:59 Kyiv of that day. «Надіслано вручну» takes the date from the letter. If that last day has passed, the mark is refused and the letter is formed again.
 
 | Case                     | Example (fixed clock)                                                                     |
 | ------------------------ | ----------------------------------------------------------------------------------------- |
@@ -144,12 +146,13 @@ As an **Admin**, I want one company offer template, so that every letter looks t
 - Given no template, When I write the text, insert merge fields and save, Then it is used for every vertical.
 - When I edit it, Then letters already formed or sent do not change.
 - «Переглянути» shows the letter with field names in place of values; no real candidate data.
+- The template also has «Назва компанії» and «Посада в підписі» (D275); the signature block is this title and the name of the Head HR.
 - Merge fields: ПІБ кандидата, посада, вертикаль, зарплата, валюта, брутто/нетто, період, дата виходу, випробувальний термін, додаткові умови, дата листа, дійсна до, ПІБ керівника HR, назва компанії. The logo and the signature block are placed by the app.
 - Empty text or unknown field → field error. Two Admins save at once → the second gets «Шаблон уже змінили. Оновіть сторінку.»
 - Empty state: «Шаблону ще немає». Production starts without a template; migrations add none.
 - (negative) Head HR, HR and all other roles → 403. Admin without the second factor → MFA request. Finance → 404.
 
-**Data:** text, version. **Events:** audit of the change, no application event. **Notifications, statistics:** none. **Edges:** template changed between forming and marking → the formed letter stays.
+**Data:** text, company name, signature title, version. **Events:** audit of the change, no application event. **Notifications, statistics:** none. **Edges:** template changed between forming and marking → the formed letter stays.
 
 ### STORY-OFFER-01-1: Draft the offer
 
@@ -157,7 +160,7 @@ As an **HR or Head HR in Гемблінг**, I want to fill in the offer terms, 
 
 - Given an application at «Офер» with no version, When I press «Створити офер» and save, Then version 1 is a draft, history shows «Створено чернетку оферу», Head HR gets «Надішліть офер».
 - Probation length is filled from the vacancy. Head HR and Admin may set 30–90; for HR the field is read-only (D190).
-- Given the salary is outside the vacancy range, Then a warning «Зарплата поза вилкою вакансії.» shows, saving works, history records it (D190). Comparison rule `[Q-260]`.
+- Given the salary is outside the vacancy range, Then a warning «Зарплата поза вилкою вакансії.» shows, saving works, history records it (D190); the history row is shown only to readers of draft terms (§2.2). Only the same currency is compared; the vacancy range is monthly, a yearly amount is divided by 12 (D271).
 - Edit of a draft applies at once; history «Чернетку оферу змінено».
 - Given an empty or zero amount, no start date, or a start date in the past → field error, nothing saved.
 - Given probation 29 or 91 → «Вкажіть від 30 до 90 днів.»
@@ -167,7 +170,7 @@ As an **HR or Head HR in Гемблінг**, I want to fill in the offer terms, 
 **Data:** amount, currency (UAH/USD/EUR), gross/net, period, start date, probation days, additional terms (≤ 2000), `expectedVersion`. **Events:** `offer.drafted {version, salaryOutsideRange}`, `offer.updated`. **Notifications:** Head HR (task). **Statistics:** drafts are not counted as offers.
 **Edges:** two people create version 1 → one wins. Vacancy length changed later → existing draft keeps its value (D136). Deactivated author → the draft stays; any HR of the vertical edits it.
 
-### STORY-OFFER-02-2: Form and check the letter `[Q-252, Q-254, Q-258]`
+### STORY-OFFER-02-2: Form and check the letter
 
 As a **Head HR**, I want to see the finished PDF before it goes out, so that the candidate gets correct terms.
 
@@ -176,13 +179,14 @@ As a **Head HR**, I want to see the finished PDF before it goes out, so that the
 - HR sees a preview of the draft with the watermark «Чернетка».
 - The letter text is not edited per offer; individual terms go into «Додаткові умови».
 - Given an Admin forms the letter, Then he picks the Head HR of the vertical whose name is printed.
+- Given the vertical has no active Head HR, Then forming is refused until one is assigned, for Admin too (D274).
 - Given no template → «Немає шаблону листа. Зверніться до адміністратора.» Given the PDF fails → «Не вдалося сформувати лист. Спробуйте ще раз.», nothing saved. Given the start date is before the sending date → field error.
 - (negative) HR cannot form → 403. Recruiter, Head Recruiter, Team Lead → 403; a PDF link → 404. Finance → 404.
 
 **Data:** sending date, signing Head HR, PDF. **Events:** `offer.letter_prepared {version}`. **Notifications, statistics:** none.
 **Edges:** edit of the draft after forming → letter removed, «Сформуйте лист ще раз». Signing Head HR deactivated after forming → the formed letter stays valid.
 
-### STORY-OFFER-01-2: Mark as sent and take the message `[Q-252]`
+### STORY-OFFER-01-2: Mark as sent and take the message
 
 As a **Head HR**, I want to send the PDF in Telegram and record it, so that everyone knows the offer is out.
 
@@ -203,7 +207,7 @@ As an **HR or Head HR**, I want to record that the candidate accepted, so that t
 - Given a sent, not expired version, When I press «Прийнято», confirm the start date (filled from the offer) and save, Then the version is `ACCEPTED`, the stage stays «Офер», history «Офер прийнято».
 - The confirmed start date may differ from the offer date; not earlier than the sending date.
 - Then the vacancy counts this place as taken for routing (D182, `STORY-ROUTE-11-1`). No bonus is recorded in Phase 3.
-- Given the term has passed → «Термін дії оферу минув.» Only a new version helps `[Q-255]`.
+- Given the term has passed → «Термін дії оферу минув.» Only a new version helps.
 - Given the vacancy is not `OPEN` → refused (§2.3).
 - (negative) Recruiter, Head Recruiter, Team Lead → 403. Head HR of Крипто → 404. Finance → 404.
 
@@ -214,7 +218,7 @@ As an **HR or Head HR**, I want to record that the candidate accepted, so that t
 
 As an **HR or Head HR**, I want to record a refusal with a reason, so that we decide what to offer next.
 
-- Given a sent version, When I press «Відхилено», choose a reason `[Q-261]` and save, Then the version is `DECLINED`, the application stays at «Офер», Head HR gets the task «Нова версія оферу або відмова».
+- Given a sent version, When I press «Відхилено», choose a reason and save, Then the version is `DECLINED`, the application stays at «Офер», Head HR gets the task «Нова версія оферу або відмова».
 - Reasons: «Кандидат відхилив офер» (default), «Невідповідність зарплатних очікувань», «Інше» (comment required).
 - Then the card offers «Нова версія» and «Відмовити» (reason preselected from the answer). Nothing closes by itself; no routing (ROUTE-05).
 - No reason → «Оберіть причину.» «Інше» without comment → «Додайте коментар».
@@ -239,9 +243,10 @@ As a **Head HR**, I want an unanswered offer to close by itself, so that no old 
 As a **Head HR**, I want to change the terms, so that negotiation keeps the history.
 
 - Given a declined or expired version, When HR or Head HR presses «Нова версія», Then a draft n+1 is filled from the last one; older versions are read-only.
-- Given a sent version, When Head HR or Admin presses «Нова версія» and confirms «Надісланий офер перестане діяти.», Then the old one is replaced at once `[Q-256]`.
-- Given an accepted version, When Head HR or Admin presses «Нова версія» with a required comment, Then the acceptance is cancelled and the candidate answers again; no new polygraph `[Q-257]`.
+- Given a sent version, When Head HR or Admin presses «Нова версія» and confirms «Надісланий офер перестане діяти.», Then the old one is replaced at once.
+- Given an accepted version and an open vacancy, When Head HR or Admin presses «Нова версія» with a required comment, Then the acceptance is cancelled and the candidate answers again; no new polygraph.
 - The card lists «Версія 1 · Відхилено», «Версія 2 · Чернетка»; each shows terms and PDF by §2.2.
+- Given an accepted version and a vacancy that is not open, Then «Нова версія» is refused (D268).
 - (negative) HR over a sent or accepted version → 403. Recruiter, Team Lead → 403. Finance → 404.
 
 **Data:** comment (accepted case). **Events:** `offer.superseded {version}`, `offer.drafted`. **Notifications:** owner, Team Lead when a sent or accepted version is replaced. **Statistics:** versions per hire; an application counts once as an offer.
@@ -312,7 +317,7 @@ As a user with access, I want to see the offer on the card.
 
 **Data:** read only. **Events, notifications, statistics:** none. **Edges:** deactivated actor keeps the name with «неактивний».
 
-### STORY-ROLE-06-2: Deactivation with offers in progress `[Q-262]`
+### STORY-ROLE-06-2: Deactivation with offers in progress
 
 As an **Admin**, I want to switch off an HR or Head HR without losing offers.
 
@@ -320,7 +325,7 @@ As an **Admin**, I want to switch off an HR or Head HR without losing offers.
 - Past versions and printed letters keep the old name.
 - (negative) A deactivated person cannot act (sessions revoked). Only Admin deactivates. Finance → 404.
 
-**Data, events, notifications, statistics:** none. **Edges:** no other active Head HR in the vertical → only Admin can send.
+**Data, events, notifications, statistics:** none. **Edges:** no other active Head HR in the vertical → Admin can mark an already formed letter; no new letter can be formed (D274).
 
 ### 3.1 Phone (390 px)
 
@@ -329,57 +334,27 @@ As an **Admin**, I want to switch off an HR or Head HR without losing offers.
 - Team Lead and Recruiter: read only.
 - Template editing is desktop first and must not break at 390 px.
 
-## 4. Build slices (each ≤ about 400 changed lines, tests included)
+## 4. Build slices
 
-| ID  | Slice                                                                                                       | Depends on  | Waits for                             | Main shared files                   |
-| --- | ----------------------------------------------------------------------------------------------------------- | ----------- | ------------------------------------- | ----------------------------------- |
-| A0  | Migration and schema `offer`, `offer_template` (template link empty until a letter is formed), repositories | —           | nothing                               | `schema.ts`, migrations             |
-| D0  | Pure `domain/offer`: states, validity date, expiry, salary range, plan; clock injected                      | —           | counting start Q-254, rules Q-255/260 | new folder                          |
-| K0  | Contract: events, error codes, visibility matrix tests for `offer.*`                                        | —           | nothing (Q-253 changes one rule)      | events, authz tests                 |
-| A1  | Template service and API, Admin only                                                                        | A0, K0      | nothing                               | OpenAPI, Postman                    |
-| A2  | Template screen                                                                                             | A1          | texts §5                              | `lib/nav.ts`, `uk.json`             |
-| B1  | Draft create and edit API                                                                                   | A0, D0, K0  | Q-260                                 | OpenAPI, Postman                    |
-| B2  | PDF renderer, form letter, file link, audit                                                                 | B1, A1      | Q-252, Q-254, Q-258                   | file services, `package.json`       |
-| B3  | «Надіслано вручну», ready message                                                                           | B2          | Q-259                                 | message service                     |
-| B4a | Accepted and declined                                                                                       | B3          | Q-255, Q-261                          | services                            |
-| B4b | New version over sent and accepted                                                                          | B4a         | Q-256, Q-257                          | services                            |
-| B5  | Expiry job                                                                                                  | A0, D0      | Q-254                                 | jobs, cron route                    |
-| B6  | Close, move back, undo supersede offers                                                                     | A0          | nothing                               | close, move-back, undo services     |
-| B7  | Card and board read with redaction, salary view audit                                                       | B1          | Q-253                                 | `candidate-card-pipeline.ts`, board |
-| B8  | Routing counts accepted offers; parallel-application task                                                   | A0          | nothing                               | routing, `tasks.ts`                 |
-| U1  | Card: block, draft dialog, versions                                                                         | B7          | texts §5                              | card panel, `uk.json`               |
-| U2  | Card: letter, message, mark, answer, new version; board chip, history rows                                  | B3, B4b, U1 | texts §5                              | same                                |
-| T1  | Offer tasks                                                                                                 | B1          | texts §5                              | `tasks.ts`, `task-scope.ts`         |
-| Q1  | Seed (all states, clearly test template), E2E, Newman, screenshots                                          | all         | —                                     | seed, `tests/e2e`                   |
-
-| Wave | In parallel                  | Note                                                 |
-| ---- | ---------------------------- | ---------------------------------------------------- |
-| 1    | A0, K0, D0 (parts without Q) | can start now                                        |
-| 2    | A1, B6, B8                   | can start after A0, no answers needed                |
-| 3    | B1, A2, B5                   | after answers or texts                               |
-| 4    | B2 → B3 → B4a → B4b; B7, T1  | one merge at a time for `openapi.json` and `uk.json` |
-| 5    | U1 → U2                      | card panel                                           |
-| 6    | Q1                           | end of block                                         |
-
-Security review: K0, B2, B7, B6. Performance check: B7, T1, B8. Migration number: next free at merge.
+Slices, dependencies and waves: ADR-029 §16. Wave 1: E0 (write shell), A0, D0, K0, P0 (renderer).
 
 ## 5. Proposed Ukrainian texts — **all wait for owner approval**
 
-| Where                | Text                                                                                                                                                                                                                                                                                                                                                   |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Actions              | Створити офер · Редагувати офер · Нова версія · Сформувати лист · Сформувати лист ще раз · Завантажити PDF · Надіслано вручну · Прийнято · Відхилено                                                                                                                                                                                                   |
-| Reused               | Скопіювати · Відкрити Telegram · Відмовити · Самовідвід · Коментар · Додайте коментар · Повторити                                                                                                                                                                                                                                                      |
-| Fields               | Сума · Валюта · До податків (брутто) · На руки (нетто) · За місяць · За рік · Дата виходу · Випробувальний термін, днів · Додаткові умови · Дата надсилання · Підпис: керівник HR · Підтверджена дата виходу · Причина                                                                                                                                 |
-| States               | Офер ще не створено · Чернетка · Офер готується · Надіслано · Дійсний до {date} · Прийнято · Відхилено · Термін дії минув · Замінено новою версією · Скасовано · Версія {n}                                                                                                                                                                            |
-| Board chip           | Немає оферу · Чернетка · Готується · Чекаємо відповідь · Прийнято · Відхилено · Термін минув                                                                                                                                                                                                                                                           |
-| Errors               | Вкажіть суму. · Вкажіть дату виходу. · Дата виходу вже минула. · Вкажіть від 30 до 90 днів. · Спершу сформуйте лист. · Дата в листі застаріла. Сформуйте лист ще раз. · Термін дії оферу минув. · Оберіть причину. · Немає шаблону листа. Зверніться до адміністратора. · Не вдалося сформувати лист. Спробуйте ще раз. · Не вдалося завантажити офер. |
-| Warnings, confirms   | Зарплата поза вилкою вакансії. · Усі місця вакансії вже зайняті прийнятими оферами. · Дійсний до {date}. Після цього версію не можна змінити. · Надісланий офер перестане діяти. · Прийняття буде скасовано, кандидат має відповісти ще раз. · Офер буде скасовано. · Надіслати офер може лише керівник HR.                                            |
-| History              | Створено чернетку оферу · Чернетку оферу змінено · Лист-офер сформовано · Офер надіслано вручну · Офер прийнято · Офер відхилено · Термін дії оферу минув · Версію оферу замінено · Зарплата оферу поза вилкою вакансії                                                                                                                                |
-| Tasks                | Створіть офер · Надішліть офер · Внесіть відповідь на офер · Нова версія оферу або відмова · Офер прийнято: перевірте іншу кандидатуру                                                                                                                                                                                                                 |
-| Template screen      | Шаблон листа-офера · Вставити поле · Переглянути · Зберегти · Шаблону ще немає · Шаблон уже змінили. Оновіть сторінку. · Чернетка (watermark)                                                                                                                                                                                                          |
-| Audit                | Переглянуто зарплату в офері · Змінено шаблон листа-офера                                                                                                                                                                                                                                                                                              |
-| Ready message        | Добрий день! Надсилаю пропозицію про роботу у файлі. Вона дійсна до {дата} включно. Напишіть, будь ласка, ваше рішення.                                                                                                                                                                                                                                |
-| Cancellation message | Добрий день! Пропозицію про роботу від {дата} скасовано.                                                                                                                                                                                                                                                                                               |
+| Where                | Text                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Actions              | Створити офер · Редагувати офер · Нова версія · Сформувати лист · Сформувати лист ще раз · Завантажити PDF · Надіслано вручну · Прийнято · Відхилено                                                                                                                                                                                                                                                                          |
+| Reused               | Скопіювати · Відкрити Telegram · Відмовити · Самовідвід · Коментар · Додайте коментар · Повторити                                                                                                                                                                                                                                                                                                                             |
+| Fields               | Сума · Валюта · До податків (брутто) · На руки (нетто) · За місяць · За рік · Дата виходу · Випробувальний термін, днів · Додаткові умови · Дата надсилання · Підпис: керівник HR · Підтверджена дата виходу · Причина                                                                                                                                                                                                        |
+| States               | Офер ще не створено · Чернетка · Офер готується · Надіслано · Дійсний до {date} · Прийнято · Відхилено · Термін дії минув · Замінено новою версією · Скасовано · Версія {n}                                                                                                                                                                                                                                                   |
+| Board chip           | Немає оферу · Чернетка · Готується · Чекаємо відповідь · Прийнято · Відхилено · Термін минув                                                                                                                                                                                                                                                                                                                                  |
+| Errors               | Вкажіть суму. · Вкажіть дату виходу. · Дата виходу вже минула. · Вкажіть від 30 до 90 днів. · Спершу сформуйте лист. · Дата в листі застаріла. Сформуйте лист ще раз. · Термін дії оферу минув. · Оберіть причину. · Немає шаблону листа. Зверніться до адміністратора. · Не вдалося сформувати лист. Спробуйте ще раз. · Не вдалося завантажити офер. · У вертикалі немає керівника HR. Призначте його, щоб сформувати лист. |
+| Warnings, confirms   | Зарплата поза вилкою вакансії. · Усі місця вакансії вже зайняті прийнятими оферами. · Дійсний до {date}. Після цього версію не можна змінити. · Надісланий офер перестане діяти. · Прийняття буде скасовано, кандидат має відповісти ще раз. · Офер буде скасовано. · Надіслати офер може лише керівник HR.                                                                                                                   |
+| History              | Створено чернетку оферу · Чернетку оферу змінено · Лист-офер сформовано · Офер надіслано вручну · Офер прийнято · Офер відхилено · Термін дії оферу минув · Версію оферу замінено · Зарплата оферу поза вилкою вакансії                                                                                                                                                                                                       |
+| Tasks                | Створіть офер · Надішліть офер · Внесіть відповідь на офер · Нова версія оферу або відмова · Офер прийнято: перевірте іншу кандидатуру                                                                                                                                                                                                                                                                                        |
+| Template screen      | Шаблон листа-офера · Назва компанії · Посада в підписі · Вставити поле · Переглянути · Зберегти · Шаблону ще немає · Шаблон уже змінили. Оновіть сторінку. · Чернетка (watermark)                                                                                                                                                                                                                                             |
+| Audit                | Переглянуто зарплату в офері · Змінено шаблон листа-офера                                                                                                                                                                                                                                                                                                                                                                     |
+| Ready message        | Добрий день! Надсилаю пропозицію про роботу у файлі. Вона дійсна до {дата} включно. Напишіть, будь ласка, ваше рішення.                                                                                                                                                                                                                                                                                                       |
+| Cancellation message | Добрий день! Пропозицію про роботу від {дата} скасовано.                                                                                                                                                                                                                                                                                                                                                                      |
 
 No amount in any message: it is only in the PDF.
 
@@ -400,24 +375,23 @@ No amount in any message: it is only in the PDF.
 | ROLE-06                   | STORY-ROLE-06-2                        |       |
 | PROB-01, PROB-02, PROB-05 | STORY-OFFER-01-1, 03-1 (handover only) |       |
 
-| №   | Contradiction                                                                                         | Proposed resolution                                              | To update          |
+| №   | Contradiction                                                                                         | Resolution                                                       | To update          |
 | --- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------ |
-| 1   | PRD §6.1 and OFFER-02: «HR sends the PDF»; OFFER-01, OFFER-05, D190, matrix: only Head HR sends       | Q-252                                                            | PRD §6.1, OFFER-02 |
-| 2   | §6.1: letter «editable»; OFFER-02, D190: one Admin template; ERD has no per-offer text                | Q-258                                                            | PRD §6.1           |
+| 1   | PRD §6.1 and OFFER-02: «HR sends the PDF»; OFFER-01, OFFER-05, D190, matrix: only Head HR sends       | D263                                                             | PRD §6.1, OFFER-02 |
+| 2   | §6.1: letter «editable»; OFFER-02, D190: one Admin template; ERD has no per-offer text                | D269                                                             | PRD §6.1           |
 | 3   | State machine T16 and §2 describe an email; D209 removed it                                           | T16b only                                                        | state machine      |
 | 4   | ERD `offer.email_status` has delivery values                                                          | only not sent / sent by hand                                     | ERD                |
 | 5   | `flows.md` F-6, `screens.md` D-12, `designer-brief.md` D-12: recipient email, delivery status, resend | D209 wins                                                        | ux docs            |
-| 6   | State machine §9: an accepted version has no way to `SUPERSEDED`; §4 and PIPE-06 need it on move back | add the transition                                               | state machine, ERD |
-| 7   | ROLE-06 lists «offers in progress» to reassign; an offer has no responsible person                    | Q-262                                                            | PRD ROLE-06        |
+| 6   | State machine §9: an accepted version has no way to `SUPERSEDED`; §4 and PIPE-06 need it on move back | transition added                                                 | state machine, ERD |
+| 7   | ROLE-06 lists «offers in progress» to reassign; an offer has no responsible person                    | D273                                                             | PRD ROLE-06        |
 | 8   | ERD `offer.template_id` is mandatory; a draft must work before a template exists                      | empty until the letter is formed                                 | ERD                |
 | 9   | D190 merge fields (name, position, salary, start date, validity) do not cover all OFFER-01 fields     | full list in STORY-OFFER-02-1; owner checks with the letter text | —                  |
-| 10  | OFFER-03: validity «configurable»; no settings screen is planned                                      | Q-254                                                            | `screens.md`       |
+| 10  | OFFER-03: validity «configurable»; no settings screen is planned                                      | D265                                                             | `screens.md`       |
 | 11  | D187 and D192 still speak of an offer email and candidate mail domain                                 | D209 wins                                                        | —                  |
 | 12  | `flows.md` OPEN-F8 (auto or manual expiry) is still open there                                        | D11: automatic                                                   | `flows.md`         |
 
 ## 7. Status
 
-- **Ready for design and build now:** A0, K0, D0 (parts without questions), then A1, B6, B8.
-- **Blocked by questions:** B1 (Q-260), B2 and B3 (Q-252, Q-254, Q-258, Q-259), B4a (Q-255, Q-261), B4b (Q-256, Q-257), B7 (Q-253), ROLE-06 (Q-262).
-- **Blocked by text approval:** A2, U1, U2, T1.
-- **From the owner (needed to finish, not to start):** letter text in Ukrainian, full company name, logo (PNG, transparent background, at least 600 px wide), title of the signature line, any requisites or contacts to print.
+- **In work:** wave 1 (ADR-029 §16).
+- **Waits for text approval (§5):** A2, B8b, U1, U2, T1 and the new error texts.
+- **From the owner (needed to finish, not to start):** letter text in Ukrainian, company name, logo (PNG, transparent background, at least 600 px wide), signature title value, any requisites or contacts to print.
