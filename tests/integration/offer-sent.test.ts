@@ -123,6 +123,16 @@ describe('mark sent [OFFER-02, D263, D209]', () => {
     ).resolves.toBeDefined();
   });
 
+  it('refuses before the letter date and allows it from Kyiv midnight', async () => {
+    const id = await w.seedFormed();
+    const midnight = Date.parse('2026-11-15T22:00:00Z');
+    await expect(send('headHr', id, { at: midnight - 1 })).rejects.toEqual(
+      new ConflictError('OFFER_LETTER_NOT_DUE'),
+    );
+    expect(await w.offers()).toMatchObject([{ status: 'DRAFT' }]);
+    await expect(send('headHr', id, { at: midnight })).resolves.toBeDefined();
+  });
+
   it.each([
     ['ON_HOLD', 'VACANCY_ON_HOLD'],
     ['FILLED', 'VACANCY_NOT_OPEN'],

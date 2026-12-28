@@ -19,6 +19,7 @@ export type OfferRefusal =
   | 'OFFER_EXPIRED'
   | 'OFFER_LETTER_MISSING'
   | 'OFFER_LETTER_OUTDATED'
+  | 'OFFER_LETTER_NOT_DUE'
   | 'OFFER_SIGNER_MISSING'
   | 'required'
   | 'date_in_past'
@@ -61,7 +62,9 @@ function letterRefusal(
 ): OfferRefusal | null {
   const term = latestOffer(offers)?.term;
   if (!term) return 'OFFER_LETTER_MISSING';
-  return kyivDate(now) > term.validThrough ? 'OFFER_LETTER_OUTDATED' : null;
+  const today = kyivDate(now);
+  if (today < term.letterDate) return 'OFFER_LETTER_NOT_DUE';
+  return today > term.validThrough ? 'OFFER_LETTER_OUTDATED' : null;
 }
 
 export function offerRefusal(

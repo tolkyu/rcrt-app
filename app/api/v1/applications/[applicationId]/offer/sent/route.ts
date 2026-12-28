@@ -16,7 +16,7 @@ export const POST = defineRoute(
     requireGrant: 'offer.send',
     idempotent: true,
     summary:
-      'Mark the formed letter as sent by hand; the app sends nothing (OFFER-02, D209). Admin and Head HR. 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `OFFER_LETTER_MISSING`, `OFFER_LETTER_OUTDATED`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`',
+      'Mark the formed letter as sent by hand; the app sends nothing (OFFER-02, D209). Admin and Head HR. 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `OFFER_LETTER_MISSING`, `OFFER_LETTER_OUTDATED`, `OFFER_LETTER_NOT_DUE` (before the letter date, Kyiv), `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`',
     tags: ['Offer'],
     params: applicationIdParamsSchema,
     body: markOfferSentSchema,
