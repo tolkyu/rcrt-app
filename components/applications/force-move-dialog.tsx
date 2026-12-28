@@ -34,6 +34,8 @@ export default function ForceMoveDialog({
   onClose,
   onCloseAutoFocus,
   onDone,
+  onCommitted,
+  onWriteFailed,
 }: PipelineDialogProps) {
   const t = useTranslations('applications.pipeline');
   const stages = useTranslations('candidates.stages');
@@ -43,7 +45,7 @@ export default function ForceMoveDialog({
   const timeId = useId();
   const durationId = useId();
   const meetId = useId();
-  const [target, setTarget] = useState<ForceTarget | null>(null);
+  const [chosen, setTarget] = useState<ForceTarget | null>(null);
   const [comment, setComment] = useState('');
   const [refused, setRefused] = useState<string | null>(null);
   const [scheduled, setScheduled] = useState(() =>
@@ -62,6 +64,8 @@ export default function ForceMoveDialog({
     vacancyId: application.vacancy.id,
     capture,
     retire,
+    onWriteFailed,
+    onCommitted: () => void onCommitted?.(),
     onRefused: (texts) => takeRefused(texts.comment, setRefused),
     onDone: (result) => {
       onDone();
@@ -70,7 +74,12 @@ export default function ForceMoveDialog({
   });
 
   const { stage, forceTargets = [] } = application;
+  const target = chosen && forceTargets.includes(chosen) ? chosen : null;
   const interview = target === 'TL_INTERVIEW';
+  const openInterview =
+    stage === 'TL_INTERVIEW' &&
+    (application.interview?.status === 'SCHEDULED' ||
+      application.interview?.status === 'RESCHEDULE_PENDING');
   const iso = kyivInputToIso(scheduled);
   const minutes = interviewDurationOf(duration);
   const length = serverTextLength(comment);
@@ -134,6 +143,7 @@ export default function ForceMoveDialog({
       ...(stage === 'IN_WORK' && application.screeningAt
         ? [t('forceMove.consequenceScreening')]
         : []),
+      ...(openInterview ? [t('moveBack.consequenceInterview')] : []),
       ...(to === 'POLYGRAPH' ? [t('forceMove.consequenceAttempt')] : []),
       ...(isUnfinishedPolygraph(application.polygraph)
         ? [tPolygraph('cancelConsequence')]

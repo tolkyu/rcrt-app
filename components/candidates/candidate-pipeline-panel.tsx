@@ -702,6 +702,7 @@ const CANCELLABLE: readonly Application['stage'][] = [
   'NEW',
   'IN_WORK',
   'SUBMITTED_TO_TL',
+  'OFFER',
   'REJECTED',
   'WITHDRAWN',
 ];

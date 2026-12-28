@@ -17,6 +17,13 @@ import {
 import { queryKeys } from '@/lib/query-keys';
 import type { ApplicationDto } from '@/lib/schemas/application';
 
+const REFRESHING_FAILURES: readonly PipelineFailure[] = [
+  'onHold',
+  'notOpen',
+  'noTeamLead',
+  'polygraphRequired',
+];
+
 export interface PipelineActionOptions<K extends PipelineKind> {
   kind: K;
   candidateId: string;
@@ -105,7 +112,7 @@ export function usePipelineAction<K extends PipelineKind>({
       if (!['network', 'failed', 'rateLimited'].includes(next))
         attempt.current = null;
       const retiring = isSessionLoss(error) || RETIRING_FAILURES.includes(next);
-      if (retiring || next === 'onHold' || next === 'notOpen') refresh();
+      if (retiring || REFRESHING_FAILURES.includes(next)) refresh();
       if (retiring) retire(next);
       else if (!onRefused?.(refusedTexts(error, body))) setFailure(next);
       release();

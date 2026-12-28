@@ -39,7 +39,7 @@ export function forceMoveRefusal(
   if (facts.vacancyStatus === 'ON_HOLD') return 'VACANCY_ON_HOLD';
   if (!vacancyPolicy(facts.vacancyStatus).advance || facts.vacancyDeleted)
     return 'VACANCY_NOT_OPEN';
-  if (!facts.hasTeamLead && (beforeTeamLead(stage) || to === 'TL_INTERVIEW'))
+  if (!facts.hasTeamLead && beforeTeamLead(stage))
     return 'VACANCY_HAS_NO_TEAM_LEAD';
   if (to === 'OFFER' && !facts.polygraphProven) return 'POLYGRAPH_MANDATORY';
   return null;

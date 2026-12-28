@@ -227,4 +227,31 @@ describe('force move dialog [PIPE-02]', () => {
       copy.done.replace('{stage}', stages.OFFER),
     );
   });
+
+  it.each(['SCHEDULED', 'RESCHEDULE_PENDING'])(
+    'warns that a %s interview is cancelled',
+    async (status) => {
+      mount({
+        stage: 'TL_INTERVIEW',
+        interview: { status },
+        forceTargets: ['OFFER'],
+      });
+      await choose('OFFER');
+      expect(
+        screen.getByText(pipeline.moveBack.consequenceInterview),
+      ).toBeTruthy();
+    },
+  );
+
+  it('says nothing about a completed interview', async () => {
+    mount({
+      stage: 'TL_INTERVIEW',
+      interview: { status: 'COMPLETED' },
+      forceTargets: ['OFFER'],
+    });
+    await choose('OFFER');
+    expect(
+      screen.queryByText(pipeline.moveBack.consequenceInterview),
+    ).toBeNull();
+  });
 });

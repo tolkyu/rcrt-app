@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { APPLICATION_STAGES } from '../../lib/candidate-options';
 import { isForcePair } from '../../lib/force-move';
@@ -26,12 +26,14 @@ import { startJwksFixture } from '../unit/auth/jwks-fixture';
 
 let jwks: Awaited<ReturnType<typeof startJwksFixture>>;
 let fixture: ReturnType<typeof createAuthFixture>;
+let privileged: ReturnType<typeof createAuthFixture>;
 beforeAll(async () => {
   jwks = await startJwksFixture();
   fixture = createAuthFixture(jwks);
+  privileged = createAuthFixture(jwks, 'migration');
 });
 afterAll(async () => {
-  await Promise.all([jwks.stop(), fixture.close()]);
+  await Promise.all([jwks.stop(), fixture.close(), privileged.close()]);
 });
 
 type Scenario = Awaited<ReturnType<typeof forceScenario>>;
@@ -255,6 +257,82 @@ describe('force move authorization [PIPE-02, SEC-CORE-09]', () => {
         404,
         'NOT_FOUND',
       );
+      await untouched(args, s);
+    });
+  });
+});
+
+const purgedCandidate = (actorId: string) => ({
+  purgedAt: FORCE_AT,
+  deletedAt: FORCE_AT,
+  deletedBy: actorId,
+  fullName: null,
+  email: null,
+  emailNormalized: null,
+  phone: null,
+  phoneE164: null,
+  telegram: null,
+  telegramNormalized: null,
+  linkedinUrl: null,
+  linkedinNormalized: null,
+  location: null,
+  currentCompany: null,
+  currentTitle: null,
+  expectedSalaryMinor: null,
+  summaryDoc: null,
+  formerEmployeeLeftOn: null,
+  photoFileId: null,
+  searchName: '',
+  searchContacts: '',
+});
+
+describe('force move on a candidate who is gone [ADR-031 §3]', () => {
+  it.each(['merged', 'purged'] as const)(
+    'answers 404 for a %s candidate',
+    async (state) => {
+      await privileged.run(async (args) => {
+        const s = await forceScenario(args);
+        const winner = await addCandidate(args, {
+          verticalId: s.verticalId,
+          sourcerId: s.sourcerId,
+        });
+        await args.ctx.db
+          .update(schema.candidate)
+          .set(
+            state === 'merged'
+              ? {
+                  mergedIntoId: winner,
+                  deletedAt: FORCE_AT,
+                  deletedBy: s.admin.id,
+                  deleteReason: 'Тест',
+                }
+              : purgedCandidate(s.admin.id),
+          )
+          .where(eq(schema.candidate.id, s.candidateId));
+        await refused(
+          await s.force(s.application.id, forceBody('POLYGRAPH')),
+          404,
+          'NOT_FOUND',
+        );
+        await untouched(args, s);
+      });
+    },
+  );
+});
+
+describe('force move is one transaction [ADR-031 §3]', () => {
+  it('rolls the move back when the audit write fails', async () => {
+    await privileged.run(async (args) => {
+      const s = await forceScenario(args);
+      await args.ctx.db.execute(
+        sql`create function app.fail_force_audit() returns trigger language plpgsql as $$ begin raise exception 'audit down'; end $$`,
+      );
+      await args.ctx.db.execute(
+        sql`create trigger fail_force_audit before insert on app.audit_log for each row when (new.action = 'application.force_moved') execute function app.fail_force_audit()`,
+      );
+      const response = await s.force(s.application.id, forceBody('POLYGRAPH'));
+      expect(response.status).toBe(500);
+      expect((await stored(args, s.application.id)).stage).toBe('NEW');
       await untouched(args, s);
     });
   });
