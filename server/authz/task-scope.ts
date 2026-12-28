@@ -27,6 +27,8 @@ export interface ApplicationTaskScopes {
   readonly polygraphSchedule: SQL | null;
   readonly polygraphResult: SQL | null;
   readonly polygraphReview: SQL | null;
+  readonly offerManage: SQL | null;
+  readonly offerAnswer: SQL | null;
   readonly mention: SQL;
 }
 
@@ -78,6 +80,8 @@ export function applicationTaskScopes(ctx: AuthContext): ApplicationTaskScopes {
     polygraphSchedule: armWhere(ctx, 'polygraph.schedule', ['VERTICAL']),
     polygraphResult: armWhere(ctx, 'polygraph.result.record', ['VERTICAL']),
     polygraphReview: armWhere(ctx, 'polygraph.review', ['VERTICAL']),
+    offerManage: armWhere(ctx, 'offer.send', ['VERTICAL']),
+    offerAnswer: armWhere(ctx, 'offer.outcome.record', ['VERTICAL']),
     mention: and(comments.comment, comments.mention)!,
   };
 }

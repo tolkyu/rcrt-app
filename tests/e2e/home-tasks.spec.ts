@@ -435,6 +435,32 @@ const page1 = (
   emptyReason: PolygraphQueue['emptyReason'] = null,
 ): PolygraphQueue => ({ items, nextCursor: null, emptyReason });
 
+test.describe('head hr offers', () => {
+  as('head.hr@demo');
+  test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
+
+  test('an offer task names the step, has no buttons and opens the card [UI-01, D276]', async ({
+    page,
+  }) => {
+    await installFixedClock(page);
+    await page.route(TASKS_URL, (route) =>
+      route.fulfill({
+        json: served([{ ...base(1), kind: 'OFFER_ANSWER' }]),
+      }),
+    );
+    await page.goto('/home');
+    const row = block(page).getByRole('listitem');
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText(t.kind.OFFER_ANSWER);
+    await expect(row.getByRole('button')).toHaveCount(0);
+    await expect(row.getByRole('link')).toHaveAttribute(
+      'href',
+      `/candidates/${base(1).candidateId}?app=${base(1).applicationId}`,
+    );
+    await checkAccessibility(page, test.info());
+  });
+});
+
 for (const { user, role, tasks, queue, empty, state } of [
   {
     user: 'hr@demo' as const,

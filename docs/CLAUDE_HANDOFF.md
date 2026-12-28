@@ -6,11 +6,11 @@
 
 - Claude coordinates; Codex is stopped. Agents: Sonnet, effort medium. Only Claude edits this file.
 - Merged: PR 90 to 161. Part 3.4 (polygraph) is on `main`; parts 3.1b, 3.3 and 3.4 close with the PR of `tolkyu/p34-closing`.
-- Next free decision number: D276. Next free capture number: 428.
+- Next free decision number: D278. Next free capture number: 428.
 - Demo data for the polygraph: `pnpm db:seed:polygraph` (optional, local only). Demo clicks: closing entry in [PROGRESS](PROGRESS.md).
 - Owner gallery: `D:/orca/recruiting-app/phase-3-gallery/index.html` (copy of `screenshots/phase-3` on `main`).
 
-**Part 3.5 (offer).** [ADR-029](adr/029-offer-phase-3-5.md) accepted (D263 to D275); stories: [phase-3-5](stories/phase-3-5.md). Wave 1 in work on branches `tolkyu/p35-*`: E0, A0, D0, K0, P0. Decisions and ADR: branch `tolkyu/p35-adr`. Still waits for the owner: UI texts (stories §5), letter text, company name value, logo, signature title value.
+**Part 3.5 (offer).** [ADR-029](adr/029-offer-phase-3-5.md) accepted (D263 to D275); stories: [phase-3-5](stories/phase-3-5.md). Wave 1 in work on branches `tolkyu/p35-*`: E0, A0, D0, K0, P0. Decisions and ADR: branch `tolkyu/p35-adr`. UI texts approved (D276); letter inputs complete (D277).
 
 **Left over**
 
@@ -30,11 +30,10 @@
 
 ## Data the owner still has to give
 
-| What                                                             | Needed by        |
-| ---------------------------------------------------------------- | ---------------- |
-| Real polygraph addresses                                         | Launch           |
-| UI texts, offer letter text, company name, logo, signature title | Part 3.5         |
-| Mail domain and the person who manages its DNS                   | Launch (Phase 7) |
+| What                                           | Needed by        |
+| ---------------------------------------------- | ---------------- |
+| Real polygraph addresses                       | Launch           |
+| Mail domain and the person who manages its DNS | Launch (Phase 7) |
 
 ## Other open items
 

@@ -47,6 +47,10 @@ describe('toTaskItem [UI-01]', () => {
     [{ kind: 'START_SCREENING' }, { kind: 'START_SCREENING' }],
     [{ kind: 'CHOOSE_NEXT_TL' }, { kind: 'CHOOSE_NEXT_TL' }],
     [{ kind: 'MENTION' }, { kind: 'MENTION' }],
+    [
+      { kind: 'OFFER_ACCEPTED_ELSEWHERE' },
+      { kind: 'OFFER_ACCEPTED_ELSEWHERE' },
+    ],
     ...(
       [
         'POLYGRAPH_ASSIGN',
@@ -55,6 +59,10 @@ describe('toTaskItem [UI-01]', () => {
         'POLYGRAPH_RESCHEDULE',
         'POLYGRAPH_REVIEW',
         'POLYGRAPH_AFTER_FAIL',
+        'OFFER_CREATE',
+        'OFFER_SEND',
+        'OFFER_ANSWER',
+        'OFFER_RENEW',
       ] as const
     ).map((kind): [Partial<TaskRow>, Record<string, unknown>] => [
       { kind },

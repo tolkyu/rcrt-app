@@ -182,7 +182,12 @@
         "POLYGRAPH_UPLOAD": "Завантажте висновок поліграфа",
         "POLYGRAPH_RESCHEDULE": "Перепризначте поліграф",
         "POLYGRAPH_REVIEW": "Перевірте результат поліграфа",
-        "POLYGRAPH_AFTER_FAIL": "Поліграф: відмовте або призначте ще раз"
+        "POLYGRAPH_AFTER_FAIL": "Поліграф: відмовте або призначте ще раз",
+        "OFFER_ACCEPTED_ELSEWHERE": "Офер прийнято: перевірте іншу кандидатуру",
+        "OFFER_CREATE": "Створіть офер",
+        "OFFER_SEND": "Надішліть офер",
+        "OFFER_ANSWER": "Внесіть відповідь на офер",
+        "OFFER_RENEW": "Нова версія оферу або відмова"
       },
       "silentNamed": "Тімлід {name} не відповів",
       "recorded": "{outcome, select, ACCEPTED {Прийнято} other {Відхилено}} · {actor}",
@@ -1984,6 +1989,8 @@
         "vacancy": "Вакансія",
         "candidate": "Кандидат",
         "application": "Кандидатура",
+        "offer": "Офер",
+        "offer_template": "Шаблон листа-офера",
         "settings": "Налаштування"
       },
       "actionGroups": {
@@ -1994,6 +2001,7 @@
         "vacancies": "Вакансії",
         "applications": "Кандидатури",
         "polygraph": "Поліграф",
+        "offer": "Офер",
         "comments": "Коментарі",
         "privateNotes": "Приватні нотатки"
       },
@@ -2012,6 +2020,21 @@
         },
         "polygraph_location": {
           "changed": "Змінено місця для поліграфа"
+        },
+        "offer": {
+          "drafted": "Створено чернетку оферу",
+          "updated": "Чернетку оферу змінено",
+          "letter_prepared": "Лист-офер сформовано",
+          "sent": "Офер надіслано вручну",
+          "accepted": "Офер прийнято",
+          "declined": "Офер відхилено",
+          "expired": "Термін дії оферу минув",
+          "superseded": "Версію оферу замінено",
+          "file_url_issued": "Відкрито файл оферу",
+          "salary_viewed": "Переглянуто зарплату в офері"
+        },
+        "offer_template": {
+          "changed": "Змінено шаблон листа-офера"
         },
         "comment": {
           "added": "Додано коментар",
@@ -2139,7 +2162,8 @@
         "enabled": "Увімкнене",
         "autoRouting": "Автоматичний розподіл",
         "priority": "Пріоритет",
-        "teamLead": "Тімлід"
+        "teamLead": "Тімлід",
+        "versionNo": "Версія"
       },
       "loadMore": "Показати ще",
       "loadNewer": "Показати новіші",

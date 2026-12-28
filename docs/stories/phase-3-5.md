@@ -1,6 +1,6 @@
 # Phase 3.5 — Offer («Офер») · User stories
 
-> **Decisions D263 – D275 (2026-12-28) answer Q-252 – Q-263.** Texts of §5, the letter text, the company name, the logo and the signature title value wait for the owner. Design and build slices: ADR-029.
+> **Decisions D263 – D275 (2026-12-28) answer Q-252 – Q-263.** Texts of §5 are approved (D276). The owner gave the letter inputs (D277): short letter text, signature title «Керівник HR», no company name, no logo. Design and build slices: ADR-029.
 > Sources: PRD OFFER-01..05, PIPE-03/06/07/10, HIST-01..03, VIS-01..03, UI-01/04/05, NOTIF, AUD, §2.3, ROUTE-05/11, PROB-01/02/05, ROLE-06, BONUS-02, D11, D25, D136, D158, D177, D181, D182, D188, D190, D191, D209, D211, D241; `docs/pipeline-state-machine.md` (T15–T20, T23b, T24, T25b, T29, §4, §9); `docs/authz-matrix.md` §2.3; ERD (`offer`, `offer_template`); ADR-028 (patterns).
 
 ## 1. Scope
@@ -146,7 +146,7 @@ As an **Admin**, I want one company offer template, so that every letter looks t
 - Given no template, When I write the text, insert merge fields and save, Then it is used for every vertical.
 - When I edit it, Then letters already formed or sent do not change.
 - «Переглянути» shows the letter with field names in place of values; no real candidate data.
-- The template also has «Назва компанії» and «Посада в підписі» (D275); the signature block is this title and the name of the Head HR.
+- The template also has «Назва компанії» (optional, D277) and «Посада в підписі» (D275); the signature block is this title and the name of the Head HR.
 - Merge fields: ПІБ кандидата, посада, вертикаль, зарплата, валюта, брутто/нетто, період, дата виходу, випробувальний термін, додаткові умови, дата листа, дійсна до, ПІБ керівника HR, назва компанії. The logo and the signature block are placed by the app.
 - Empty text or unknown field → field error. Two Admins save at once → the second gets «Шаблон уже змінили. Оновіть сторінку.»
 - Empty state: «Шаблону ще немає». Production starts without a template; migrations add none.
@@ -338,7 +338,9 @@ As an **Admin**, I want to switch off an HR or Head HR without losing offers.
 
 Slices, dependencies and waves: ADR-029 §16. Wave 1: E0 (write shell), A0, D0, K0, P0 (renderer).
 
-## 5. Proposed Ukrainian texts — **all wait for owner approval**
+## 5. Ukrainian texts — **approved by the owner 2026-12-28 (D276)**
+
+Letter inputs (D277): the short letter text (starts «Вітаємо, {{ПІБ кандидата}}! Пропонуємо вам посаду «{{посада}}».»), signature title «Керівник HR», no company name, no logo.
 
 | Where                | Text                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -352,7 +354,7 @@ Slices, dependencies and waves: ADR-029 §16. Wave 1: E0 (write shell), A0, D0, 
 | History              | Створено чернетку оферу · Чернетку оферу змінено · Лист-офер сформовано · Офер надіслано вручну · Офер прийнято · Офер відхилено · Термін дії оферу минув · Версію оферу замінено · Зарплата оферу поза вилкою вакансії                                                                                                                                                                                                       |
 | Tasks                | Створіть офер · Надішліть офер · Внесіть відповідь на офер · Нова версія оферу або відмова · Офер прийнято: перевірте іншу кандидатуру                                                                                                                                                                                                                                                                                        |
 | Template screen      | Шаблон листа-офера · Назва компанії · Посада в підписі · Вставити поле · Переглянути · Зберегти · Шаблону ще немає · Шаблон уже змінили. Оновіть сторінку. · Чернетка (watermark)                                                                                                                                                                                                                                             |
-| Audit                | Переглянуто зарплату в офері · Змінено шаблон листа-офера                                                                                                                                                                                                                                                                                                                                                                     |
+| Audit                | Переглянуто зарплату в офері · Змінено шаблон листа-офера · Відкрито файл оферу; група «Офер»; назви обʼєктів «Офер», «Шаблон листа-офера»                                                                                                                                                                                                                                                                                    |
 | Ready message        | Добрий день! Надсилаю пропозицію про роботу у файлі. Вона дійсна до {дата} включно. Напишіть, будь ласка, ваше рішення.                                                                                                                                                                                                                                                                                                       |
 | Cancellation message | Добрий день! Пропозицію про роботу від {дата} скасовано.                                                                                                                                                                                                                                                                                                                                                                      |
 
@@ -393,5 +395,5 @@ No amount in any message: it is only in the PDF.
 ## 7. Status
 
 - **In work:** wave 1 (ADR-029 §16).
-- **Waits for text approval (§5):** A2, B8b, U1, U2, T1 and the new error texts.
-- **From the owner (needed to finish, not to start):** letter text in Ukrainian, company name, logo (PNG, transparent background, at least 600 px wide), signature title value, any requisites or contacts to print.
+- **Texts:** §5 is approved (D276).
+- **From the owner:** nothing is missing for the letter (D277): the letter text, the signature title «Керівник HR», no company name, no logo.
