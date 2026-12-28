@@ -2,46 +2,30 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { apiRequest, isSessionLoss } from '@/lib/api-client';
-import { startChangeFeed } from '@/lib/realtime-bridge';
-import { tabMutationId } from '@/lib/tab-mutation-id';
+import { FEED_RETRY_MS } from '@/lib/feed-retry';
 
 export function RealtimeBridge() {
   const queryClient = useQueryClient();
-  useEffect(
-    () =>
-      startChangeFeed({
-        loadSession: () =>
-          apiRequest('/auth/realtime', {
-            method: 'POST',
-            body: {},
-            schema: () =>
-              import('@/lib/schemas/realtime').then(
-                (module) => module.realtimeSessionSchema,
-              ),
-            background: true,
-          }).catch((error: unknown) => {
-            if (isSessionLoss(error)) return null;
-            throw error;
-          }),
-        connect: async (session, handlers) =>
-          (await import('@/lib/realtime-connection')).connectRealtime(
-            session,
-            handlers,
-          ),
-        invalidate: (events) => {
-          import('@/lib/realtime-invalidation')
-            .then((module) => module.applyChanges(queryClient, events))
-            .catch(() => queryClient.invalidateQueries())
-            .catch(() => undefined);
+  useEffect(() => {
+    let mounted = true;
+    let stop: (() => void) | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const start = () => {
+      import('@/lib/realtime-feed').then(
+        (module) => {
+          if (mounted) stop = module.startRealtimeFeed(queryClient);
         },
-        random: Math.random,
-        invalidateAll: () => {
-          queryClient.invalidateQueries().catch(() => undefined);
+        () => {
+          if (mounted) timer = setTimeout(start, FEED_RETRY_MS);
         },
-        ownMutationId: tabMutationId(),
-      }),
-    [queryClient],
-  );
+      );
+    };
+    start();
+    return () => {
+      mounted = false;
+      clearTimeout(timer);
+      stop?.();
+    };
+  }, [queryClient]);
   return null;
 }
