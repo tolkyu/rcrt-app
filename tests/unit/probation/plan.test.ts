@@ -62,6 +62,7 @@ const facts = (patch: Partial<ProbationCase> = {}): ProbationCase => ({
   vacancyDeleted: false,
   acceptedOffer: offer,
   activeInGroup: false,
+  vacancyTeamLeadId: 'lead-1',
   ...patch,
 });
 
@@ -543,6 +544,18 @@ describe('correction and undo [PROB-05, D282, D283]', () => {
     ).toBe(true);
   });
 
+  const shownWithoutLead = (
+    current: ProbationFacts,
+    stage: Stage,
+    today: string,
+  ) =>
+    probationActions(
+      current,
+      facts({ stage, vacancyTeamLeadId: null }),
+      admin,
+      noon(today),
+    );
+
   const undo = (instant: string, patch: Partial<ProbationCase> = {}) =>
     probationPlan(
       closed('FAILED'),
@@ -570,6 +583,31 @@ describe('correction and undo [PROB-05, D282, D283]', () => {
       code: 'UNDO_WINDOW_EXPIRED',
     });
   });
+
+  it('refuses a vacancy without a Team Lead', () => {
+    expect(undo('2027-05-11T09:00:00Z', { vacancyTeamLeadId: null })).toEqual({
+      ok: false,
+      code: 'VACANCY_HAS_NO_TEAM_LEAD',
+    });
+    expect(
+      shownWithoutLead(closed('FAILED'), 'PROBATION_FAILED', '2027-05-11'),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ['on the acceptance day', offer.answeredOn, []],
+    ['before the acceptance day', '2027-02-19', []],
+    ['a day after it', '2027-02-21', ['correct']],
+  ])(
+    'lists a correction for a start %s only if one is possible',
+    (_n, start, listed) => {
+      expect(
+        probationActions(active(start), facts(), admin, noon('2027-03-02'))
+          .map(({ action }) => action)
+          .filter((action) => action === 'correct'),
+      ).toEqual(listed);
+    },
+  );
 
   it('refuses an occupied group and an empty comment', () => {
     expect(undo('2027-05-11T09:00:00Z', { activeInGroup: true })).toEqual({

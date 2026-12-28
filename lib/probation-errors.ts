@@ -11,6 +11,7 @@ export const PROBATION_CONFLICT_CODES = [
   'PROBATION_IMMUTABLE',
   'UNDO_WINDOW_EXPIRED',
   'ACTIVE_APPLICATION_IN_GROUP',
+  'VACANCY_HAS_NO_TEAM_LEAD',
 ] as const;
 export type ProbationConflictCode = (typeof PROBATION_CONFLICT_CODES)[number];
 
