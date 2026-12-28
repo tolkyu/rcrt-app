@@ -6,10 +6,10 @@ import {
 import { queryKeys, routingGroupQueries } from '@/lib/query-keys';
 import type { VacancyDetail } from '@/lib/schemas/vacancy';
 
-/** Every list and the card read again after a write (rows move between chips, teams and counts change). */
 export const refreshVacancy = (queryClient: QueryClient, id: string) =>
   Promise.all([
     queryClient.invalidateQueries({ queryKey: queryKeys.vacanciesAll() }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.positionsAll() }),
     queryClient.invalidateQueries({ queryKey: queryKeys.vacancy(id) }),
     queryClient.invalidateQueries(routingGroupQueries),
   ]).then(
@@ -17,7 +17,6 @@ export const refreshVacancy = (queryClient: QueryClient, id: string) =>
     () => undefined,
   );
 
-/** The server's current card, bypassing the cache; null when it cannot be read (the caller still has the failure to show). */
 export async function readCurrentVacancy(
   queryClient: QueryClient,
   id: string,

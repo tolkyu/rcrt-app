@@ -102,10 +102,12 @@ export function visibleBoardStages(
 }
 
 export type BoardMove = {
-  readonly kind: Extract<
-    PipelineKind,
-    'start' | 'submit' | 'moveBack' | 'schedule' | 'pass'
-  >;
+  readonly kind:
+    | Extract<
+        PipelineKind,
+        'start' | 'submit' | 'moveBack' | 'schedule' | 'pass'
+      >
+    | 'confirmFirstDay';
   readonly to: BoardStage;
 };
 
@@ -126,6 +128,27 @@ export function cardMoves(card: BoardCard): readonly BoardMove[] {
     return kind && isBoardStage(to) ? [{ kind, to }] : [];
   });
 }
+
+export function canConfirmFirstDay(grants: Me['grants'], verticalId: string) {
+  return grants.some(
+    (grant) =>
+      grant.permission === 'application.move.probation' &&
+      (grant.verticalIds === null || grant.verticalIds.includes(verticalId)),
+  );
+}
+
+const firstDayMove = (card: BoardCard, confirms: boolean): BoardMove | null =>
+  confirms && card.stage === 'OFFER' && card.offerState?.state === 'ACCEPTED'
+    ? { kind: 'confirmFirstDay', to: 'PROBATION' }
+    : null;
+
+const boardMoves = (
+  card: BoardCard,
+  confirms: boolean,
+): readonly BoardMove[] => {
+  const firstDay = firstDayMove(card, confirms);
+  return firstDay ? [...cardMoves(card), firstDay] : cardMoves(card);
+};
 
 export const cardCloseKinds = (card: BoardCard): readonly CloseKind[] =>
   card.actions.flatMap(({ action }) =>
@@ -223,8 +246,9 @@ export function dropVerdict(
   card: BoardCard,
   target: BoardStage,
   now = new Date(),
+  confirms = false,
 ): DropVerdict {
-  const move = cardMoves(card).find((item) => item.to === target);
+  const move = boardMoves(card, confirms).find((item) => item.to === target);
   if (move) return { allowed: true, move };
   if (isDecisionCard(card)) return { allowed: false, reason: 'teamLead' };
   const from = BOARD_STAGES.indexOf(card.stage);
@@ -252,7 +276,8 @@ export function dropVerdict(
   return { allowed: false, reason: blocked ?? (early ? 'notHeld' : null) };
 }
 
-export const movableCard = (card: BoardCard) => cardMoves(card).length > 0;
+export const movableCard = (card: BoardCard, confirms = false) =>
+  boardMoves(card, confirms).length > 0;
 
 const replaceColumn = (
   board: ApplicationBoard,
@@ -414,14 +439,17 @@ export interface CardMenuPlan {
   readonly usable: boolean;
 }
 
-export function cardMenuPlan(card: BoardCard): CardMenuPlan {
+export function cardMenuPlan(card: BoardCard, confirms = false): CardMenuPlan {
   const review = reviewTarget(card);
+  const firstDay = firstDayMove(card, confirms)?.to;
   const targets = BOARD_STAGES.filter(
     (stage) =>
       stage !== card.stage &&
-      (stage === review || BOARD_BUILT_STAGES.some((built) => built === stage)),
+      (stage === review ||
+        stage === firstDay ||
+        BOARD_BUILT_STAGES.some((built) => built === stage)),
   ).flatMap((stage): MenuTarget[] => {
-    const verdict = dropVerdict(card, stage);
+    const verdict = dropVerdict(card, stage, new Date(), confirms);
     if (verdict.allowed) return [{ stage, move: verdict.move }];
     const distant =
       verdict.reason === 'notAdjacent' &&

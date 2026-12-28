@@ -9,10 +9,12 @@ import { Button } from '@/components/ui/button';
 import { DisabledReason } from '@/components/ui/disabled-reason';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { useCandidateCardAccess } from '@/components/candidates/use-candidate-card-access';
+import { PROBATION_WARN_DAYS_LEFT } from '@/lib/probation-options';
 import { candidateProbationQuery } from '@/lib/queries/candidate-probation';
 import type { ProbationView } from '@/lib/schemas/probation';
 import { cn } from '@/lib/utils';
 import { passLabel } from './pass-label';
+import { useProbationLeftText } from './probation-summary';
 import type { ProbationDialogProps } from './use-probation-dialog';
 
 type Probation = NonNullable<ProbationView['probation']>;
@@ -26,7 +28,6 @@ const ACTION_ORDER = [
   'undo',
 ] as const satisfies readonly ProbationView['actions'][number]['action'][];
 type Action = (typeof ACTION_ORDER)[number];
-const WARN_DAYS_LEFT = 14;
 const SECONDARY: readonly Action[] = ['fail', 'correct', 'undo'];
 
 function dialogChunk(
@@ -65,6 +66,7 @@ function Progress({
 }) {
   const t = useTranslations('applications.probation');
   const card = useTranslations('candidates.card');
+  const leftText = useProbationLeftText();
   const { day, length, daysLeft, phase } = progress;
   const overdue = phase === 'OVERDUE';
   const done = Math.min(day, length);
@@ -85,18 +87,14 @@ function Progress({
             'h-full',
             overdue
               ? 'bg-destructive'
-              : daysLeft <= WARN_DAYS_LEFT
+              : daysLeft <= PROBATION_WARN_DAYS_LEFT
                 ? 'bg-warning'
                 : 'bg-primary',
           )}
           style={{ width: `${(done / length) * 100}%` }}
         />
       </div>
-      {!overdue && (
-        <p>
-          {phase === 'LAST_DAY' ? t('lastDay') : t('daysLeft', { n: daysLeft })}
-        </p>
-      )}
+      {!overdue && <p>{leftText(progress)}</p>}
     </div>
   );
 }
