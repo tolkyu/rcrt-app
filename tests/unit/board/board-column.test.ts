@@ -394,7 +394,7 @@ describe('probation on the board [PROB-07, D289]', () => {
     [running, 'Випробування · 47 дн.', 'Залишилось 47 дн.'],
     [
       { day: 90, length: 90, daysLeft: 0, phase: 'LAST_DAY' as const },
-      'Випробування · 0 дн.',
+      'Випробування · останній день',
       'Останній день',
     ],
     [

@@ -162,7 +162,9 @@ function useProbationChip({ probation }: BoardCard) {
     overdue,
     text: overdue
       ? t('probationOverdue')
-      : t('probation', { n: probation.daysLeft }),
+      : probation.phase === 'LAST_DAY'
+        ? t('probationLastDay')
+        : t('probation', { n: probation.daysLeft }),
     spoken: leftText(probation),
   };
 }

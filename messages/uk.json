@@ -3096,6 +3096,7 @@
         "justNow": "щойно",
         "owner": "Відповідальний: {name}",
         "probation": "Випробування · {n} дн.",
+        "probationLastDay": "Випробування · останній день",
         "probationOverdue": "Випробування · термін минув"
       },
       "menu": {
