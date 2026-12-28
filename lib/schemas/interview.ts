@@ -1,12 +1,10 @@
 import { z } from 'zod';
 import {
   INTERVIEW_DURATION_DEFAULT,
-  INTERVIEW_DURATION_MAX,
-  INTERVIEW_DURATION_MIN,
   RESCHEDULE_SLOTS_MAX,
   RESCHEDULE_SLOTS_MIN,
 } from '../interview-options';
-import { meetUrl, scheduleInstant } from './application';
+import { durationMinutes, meetUrl, scheduleInstant } from './application';
 import { multilineReason, multilineText } from './reason';
 import { expectedVersion } from './vacancy';
 
@@ -15,11 +13,6 @@ const FEEDBACK_MAX = 2000;
 const COMMENT_MAX = 500;
 
 const feedback = multilineText(FEEDBACK_MAX).min(FEEDBACK_MIN);
-const durationMinutes = z
-  .number()
-  .int()
-  .min(INTERVIEW_DURATION_MIN)
-  .max(INTERVIEW_DURATION_MAX);
 
 export const scheduleTlInterviewSchema = z.strictObject({
   expectedVersion,

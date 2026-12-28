@@ -328,6 +328,7 @@ export function routesForAnyOwner(
 }
 
 export type ApplicationWritePermission =
+  | 'application.force_move'
   | 'application.reject.recruiting'
   | 'application.withdraw'
   | 'application.move.in_work'

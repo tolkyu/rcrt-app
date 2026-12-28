@@ -1,7 +1,12 @@
 import { z } from 'zod';
 import { APPLICATION_STAGES } from '../candidate-options';
 import { ROUTING_WARNINGS } from '../routing-warnings';
-import { MEET_URL_PATTERN } from '../interview-options';
+import {
+  INTERVIEW_DURATION_DEFAULT,
+  INTERVIEW_DURATION_MAX,
+  INTERVIEW_DURATION_MIN,
+  MEET_URL_PATTERN,
+} from '../interview-options';
 import { multilineReason, multilineText } from './reason';
 import { uuid } from './uuid';
 import { expectedVersion } from './vacancy';
@@ -238,3 +243,36 @@ export const declineByTeamLeadSchema = z
   .strict()
   .meta({ id: 'DeclineByTeamLead' });
 export type DeclineByTeamLeadInput = z.output<typeof declineByTeamLeadSchema>;
+
+export const durationMinutes = z
+  .number()
+  .int()
+  .min(INTERVIEW_DURATION_MIN)
+  .max(INTERVIEW_DURATION_MAX);
+
+const forceMoveBase = {
+  expectedVersion,
+  comment: multilineReason(APPLICATION_CLOSE_COMMENT_MAX).meta({
+    description:
+      'Why the Admin skips stages (PIPE-02); kept only in the purgeable side row of the event.',
+  }),
+};
+
+export const forceMoveApplicationSchema = z
+  .discriminatedUnion('targetStage', [
+    z.strictObject({
+      ...forceMoveBase,
+      targetStage: z.enum(APPLICATION_STAGES).exclude(['TL_INTERVIEW']),
+    }),
+    z.strictObject({
+      ...forceMoveBase,
+      targetStage: z.literal('TL_INTERVIEW'),
+      scheduledAt: scheduleInstant,
+      meetUrl,
+      durationMinutes: durationMinutes.default(INTERVIEW_DURATION_DEFAULT),
+    }),
+  ])
+  .meta({ id: 'ForceMoveApplication' });
+export type ForceMoveApplicationInput = z.output<
+  typeof forceMoveApplicationSchema
+>;

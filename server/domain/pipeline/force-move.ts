@@ -19,8 +19,15 @@ export interface ForceMoveFacts {
 
 export type ForceRefusal = TransitionRefusal | 'POLYGRAPH_MANDATORY';
 
-const needsTeamLead = (from: Stage, to: Stage) =>
-  from === 'NEW' || from === 'IN_WORK' || to === 'TL_INTERVIEW';
+const beforeTeamLead = (from: Stage) => from === 'NEW' || from === 'IN_WORK';
+
+export const forceTeamLeadId = (
+  stage: Stage,
+  leads: {
+    readonly application: string | null;
+    readonly vacancy: string | null;
+  },
+) => (beforeTeamLead(stage) ? leads.vacancy : leads.application);
 
 export function forceMoveRefusal(
   facts: ForceMoveFacts,
@@ -32,7 +39,7 @@ export function forceMoveRefusal(
   if (facts.vacancyStatus === 'ON_HOLD') return 'VACANCY_ON_HOLD';
   if (!vacancyPolicy(facts.vacancyStatus).advance || facts.vacancyDeleted)
     return 'VACANCY_NOT_OPEN';
-  if (!facts.hasTeamLead && needsTeamLead(stage, to))
+  if (!facts.hasTeamLead && (beforeTeamLead(stage) || to === 'TL_INTERVIEW'))
     return 'VACANCY_HAS_NO_TEAM_LEAD';
   if (to === 'OFFER' && !facts.polygraphProven) return 'POLYGRAPH_MANDATORY';
   return null;
