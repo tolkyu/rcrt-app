@@ -18,6 +18,7 @@ export const VACANCY_SUBJECT_EVENT_TYPES = [
 export const APPLICATION_SUBJECT_EVENT_TYPES = [
   'application.created',
   'application.stage_changed',
+  'application.force_moved',
   'application.owner_reassigned',
   'application.vacancy_changed',
   ...PROBATION_HISTORY_TYPES,

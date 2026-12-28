@@ -205,6 +205,8 @@ function present(row: VacancyHistoryRow, names: Names): VacancyHistoryEvent {
         },
       };
     }
+    case 'application.force_moved':
+      return { ...base, type, candidate, data: payloadOf(row, type) };
     case 'probation.started':
     case 'probation.passed':
     case 'probation.failed':

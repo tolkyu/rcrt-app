@@ -145,6 +145,13 @@ export function describeHistoryEvent(
       return event.data
         ? describeStageChange(event.data, t)
         : t('history.events.stageChangedBare');
+    case 'application.force_moved':
+      return event.data
+        ? t('history.events.forceMoved', {
+            from: t(`stages.${event.data.from}`),
+            to: t(`stages.${event.data.to}`),
+          })
+        : t('history.events.forceMovedBare');
     case 'interview.scheduled':
       if (!event.data) return t('history.events.interviewScheduledBare');
       if (event.data.kind === 'SCREENING')
@@ -292,6 +299,7 @@ export function historyEventDetails(
         ...commentLines(event.comment, t),
       ];
     case 'application.stage_changed':
+    case 'application.force_moved':
       return commentLines(event.comment, t);
     default:
       return [];

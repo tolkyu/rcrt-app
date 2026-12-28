@@ -426,6 +426,12 @@ export const candidateHistoryEventSchema = z
     }),
     z.object({
       ...eventBase,
+      type: z.literal('application.force_moved'),
+      data: z.object({ from: stage, to: stage }).optional(),
+      comment: z.string().optional(),
+    }),
+    z.object({
+      ...eventBase,
       type: z.enum(PROBATION_HISTORY_TYPES),
       data: probationFactsSchema.optional(),
       reason: z.string().optional(),

@@ -5,6 +5,7 @@ import {
   CANDIDATE_EDIT_FIELDS,
   CANDIDATE_SOURCE_CHANNELS,
 } from '../../lib/candidate-options';
+import { isForcePair } from '../../lib/force-move';
 import {
   INTERVIEW_KINDS,
   INTERVIEW_RESULTS,
@@ -367,6 +368,13 @@ export const EVENT_PAYLOADS = {
     })
     .strict()
     .refine((value) => value.from !== value.to),
+  'application.force_moved': z
+    .object({
+      from: z.enum(APPLICATION_STAGES),
+      to: z.enum(APPLICATION_STAGES),
+    })
+    .strict()
+    .refine((value) => isForcePair(value.from, value.to)),
   'application.owner_reassigned': z
     .object({ from: id, to: id })
     .strict()
@@ -475,6 +483,13 @@ export async function appendEvent<T extends EventType>(
       data.sensitivity !== 'GENERAL')
   )
     throw new Error(`${data.type} holds only a comment and is GENERAL`);
+  if (
+    data.type === 'application.force_moved' &&
+    (!data.forced ||
+      !commentPii.safeParse(data.pii).success ||
+      data.sensitivity !== 'GENERAL')
+  )
+    throw new Error(`${data.type} is forced, holds a comment and is GENERAL`);
   const payload = EVENT_PAYLOADS[data.type].parse(data.payload);
   const pii =
     data.type === 'vacancy.updated' && data.pii !== null

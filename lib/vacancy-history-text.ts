@@ -258,6 +258,15 @@ export function describeVacancyHistoryEvent(
             })
           : t('history.events.stageChangedBare'),
       );
+    case 'application.force_moved':
+      return only(
+        event.data
+          ? t('history.events.forceMoved', {
+              from: stages(event.data.from),
+              to: stages(event.data.to),
+            })
+          : t('history.events.forceMovedBare'),
+      );
     case 'probation.started':
     case 'probation.passed':
     case 'probation.failed':

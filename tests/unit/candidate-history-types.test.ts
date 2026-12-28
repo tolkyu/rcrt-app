@@ -20,6 +20,7 @@ describe('history filters [STORY-CAND-04-2]', () => {
       ...OFFER_HISTORY_TYPES,
       'application.created',
       'application.stage_changed',
+      'application.force_moved',
       'application.tl_accepted',
       'application.team_lead_changed',
       'application.vacancy_changed',
@@ -70,6 +71,7 @@ describe('history filters [STORY-CAND-04-2]', () => {
     const data: Record<string, unknown> = {
       'application.created': { sourceType: 'DIRECT' },
       'application.stage_changed': { from: 'NEW', to: 'IN_WORK' },
+      'application.force_moved': { from: 'NEW', to: 'POLYGRAPH' },
       'interview.scheduled': { kind: 'SCREENING' },
       'interview.completed': { kind: 'SCREENING' },
       'interview.result_recorded': { result: 'PASS', onBehalf: false },
