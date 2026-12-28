@@ -175,6 +175,7 @@ export function useStatusWrite(vacancy: StatusSubject) {
           {
             stale: t('stale'),
             statusInvalid: tConflict('VACANCY_STATUS_INVALID'),
+            placesTaken: tConflict('VACANCY_PLACES_TAKEN'),
           },
           ['gone', 'forbidden', 'rateLimited'],
         );

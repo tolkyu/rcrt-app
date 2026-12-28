@@ -561,3 +561,12 @@ Q-271 blocks the reopen part of S6; Q-272 and Q-273 block S13 and S15 texts only
 | Seeded `probation.started` | No `offerId`, `offerVersionNo`: seeded probations have no offer (`offer_id` null).                    |
 | `GET probation`            | Also answers `applicationVersion` for `expectedVersion`.                                              |
 | Vacancy rows               | A correlated probe on the unique index, not a join: the join became a sequential scan of `probation`. |
+
+## 17. Errata (slice S6)
+
+| Topic                | As built                                                                                                                                             |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fill helper          | `fillIfFull(tx, ctx, vacancyId)`: the context gives the actor, clock and mutation id. Returns `true` when it filled.                                 |
+| Reopen guard         | Built: Q-271 approved by the owner as D290 (relayed by the coordinator). Text: «Усі місця зайняті. Щоб відкрити вакансію, збільште кількість місць.» |
+| History row          | «Статус змінено: … → Заповнена». The approved text «Вакансію заповнено» is for S13.                                                                  |
+| Vacancy history read | Returns only `from`, `to`, `reason` of `vacancy.status_changed`.                                                                                     |

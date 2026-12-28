@@ -376,6 +376,8 @@ Without approval this story is not built. PRD today gives no way out of a probat
 | Tasks                  | Підтвердіть перший робочий день · Випробування закінчується · Завершіть випробування · Відкрити знову? · Вакансію заповнено: перевірте кандидатуру                                                                                                                                                           |
 | Only with Q-264, Q-265 | Виправити дату початку · Скасувати завершення · Дату можна змінити лише на ранішу.                                                                                                                                                                                                                           |
 
+Added by D290 (Q-271), reopen dialog error: «Усі місця зайняті. Щоб відкрити вакансію, збільште кількість місць.»
+
 ## 6. Contradictions
 
 | №   | Contradiction                                                                                             | Where                                                                                                                                                      | Proposed correction                                            |

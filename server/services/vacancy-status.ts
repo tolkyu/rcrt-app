@@ -9,6 +9,7 @@ import type { VerticalId } from '../authz/types';
 import { mayRequestStatusAction } from '../authz/vacancy-status';
 import type { RequestContext } from '../context/request-context';
 import {
+  allPlacesTaken,
   isRepeat,
   transitionTarget,
   VACANCY_TRANSITIONS,
@@ -18,6 +19,7 @@ import { appendEvent, emitVacancyChange } from '../events';
 import { ConflictError, ForbiddenError, NotFoundError } from '../http/errors';
 import { uuidOf } from '../http/params';
 import { lockVacancy, updateVacancy } from '../repositories/vacancy';
+import { readStageCounters } from '../repositories/vacancy-stage-count';
 import { consumeVacancyWriteLimit, lockAuthors, readVacancy } from './vacancy';
 
 const holdsAnyStatusGrant = (ctx: RequestContext) =>
@@ -61,6 +63,14 @@ export async function changeVacancyStatus(
     if (target === null) throw new ConflictError('VACANCY_STATUS_INVALID');
     if (row.version !== body.expectedVersion)
       throw new ConflictError('STALE_STATE');
+    if (
+      action === 'REOPEN' &&
+      allPlacesTaken(
+        headcount ?? row.headcount,
+        await readStageCounters(tx, id),
+      )
+    )
+      throw new ConflictError('VACANCY_PLACES_TAKEN');
 
     const now = ctx.clock.now();
     const closing = target === 'CANCELLED';

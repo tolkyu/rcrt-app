@@ -146,7 +146,11 @@ function present(row: VacancyHistoryRow, names: Names): VacancyHistoryEvent {
       return {
         ...base,
         type,
-        data: data && { ...data, ...(reason ? { reason } : {}) },
+        data: data && {
+          from: data.from,
+          to: data.to,
+          ...(reason ? { reason } : {}),
+        },
       };
     }
     case 'vacancy.urgency_changed':

@@ -8,6 +8,7 @@ import { insertProbations } from '../repositories/probation';
 import { addressees } from './shared/addressees';
 import { writeApplicationRecord } from './shared/application-record-write';
 import { plannedFirstDayWrite } from './shared/first-day-plan';
+import { fillIfFull } from './shared/vacancy-fill';
 
 export const confirmFirstDay = (
   ctx: RequestContext,
@@ -93,6 +94,7 @@ export const confirmFirstDay = (
               plannedEndDate,
             },
           });
+          await fillIfFull(tx, at, locked.vacancyId);
         },
       };
     },

@@ -749,6 +749,30 @@ describe('reopen [STORY-VAC-02-1, D130(4)]', () => {
     },
   );
 
+  it('keeps the dialog with the reason when all places are taken, and a larger number goes through', async () => {
+    let attempt = 0;
+    const api = stubApi({
+      [PUT]: () =>
+        attempt++ === 0
+          ? problem(409, 'VACANCY_PLACES_TAKEN')
+          : json(open({ version: 6, headcount: 3 })),
+    });
+    mount(filled());
+    const dialog = await openDialog();
+    await userEvent.click(confirm(dialog));
+    expect((await within(dialog).findByRole('alert')).textContent).toBe(
+      'Усі місця зайняті. Щоб відкрити вакансію, збільште кількість місць.',
+    );
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: t.reopenDialog.increase }),
+    );
+    await userEvent.click(confirm(dialog));
+    await gone();
+    expect(
+      api.calls.filter((call) => call.method === 'PUT').at(-1)?.body,
+    ).toEqual({ action: 'REOPEN', expectedVersion: 5, headcount: 3 });
+  });
+
   it('a double press sends one request', async () => {
     const api = stubApi({
       [PUT]: () => json(open({ version: 6, headcount: 2 })),
