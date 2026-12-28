@@ -21,7 +21,11 @@ const offerId = '6f1c0c4e-6f5a-4f57-9a39-6a3f3c9f7a11';
 
 describe('offer draft input [OFFER-01]', () => {
   it('accepts a first draft, a copy and an edit', () => {
-    for (const body of [{ expectedVersion: 1, terms }, { expectedVersion: 1 }])
+    for (const body of [
+      { expectedVersion: 1, terms },
+      { expectedVersion: 1 },
+      { expectedVersion: 1, comment: 'Коментар' },
+    ])
       expect(createOfferVersionSchema.safeParse(body).success).toBe(true);
     expect(
       updateOfferDraftSchema.safeParse({ expectedVersion: 1, offerId, terms })
@@ -39,7 +43,8 @@ describe('offer draft input [OFFER-01]', () => {
     { terms: { ...terms, additionalTerms: 'a'.repeat(2001) } },
     { terms: { ...terms, additionalTerms: 'a\u200bb' } },
     { terms: { ...terms, extra: true } },
-    { terms, comment: 'Коментар' },
+    { terms, comment: 'a'.repeat(501) },
+    { terms, comment: 'a\u200bb' },
   ])('refuses %j', (body) => {
     expect(
       createOfferVersionSchema.safeParse({ expectedVersion: 1, ...body })

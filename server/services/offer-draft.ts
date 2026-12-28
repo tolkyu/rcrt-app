@@ -26,6 +26,7 @@ import { findUnprintableCharacters } from '../integrations/pdf/font-coverage';
 import {
   expireOffer,
   insertOfferVersion,
+  supersedeOffers,
   updateOfferDraft,
   type OfferTermsValues,
 } from '../repositories/offer';
@@ -50,7 +51,7 @@ type AppliedWrite =
       readonly terms: OfferTerms;
       readonly fields: readonly string[];
     }
-  | Extract<OfferRecord, { type: 'expired' }>;
+  | Extract<OfferRecord, { type: 'expired' | 'superseded' }>;
 
 const TERM_FIELDS: Record<keyof OfferTerms, string> = {
   amountMinor: 'salary_amount',
@@ -158,6 +159,23 @@ async function applyWrite(
         versionNo: latest!.versionNo,
       };
     }
+    case 'superseded': {
+      const { offerId, cause, comment } = write;
+      assertOfferApplied(
+        (await supersedeOffers(
+          tx,
+          [offerId],
+          { cause, by: step.authors.auth.userId, comment },
+          now,
+        )) === 1,
+      );
+      return {
+        type: 'superseded',
+        offerId,
+        versionNo: latest!.versionNo,
+        wasSent: latest!.sentAt !== null,
+      };
+    }
     default:
       throw new Error(`UNEXPECTED_OFFER_DRAFT_WRITE ${write.type}`);
   }
@@ -201,17 +219,15 @@ export const createOfferVersion = (
     write: async (step) => {
       const latest = await lockLatestOffer(step);
       const action = versionAction(latest ? [latest] : [], step.now);
-      if (action === 'REPLACE_SENT' || action === 'REPLACE_ACCEPTED') {
-        if (
-          !can(
-            step.authors.auth,
-            OFFER_PERMISSIONS[action],
-            applicationRefOf(step.locked),
-          )
+      if (
+        action &&
+        !can(
+          step.authors.auth,
+          OFFER_PERMISSIONS[action],
+          applicationRefOf(step.locked),
         )
-          throw new ForbiddenError();
-        throw new InvalidTransitionError('INVALID_TRANSITION');
-      }
+      )
+        throw new ForbiddenError();
       const vacancy = await findOfferVacancyDefaults(
         step.tx,
         step.locked.vacancyId,
@@ -229,6 +245,7 @@ export const createOfferVersion = (
         {
           type: 'createVersion',
           ...(terms ? { terms } : {}),
+          ...(body.comment ? { comment: body.comment } : {}),
         },
         vacancy,
       );

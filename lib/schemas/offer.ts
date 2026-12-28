@@ -35,6 +35,10 @@ export const createOfferVersionSchema = z
       description:
         'Required for the first version; without it a new version copies the last one.',
     }),
+    comment: multilineText(OFFER_COMMENT_MAX).optional().meta({
+      description:
+        'Required over an accepted version; stored with it, never in history or audit.',
+    }),
   })
   .meta({ id: 'CreateOfferVersion' });
 export type CreateOfferVersionInput = z.output<typeof createOfferVersionSchema>;
