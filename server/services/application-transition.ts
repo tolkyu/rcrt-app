@@ -240,9 +240,7 @@ export async function applyTransition<
       tx,
       parties.filter((id) => id !== null),
     );
-    const readable = definition.judge
-      ? and(applicationReadWhere(auth), liveCandidateWhere())!
-      : applicationReadWhere(auth);
+    const readable = and(applicationReadWhere(auth), liveCandidateWhere())!;
     if (claim.replayed) {
       if (claim.requestHash !== hash)
         throw new ConflictError('IDEMPOTENCY_KEY_REUSED');

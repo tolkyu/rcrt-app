@@ -771,3 +771,32 @@ describe('undo-close: contract [PIPE-05]', () => {
     });
   });
 });
+
+describe('undo on a deleted candidate [PIPE-05, SEC-CORE-09]', () => {
+  it('answers 404 and leaves the application closed', async () => {
+    await fixture.run(async (args) => {
+      const s = await declined(args);
+      await args.ctx.db
+        .update(schema.candidate)
+        .set({
+          deletedAt: at(1000),
+          deletedBy: s.head.id,
+          deleteReason: COMMENT,
+        })
+        .where(eq(schema.candidate.id, s.candidateId));
+      args.at(at(3000));
+      const response = await undoBy(args, s.teamLead.identity)(
+        s.application.id,
+        undo,
+      );
+      expect([response.status, (await problem(response)).code]).toEqual([
+        404,
+        'NOT_FOUND',
+      ]);
+      expect(await stored(args, s.application.id)).toMatchObject({
+        stage: 'REJECTED',
+        version: 2,
+      });
+    });
+  });
+});
