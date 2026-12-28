@@ -111,7 +111,8 @@ describe('offer query plans with 4000 versions [PERF-02, ADR-029 §15]', () => {
   it('reads the versions of a card', () =>
     explainLast(
       'card',
-      () => readOfferVersions(orm, applicationId, sql`true`, sql`true`),
+      () =>
+        readOfferVersions(orm, applicationId, sql`true`, sql`true`, sql`true`),
       'offer_application_version_uq',
     ));
 

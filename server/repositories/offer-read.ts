@@ -24,11 +24,15 @@ export async function readOfferVersions(
   applicationId: string,
   read: SQL,
   restricted: SQL,
+  salaryRead: SQL,
 ) {
   const protection = sql<boolean>`coalesce(${restricted}, false)`;
   const visible = sql`(${protection} or ${offer.sentAt} is not null)`;
+  const termsVisible = sql`(${protection} or (coalesce(${salaryRead}, false) and ${offer.sentAt} is not null))`;
   const shown = <T>(value: SQL) =>
     sql<T | null>`case when ${visible} then ${value} end`;
+  const term = <T>(value: SQL) =>
+    sql<T | null>`case when ${termsVisible} then ${value} end`;
   const rows = await db
     .select({
       applicationVersion: application.version,
@@ -57,19 +61,19 @@ export async function readOfferVersions(
         versionNo: offer.versionNo,
         status: offer.status,
         supersededCause: offer.supersededCause,
-        amountMinor: shown<string>(sql`${offer.salaryAmountMinor}::text`),
-        currency: shown<NonNullable<typeof offer.$inferSelect.salaryCurrency>>(
+        amountMinor: term<string>(sql`${offer.salaryAmountMinor}::text`),
+        currency: term<NonNullable<typeof offer.$inferSelect.salaryCurrency>>(
           sql`${offer.salaryCurrency}`,
         ),
-        grossNet: shown<typeof offer.$inferSelect.grossNet>(
+        grossNet: term<typeof offer.$inferSelect.grossNet>(
           sql`${offer.grossNet}`,
         ),
-        period: shown<typeof offer.$inferSelect.payPeriod>(
+        period: term<typeof offer.$inferSelect.payPeriod>(
           sql`${offer.payPeriod}`,
         ),
-        startDate: shown<string>(sql`${offer.startDate}::text`),
-        probationDays: shown<number>(sql`${offer.probationDays}`),
-        additionalTerms: shown<string>(sql`${offer.additionalTerms}`),
+        startDate: term<string>(sql`${offer.startDate}::text`),
+        probationDays: term<number>(sql`${offer.probationDays}`),
+        additionalTerms: term<string>(sql`${offer.additionalTerms}`),
         letterDate: shown<string>(sql`${offer.letterDate}::text`),
         validThrough: shown<string>(sql`${offer.validThrough}::text`),
         validUntil:

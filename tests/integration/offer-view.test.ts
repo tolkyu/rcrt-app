@@ -80,6 +80,11 @@ const outside: readonly Actor[] = ['finance', 'foreignHeadHr'];
 const FIRST_DRAFT = { amount: '111222333', terms: 'ПершаЧернетка' };
 const NEXT_DRAFT = { amount: '444555666', terms: 'ДругаЧернетка' };
 const FIRST_DATE = '2026-12-07';
+const FORMED = {
+  signer: 'Прихований Підписант',
+  letterDate: '2027-03-03',
+  validThrough: '2027-03-08',
+};
 const NEXT_DATE = '2026-12-09';
 const START = Date.parse('2026-11-16T09:00:00Z');
 let tick = 0;
@@ -106,6 +111,54 @@ const seed = (state: OfferState) =>
     state,
   );
 
+async function formUnsentLetter(offerId: string) {
+  const [template] = await orm()
+    .insert(schema.offerTemplate)
+    .values({
+      name: `Тестовий шаблон ${randomUUID()}`,
+      body: { type: 'doc' },
+      companyName: 'Тест',
+      signerTitle: 'Керівник HR',
+      isActive: false,
+      createdBy: users.headHr.id,
+      updatedBy: users.headHr.id,
+    })
+    .returning({ id: schema.offerTemplate.id });
+  const fileId = randomUUID();
+  await orm()
+    .insert(schema.fileObject)
+    .values({
+      id: fileId,
+      bucket: 'offer',
+      storageKey: `${app.verticalId}/${fileId}`,
+      verticalId: app.verticalId,
+      ownerType: 'offer',
+      ownerId: offerId,
+      mimeType: 'application/pdf',
+      sizeBytes: 1n,
+      status: 'READY',
+      completedAt: new Date(START),
+    });
+  await setOfferLetter(
+    orm(),
+    offerId,
+    {
+      letterFileId: fileId,
+      templateId: template!.id,
+      templateVersion: 1,
+      signerId: users.headHr.id,
+      signerName: FORMED.signer,
+      preparedBy: users.headHr.id,
+      preparedAt: new Date(START),
+      letterDate: FORMED.letterDate,
+      validityDays: 5,
+      validThrough: FORMED.validThrough,
+      validUntil: new Date('2027-03-08T22:00:00Z'),
+    },
+    new Date(START),
+  );
+}
+
 async function seedHistory() {
   await createOfferVersion(
     as('headHr'),
@@ -125,6 +178,7 @@ async function seedHistory() {
     randomUUID(),
   );
   const [first] = await db.admin<{ id: string }[]>`select id from app.offer`;
+  await formUnsentLetter(first!.id);
   await supersedeOffers(
     orm(),
     [first!.id],
@@ -210,6 +264,9 @@ const secretsIn = async (value: unknown) => {
     nextDraftAmount: NEXT_DRAFT.amount,
     nextDraftTerms: NEXT_DRAFT.terms,
     nextDraftDate: NEXT_DATE,
+    unsentSigner: FORMED.signer,
+    unsentLetterDate: FORMED.letterDate,
+    unsentValidThrough: FORMED.validThrough,
     file: files.flatMap((file) => [file.id, file.key]),
   };
   return Object.entries(secrets).flatMap(([name, secret]) =>
@@ -293,6 +350,9 @@ describe('what each role reads of an offer [VIS-01, ADR-029 §9]', () => {
         'nextDraftAmount',
         'nextDraftTerms',
         'nextDraftDate',
+        'unsentSigner',
+        'unsentLetterDate',
+        'unsentValidThrough',
       ],
       elsewhere: [],
     });
@@ -362,6 +422,22 @@ describe('what each role reads of an offer [VIS-01, ADR-029 §9]', () => {
       Array(4).fill('NOT_FOUND'),
     );
     expect(await secretsIn(all)).toEqual([]);
+    expect(await viewAudits()).toEqual([]);
+  });
+
+  it('keeps sent terms from a reader without the salary right', async () => {
+    const ctx = as('lead');
+    const grants = new Map(ctx.auth.grants);
+    grants.delete('offer.salary.read');
+    const view = await getApplicationOffer(
+      { ...ctx, auth: { ...ctx.auth, grants } },
+      app.id,
+    );
+    expect(await secretsIn(view)).toEqual([]);
+    expect(view.versions.map((v) => [v.versionNo, Object.keys(v)])).toEqual([
+      [2, ['id', 'versionNo', 'state', 'letter', 'sentAt', 'decline']],
+      [1, ['id', 'versionNo', 'state', 'supersededCause']],
+    ]);
     expect(await viewAudits()).toEqual([]);
   });
 
