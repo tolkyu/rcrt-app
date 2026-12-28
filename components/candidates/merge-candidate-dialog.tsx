@@ -1,5 +1,6 @@
 'use client';
 
+import { refusedTexts, takeRefused } from '@/lib/reason-refusals';
 import { captureCandidateMutation } from './candidate-mutation-capture';
 import {
   useCandidateActionLifetime,
@@ -137,6 +138,7 @@ function MergeCandidateForm({
   const otherId = selected.kind === 'empty' ? null : selected.id;
 
   const [pending, setPending] = useState(false);
+  const [refused, setRefused] = useState<string | null>(null);
   const [failure, setFailure] = useState<CandidateMergeFailure | null>(null);
   const attempt = useRef<{ signature: string; key: string } | null>(null);
   useLayoutEffect(
@@ -227,7 +229,8 @@ function MergeCandidateForm({
           next === 'mfaRequired'
         )
           retire(isSessionLoss(error) ? 'forbidden' : next);
-        else setFailure(next);
+        else if (!takeRefused(refusedTexts(error, body).reason, setRefused))
+          setFailure(next);
         if (isSessionLoss(error) || OUTDATED.includes(next))
           for (const queryKey of [currentKey, queryKeys.candidate(otherCardId)])
             queryClient.invalidateQueries({ queryKey }).catch(() => undefined);
@@ -332,6 +335,7 @@ function MergeCandidateForm({
         label: t('reason'),
         maxLength: CANDIDATE_MERGE_REASON_MAX,
         countLength: serverTextLength,
+        refused,
       }}
       confirmLabel={t('confirm')}
       pending={pending}

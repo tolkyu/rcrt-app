@@ -1,5 +1,6 @@
 'use client';
 
+import { refusedTexts, takeRefused } from '@/lib/reason-refusals';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
@@ -47,6 +48,7 @@ export default function DeleteCandidateDialog({
   const queryClient = useQueryClient();
   const { mountedRef, busyRef, tryLock } = useSubmissionLock();
   const [pending, setPending] = useState(false);
+  const [refused, setRefused] = useState<string | null>(null);
   const [failure, setFailure] = useState<CandidateDeleteFailure | null>(null);
   const attempt = useRef<{ body: DeleteCandidateInput; key: string } | null>(
     null,
@@ -78,7 +80,11 @@ export default function DeleteCandidateDialog({
         queryClient
           .invalidateQueries({ queryKey: cardKey })
           .catch(() => undefined);
-      if (mountedRef.current) setFailure(next);
+      if (
+        mountedRef.current &&
+        !takeRefused(refusedTexts(error, frozen.body).reason, setRefused)
+      )
+        setFailure(next);
       release();
       return;
     }
@@ -114,6 +120,7 @@ export default function DeleteCandidateDialog({
         label: t('reason'),
         maxLength: CANDIDATE_DELETE_REASON_MAX,
         countLength: serverTextLength,
+        refused,
       }}
       confirmLabel={t('confirm')}
       cancelLabel={t('keep')}

@@ -2,6 +2,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { ApiError, apiRequest } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
+import { refusedTexts } from '@/lib/reason-refusals';
 import {
   vacancyDeletedSchema,
   vacancyDetailSchema,
@@ -31,6 +32,7 @@ export interface ClosableDraft {
 
 export type CloseFailure =
   | 'invalid'
+  | 'reasonChars'
   | 'notDraft'
   | 'stale'
   | 'gone'
@@ -60,7 +62,10 @@ export function classifyCloseFailure(
   if (error.code === 'VACANCY_NOT_DRAFT') return 'notDraft';
   if (error.code === 'STALE_STATE') return 'stale';
   // Only the reason can be a 400: a delete has no body.
-  return error.status === 400 && kind === 'cancel' ? 'invalid' : 'failed';
+  if (error.status !== 400 || kind !== 'cancel') return 'failed';
+  return refusedTexts(error, { reason: '' }).reason === undefined
+    ? 'invalid'
+    : 'reasonChars';
 }
 
 /** A failure whose request may still have been applied: the next press checks before it warns. */

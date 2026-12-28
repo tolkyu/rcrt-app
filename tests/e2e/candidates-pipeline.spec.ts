@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import messages from '../../messages/uk.json' with { type: 'json' };
 import { checkAccessibility } from '../support/accessibility';
+import { resetRateLimits } from '../support/candidate-db';
 import { captureScreen, viewportOf } from './screens';
 import {
   E2E_ORIGIN,
@@ -190,6 +191,47 @@ test.describe('recruiter owner walks NEW to the Team Lead [PIPE-02..05, PIPE-08]
     await checkAccessibility(page, info);
     await dialog.getByRole('button', { name: messages.common.close }).click();
     await expect(dialog).toBeHidden();
+  });
+
+  test('keeps the card actions blocked until the card is read again', async ({
+    page,
+  }, info) => {
+    await resetRateLimits();
+    const name = candidateName(info, 'читання');
+    seeded = await seedApplication(RECRUITER, name);
+    await openCard(page, seeded, name);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(
+      (url) => url.pathname === `/api/v1/candidates/${seeded!.candidateId}`,
+      async (route) => {
+        await held;
+        await route.fallback();
+      },
+    );
+    await button(page, copy.actions.start).click();
+    await dialogOf(page)
+      .getByRole('button', { name: copy.start.confirm })
+      .click();
+    await expect(dialogOf(page)).toBeHidden();
+    const blocked = page.locator(
+      '[aria-busy="true"]:has([data-pipeline-status])',
+    );
+    await expect(blocked).toBeVisible();
+    const stale = button(page, copy.actions.start).filter({ visible: true });
+    await expect(stale).toHaveCSS('opacity', '0.5');
+    await stale.click();
+    await stale.press('Enter');
+    await stale.press('Space');
+    await expect(dialogOf(page)).toHaveCount(0);
+    release();
+    await expect(blocked).toHaveCount(0);
+    await button(page, copy.actions.submit).filter({ visible: true }).click();
+    await expect(
+      dialogOf(page).getByRole('heading', { name: copy.submit.title }),
+    ).toBeVisible();
   });
 
   test('closes at the Team Lead stage with the decision warning', async ({

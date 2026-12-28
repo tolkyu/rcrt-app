@@ -2,6 +2,7 @@ import type {
   InvalidateQueryFilters,
   QueryClient,
 } from '@tanstack/react-query';
+import { outdatedCards } from '@/lib/card-outdated';
 import { queryKeys } from '@/lib/query-keys';
 
 export function refreshApplicationCaches(
@@ -27,6 +28,7 @@ export function refreshApplicationCaches(
     { queryKey: queryKeys.calendarAll() },
     { queryKey: queryKeys.cancellationTextsAll() },
   ];
+  outdatedCards.add(candidateId);
   for (const target of targets)
     queryClient.invalidateQueries(target).catch(() => undefined);
 }

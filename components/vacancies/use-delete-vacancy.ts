@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useRef, useState } from 'react';
 import { isSessionLoss } from '@/lib/api-client';
+import { refusedTexts, takeRefused } from '@/lib/reason-refusals';
 import { queryKeys } from '@/lib/query-keys';
 import type {
   DeleteVacancyInput,
@@ -59,6 +60,7 @@ export function useDeleteVacancy(
   const [draft, setDraft] = useState<DeleteDraft>(initialDraft);
   const [failure, setFailure] = useState<DeleteFailure | null>(null);
   const [pending, setPending] = useState(false);
+  const [refused, setRefused] = useState<string | null>(null);
   const attempt = useRef<Attempt | null>(null);
   const clearLocal = useCallback(() => {
     attempt.current = null;
@@ -139,7 +141,11 @@ export function useDeleteVacancy(
       if (!isRetryable(next)) attempt.current = null;
       if (next === 'stale') await reload().catch(() => undefined);
       if (next === 'targetGone') await reloadTargets().catch(() => undefined);
-      if (mountedRef.current) setFailure(next);
+      if (
+        mountedRef.current &&
+        !takeRefused(Object.values(refusedTexts(error, body))[0], setRefused)
+      )
+        setFailure(next);
       return false;
     }
     attempt.current = null;
@@ -184,6 +190,7 @@ export function useDeleteVacancy(
     },
     blocker,
     failure,
+    refused,
     pending,
     submit,
   };

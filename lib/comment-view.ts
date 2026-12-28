@@ -1,11 +1,12 @@
-import { normalizeReason } from './reason-text';
+import { hasOnlyReasonChars, normalizeReason } from './reason-text';
 import { reasonLength } from './reason-length';
 import type { CommentDto } from './schemas/comment';
 
-export type TextProblem = 'empty' | 'long';
+export type TextProblem = 'empty' | 'chars' | 'long';
 
 export function textProblem(value: string, max: number): TextProblem | null {
   if (!normalizeReason(value)) return 'empty';
+  if (!hasOnlyReasonChars(value)) return 'chars';
   return reasonLength(value) > max ? 'long' : null;
 }
 

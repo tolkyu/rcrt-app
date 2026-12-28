@@ -1,6 +1,7 @@
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef } from 'react';
 import { Button } from '@/components/ui/button';
+import { useReasonChars } from '@/components/ui/use-reason-chars';
 import { COMMENT_BODY_MAX } from '@/lib/comment-options';
 import { textProblem } from '@/lib/comment-view';
 import type { MentionPick } from '@/lib/mention-text';
@@ -36,7 +37,10 @@ export function CommentEditForm({
   const t = useTranslations('candidates.comments');
   const problemText = useCommentProblemText();
   const errorId = useId();
-  const field = useRef<HTMLTextAreaElement>(null);
+  const [field, chars] = useReasonChars(
+    value,
+    problem === 'chars' ? value : null,
+  );
   const focusOnce = useRef(takeFocus);
   useEffect(() => {
     const target = field.current;
@@ -52,12 +56,19 @@ export function CommentEditForm({
       return;
     target.focus();
     target.setSelectionRange(target.value.length, target.value.length);
-  }, []);
+  }, [field]);
   const shown =
-    problem !== 'conflict' && textProblem(value, COMMENT_BODY_MAX) === 'long'
-      ? 'long'
-      : problem;
+    problem === 'conflict'
+      ? problem
+      : chars.invalid
+        ? 'chars'
+        : textProblem(value, COMMENT_BODY_MAX) === 'long'
+          ? 'long'
+          : problem;
   const blocked = shown === 'conflict';
+  const save = () => {
+    if (!blocked && !chars.focusIfInvalid()) onSave();
+  };
   return (
     <div className="mt-2 space-y-2">
       <CommentField
@@ -67,7 +78,12 @@ export function CommentEditForm({
         picks={picks}
         aria-label={t('field')}
         aria-describedby={shown ? errorId : undefined}
-        aria-invalid={shown === 'long' || shown === 'empty' || undefined}
+        aria-invalid={
+          shown === 'long' ||
+          shown === 'empty' ||
+          shown === 'chars' ||
+          undefined
+        }
         className="max-h-[calc(8lh+1.5rem+2px)]"
         onChange={onChange}
         onKeyDown={(event) => {
@@ -76,7 +92,7 @@ export function CommentEditForm({
             onCancel();
           } else if (isSaveShortcut(event)) {
             event.preventDefault();
-            if (!blocked) onSave();
+            save();
           }
         }}
       />
@@ -99,9 +115,7 @@ export function CommentEditForm({
           className="min-h-11"
           aria-disabled={blocked || undefined}
           aria-describedby={blocked ? errorId : undefined}
-          onClick={() => {
-            if (!blocked) onSave();
-          }}
+          onClick={save}
         >
           {t('save')}
         </Button>

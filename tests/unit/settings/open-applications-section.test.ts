@@ -146,3 +146,43 @@ describe('open applications section [STORY-ROLE-06-2, ROLE-06]', () => {
     );
   });
 });
+
+describe('refused characters in the reassign reason [D113]', () => {
+  it('sends nothing and focuses the field', async () => {
+    const { post, picker } = await renderSection(() => json({ items: [] }));
+    fireEvent.change(picker, { target: { value: replacementId } });
+    fireEvent.change(reason(), { target: { value: 'a\u200Bb' } });
+    fireEvent.click(submit());
+    await waitFor(() =>
+      expect(reason().getAttribute('aria-invalid')).toBe('true'),
+    );
+    expect(screen.getByText(messages.common.invalidChars)).toBeTruthy();
+    expect(document.activeElement).toBe(reason());
+    expect((reason() as HTMLTextAreaElement).value).toBe('a\u200Bb');
+    expect(reason().getAttribute('aria-describedby')?.split(' ')).toContain(
+      screen.getByRole('alert').id,
+    );
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('puts a server refusal on the field', async () => {
+    const { picker } = await renderSection(() =>
+      json(
+        {
+          code: 'VALIDATION_FAILED',
+          errors: [{ path: 'body.reason', code: 'custom' }],
+        },
+        400,
+      ),
+    );
+    fireEvent.change(picker, { target: { value: replacementId } });
+    fireEvent.change(reason(), { target: { value: 'Звільнення' } });
+    fireEvent.click(submit());
+    await waitFor(() =>
+      expect(reason().getAttribute('aria-invalid')).toBe('true'),
+    );
+    expect(screen.getByText(messages.common.invalidChars)).toBeTruthy();
+    expect(document.activeElement).toBe(reason());
+    expect((reason() as HTMLTextAreaElement).value).toBe('Звільнення');
+  });
+});

@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { createElement } from 'react';
@@ -310,4 +316,42 @@ describe('transfer dialog [STORY-CAND-06-1, CAND-06, D50]', () => {
       classifyCandidateTransferFailure(new ApiError(status, code, [])),
     ).toBe(expected);
   });
+});
+
+describe('refused characters in the transfer reason [D113]', () => {
+  const field = () =>
+    screen.getByRole('textbox', { name: new RegExp(copy.reason) });
+
+  it('sends nothing, then puts a server refusal on the field', async () => {
+    respond([
+      () =>
+        Response.json(
+          {
+            code: 'VALIDATION_FAILED',
+            errors: [{ path: 'body.reason', code: 'custom' }],
+          },
+          { status: 400 },
+        ),
+    ]);
+    mount();
+    await fill();
+    fireEvent.change(field(), { target: { value: 'a\u200Bb' } });
+    await confirm();
+    await waitFor(() =>
+      expect(field().getAttribute('aria-invalid')).toBe('true'),
+    );
+    expect(screen.getByText(messages.common.invalidChars)).toBeTruthy();
+    expect(document.activeElement).toBe(field());
+    expect((field() as HTMLTextAreaElement).value).toBe('a\u200Bb');
+    expect(posts()).toEqual([]);
+    fireEvent.change(field(), { target: { value: 'Дубль' } });
+    await confirm();
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    await waitFor(() =>
+      expect(field().getAttribute('aria-invalid')).toBe('true'),
+    );
+    expect(screen.getByText(messages.common.invalidChars)).toBeTruthy();
+    expect(document.activeElement).toBe(field());
+    expect((field() as HTMLTextAreaElement).value).toBe('Дубль');
+  }, 20_000);
 });

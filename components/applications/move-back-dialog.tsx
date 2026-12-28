@@ -2,10 +2,11 @@
 
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { isUnfinishedPolygraph } from '@/lib/polygraph-options';
 import { reasonLength } from '@/lib/reason-length';
+import { takeRefused } from '@/lib/reason-refusals';
 import { APPLICATION_CLOSE_COMMENT_MAX } from '@/lib/schemas/application';
 import { toast } from '@/lib/toast';
 import { moveBackTarget } from '@/server/domain/pipeline/transitions';
@@ -32,6 +33,7 @@ export default function MoveBackDialog({
   onWriteFailed,
 }: PipelineDialogProps) {
   const routeHeld = useRef(false);
+  const [refused, setRefused] = useState<string | null>(null);
   const t = useTranslations('applications.pipeline.moveBack');
   const tMenu = useTranslations('applications.pipeline.menu');
   const tStages = useTranslations('candidates.stages');
@@ -56,6 +58,7 @@ export default function MoveBackDialog({
     capture,
     retire,
     onWriteFailed,
+    onRefused: (texts) => takeRefused(texts.comment, setRefused),
     onCommitted: () => {
       routeHeld.current = onCommitted?.() === true;
     },
@@ -98,6 +101,7 @@ export default function MoveBackDialog({
         label: t('comment'),
         maxLength: APPLICATION_CLOSE_COMMENT_MAX,
         countLength: reasonLength,
+        refused,
       }}
       onOpenChange={(open) => {
         if (!open) onClose();

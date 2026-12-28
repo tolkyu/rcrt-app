@@ -5,7 +5,9 @@ import { useId, useState } from 'react';
 import type { PipelineDialogProps } from '@/components/applications/pipeline-dialog-types';
 import { PipelineError } from '@/components/applications/pipeline-error';
 import { PipelineFormDialog } from '@/components/applications/pipeline-form-dialog';
+import { useReasonChars } from '@/components/ui/use-reason-chars';
 import { kyivInputToIso } from '@/lib/kyiv-datetime';
+import { takeRefused } from '@/lib/reason-refusals';
 import { toast } from '@/lib/toast';
 import { useDraft, useInterviewAction } from './interview-action';
 import { emptySlot, SlotFields, slotErrors, type Slot } from './slot-fields';
@@ -28,6 +30,8 @@ export function ProposeTimeDialog({
   const [slots, setSlots] = useState<readonly Slot[]>(() => [emptySlot()]);
   const [now, setNow] = useState(() => Date.now());
   const comment = useDraft(application.id, kind);
+  const [refused, setRefused] = useState<string | null>(null);
+  const [charsRef, chars] = useReasonChars(comment.text.trim(), refused);
   const { pending, failure, submit } = useInterviewAction(
     kind,
     props,
@@ -42,6 +46,7 @@ export function ProposeTimeDialog({
       );
     },
     comment.clear,
+    (texts) => takeRefused(texts.comment, setRefused),
   );
   const errors = slotErrors(slots, now);
   const wrong = slots.findIndex((_, index) => errors[index] !== null);
@@ -66,14 +71,15 @@ export function ProposeTimeDialog({
       confirmLabel={title}
       pending={pending}
       error={failure ? <PipelineError failure={failure} /> : null}
-      confirmBlocked={blocker !== null || wrong >= 0}
-      blockedReason={blocker}
+      confirmBlocked={!chars.invalid && (blocker !== null || wrong >= 0)}
+      blockedReason={chars.invalid ? null : blocker}
       blockedBy={
         shown >= 0 ? `${slotsId}-${slots[shown]!.key}-error` : undefined
       }
       onClose={onClose}
       onCloseAutoFocus={onCloseAutoFocus}
       onConfirm={() => {
+        if (chars.focusIfInvalid()) return;
         const at = Date.now();
         setNow(at);
         if (slotErrors(slots, at).some((error) => error !== null)) return;
@@ -107,6 +113,8 @@ export function ProposeTimeDialog({
             : null
         }
         readOnly={pending}
+        charsError={chars.error}
+        inputRef={charsRef}
         onChange={comment.setText}
       />
     </PipelineFormDialog>

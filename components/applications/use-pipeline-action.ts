@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { useSubmissionLock } from '@/components/vacancies/use-submission-lock';
 import { isSessionLoss } from '@/lib/api-client';
 import { refreshApplicationCaches } from '@/lib/application-refresh';
+import { refusedTexts } from '@/lib/reason-refusals';
 import {
   classifyPipelineFailure,
   pipelineRequest,
@@ -26,6 +27,7 @@ export interface PipelineActionOptions<K extends PipelineKind> {
   onDone: (application: ApplicationDto) => void;
   onCommitted?: (application: ApplicationDto) => void;
   onWriteFailed?: (() => void) | undefined;
+  onRefused?: (texts: Partial<Record<string, string>>) => boolean;
 }
 
 export function usePipelineAction<K extends PipelineKind>({
@@ -38,6 +40,7 @@ export function usePipelineAction<K extends PipelineKind>({
   onDone,
   onCommitted,
   onWriteFailed,
+  onRefused,
 }: PipelineActionOptions<K>) {
   const queryClient = useQueryClient();
   const { mountedRef, busyRef, tryLock } = useSubmissionLock();
@@ -103,7 +106,7 @@ export function usePipelineAction<K extends PipelineKind>({
       const retiring = isSessionLoss(error) || RETIRING_FAILURES.includes(next);
       if (retiring || next === 'onHold' || next === 'notOpen') refresh();
       if (retiring) retire(next);
-      else setFailure(next);
+      else if (!onRefused?.(refusedTexts(error, body))) setFailure(next);
       release();
       return;
     }

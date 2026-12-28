@@ -7,6 +7,7 @@ export const FEED_BUFFER_MS = 250;
 export const FEED_JITTER_MS = 500;
 export const FEED_REFRESH_MARGIN_MS = 60_000;
 export const FEED_MIN_REFRESH_MS = 10_000;
+export const FEED_MAX_REFRESH_MS = 3_600_000;
 
 export interface FeedHandlers {
   readonly onEvent: (payload: unknown) => void;
@@ -83,9 +84,12 @@ export function startChangeFeed(deps: FeedDependencies): () => void {
   };
 
   const refreshDelay = (session: RealtimeSession) =>
-    Math.max(
-      FEED_MIN_REFRESH_MS,
-      Date.parse(session.expiresAt) - Date.now() - FEED_REFRESH_MARGIN_MS,
+    Math.min(
+      FEED_MAX_REFRESH_MS,
+      Math.max(
+        FEED_MIN_REFRESH_MS,
+        Date.parse(session.expiresAt) - Date.now() - FEED_REFRESH_MARGIN_MS,
+      ),
     );
 
   const refresh = async () => {

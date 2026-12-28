@@ -1,5 +1,26 @@
 # PROGRESS
 
+## 2026-12-28 — Candidate card: no old actions after a write [PIPE-02, D196]
+
+- After any application write, including `STALE_STATE`, the pipeline panel buttons stay in place but are dimmed and do nothing until a server read of the card succeeds. A local cache patch during that read does not unblock them; fresh data hydrated from the server does. The dim starts after 300 ms; the block is immediate. A failed read shows the existing retry block under the panel.
+- Validation: unit suite (465 files, 10655 tests, after merging the D113 branch), `tsc --noEmit`, ESLint, Prettier.
+- QA (2026-12-28, stack `hris-recruiting-u1`): build and `perf:size` passed, no limit changed. Initial JS (kB gzip): card 179.42, edit 183.70, new 183.68 of 185; candidate edit 178.75, candidate new 178.00, vacancies 177.36, board 176.98 of 180.
+- QA E2E: card, positions, vacancy form and draft close 188 passed, 3 skipped (desktop), 186 passed, 5 skipped (mobile); settings (places, open work) 14 (desktop) and 9 passed, 1 skipped (mobile); pipeline, close, late stages, interview, polygraph, history, board, comments, notes, delete, merge, transfer, files, live updates, vacancy status and delete 162 (desktop) and 158 (mobile) passed. The pipeline walk hit the known 429; the whole pipeline spec then passed 17/17 on both.
+- QA in the browser with a held card read: submit, reject, withdraw, stale state, polygraph take, schedule and result ignore mouse, touch, Enter, Space, ArrowDown, the more menu and the phone sticky bar, and send no request. Reads of 0 and 120 ms never dim; a 700 ms read dims after about 300 ms. Retry block passed at 320 and 390 px. A dialog with a failed write stays usable. A board write followed by the card gives live buttons.
+- Added E2E: `candidates-pipeline.spec.ts` holds the card read.
+- Gap: the blocked buttons are not announced as disabled to screen readers (the wrapper has `aria-busy` only). Header card actions are not blocked.
+- Fixed after QA: when the fresh card removes the focused button, focus moves to the stage status (unit test).
+- Fixed after QA (older code): the live-update session is refreshed at most one hour later, so a client clock far behind no longer calls `/auth/realtime` in a loop (unit test).
+
+## 2026-12-28 — Refused characters in reasons and comments; position toggle focus [D113]
+
+- Every reason and comment dialog with a multiline schema now shows «Текст містить недопустимі символи. Приберіть їх.» on the field, keeps the text, focuses the field and sends nothing; the server field error (400, `custom`) lands on the same field. Cancel and draft cancel keep their own approved text.
+- Shared: `useReasonChars`, `refusedTexts`, `ConfirmDialog` reason. Polygraph dialogs, polygraph place and vacancy request already had the check.
+- `focusByKey` no longer accepts a disabled element as focused (possible cause of the mobile flake in `positions.spec.ts:187`; the CI failure itself has no trace to confirm it).
+- QA (2026-12-28): at 320 and 390 px a zero-width space gave a field error, focus, kept text and no write request, and the corrected text was sent: submit (both fields), comment add and edit, private note, withdraw, decline, propose time, pass, not pass, undo, move back, candidate delete, transfer, merge, former-employee flag removal, vacancy cancel, vacancy delete, draft cancel, reassign. The vacancy delete comment field stays while it has text after a change to a reason without a comment.
+- QA: `positions.spec.ts` on mobile 85/85 (five repeats).
+- Added E2E: `candidates-close.spec.ts` checks four refused characters on the withdraw comment.
+
 ## 2026-12-28 — Polygraph Q1: local demo seed [POLY-01, POLY-02, POLY-05]
 
 - New opt-in step `pnpm db:seed:polygraph`, after `db:seed`, `db:seed:auth`, `db:seed:vacancies` and `db:seed:candidates`. `db:seed`, `pnpm setup` and CI do not run it, so no existing count, spec or screenshot changes.

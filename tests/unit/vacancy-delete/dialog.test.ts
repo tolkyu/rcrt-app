@@ -1,4 +1,11 @@
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -930,4 +937,97 @@ describe('delete dialog explains a blocked confirm [ARCH-03]', () => {
       expect(screen.queryByRole('button', { name: t.retry })).toBeNull();
     },
   );
+});
+
+describe('delete dialog refuses characters in a rejection comment [D113]', () => {
+  const commentBox = () =>
+    screen.getByRole<HTMLTextAreaElement>('textbox', {
+      name: new RegExp(t.commentLabel),
+    });
+  const chooseReject = async () => {
+    await screen.findByTestId('delete-count');
+    await userEvent.click(screen.getByRole('radio', { name: t.reject }));
+    await userEvent.click(
+      screen.getByRole('combobox', { name: new RegExp(t.reasonLabel) }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', {
+        name: preview().rejectionReasons.find((item) => item.requiresComment)!
+          .label,
+      }),
+    );
+  };
+
+  it('sends nothing, then puts a server refusal on the field', async () => {
+    const api = stubApi({
+      [PREVIEW]: () => json(preview()),
+      [DELETE]: () =>
+        Response.json(
+          {
+            code: 'VALIDATION_FAILED',
+            errors: [
+              { path: 'body.applications.0.decision.comment', code: 'custom' },
+            ],
+          },
+          { status: 400 },
+        ),
+    });
+    mount();
+    await chooseReject();
+    fireEvent.change(commentBox(), { target: { value: 'a\u200Bb' } });
+    await userEvent.click(confirm());
+    await waitFor(() =>
+      expect(commentBox().getAttribute('aria-invalid')).toBe('true'),
+    );
+    expect(screen.getByText(messages.common.invalidChars)).toBeTruthy();
+    expect(document.activeElement).toBe(commentBox());
+    expect((commentBox() as HTMLTextAreaElement).value).toBe('a\u200Bb');
+    expect(posts(api)).toEqual([]);
+    fireEvent.change(commentBox(), { target: { value: 'Текст' } });
+    await userEvent.click(confirm());
+    await waitFor(() => expect(posts(api)).toHaveLength(1));
+    await waitFor(() =>
+      expect(commentBox().getAttribute('aria-invalid')).toBe('true'),
+    );
+    expect(screen.getByText(messages.common.invalidChars)).toBeTruthy();
+    expect(document.activeElement).toBe(commentBox());
+    expect((commentBox() as HTMLTextAreaElement).value).toBe('Текст');
+  });
+});
+
+describe('delete dialog keeps a typed comment visible [D113]', () => {
+  it('stays focused while the bad character and then the whole text are removed', async () => {
+    stubApi({ [PREVIEW]: () => json(preview()) });
+    mount();
+    await screen.findByTestId('delete-count');
+    await userEvent.click(screen.getByRole('radio', { name: t.reject }));
+    const choose = async (requiresComment: boolean) => {
+      await userEvent.click(
+        screen.getByRole('combobox', { name: new RegExp(t.reasonLabel) }),
+      );
+      await userEvent.click(
+        await screen.findByRole('option', {
+          name: preview().rejectionReasons.find(
+            (item) => item.requiresComment === requiresComment,
+          )!.label,
+        }),
+      );
+    };
+    const box = () =>
+      screen.queryByRole<HTMLTextAreaElement>('textbox', {
+        name: new RegExp(t.commentLabel),
+      });
+    await choose(true);
+    fireEvent.change(box()!, { target: { value: 'a\u200Bb' } });
+    await choose(false);
+    const field = box()!;
+    expect(field.getAttribute('aria-required')).toBeNull();
+    expect(screen.queryByText(t.commentRequiredHint)).toBeNull();
+    field.focus();
+    for (const value of ['ab', '']) {
+      fireEvent.change(field, { target: { value } });
+      expect(box()).toBe(field);
+      expect(document.activeElement).toBe(field);
+    }
+  });
 });

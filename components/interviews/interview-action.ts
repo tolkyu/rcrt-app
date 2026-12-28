@@ -44,6 +44,7 @@ export function useInterviewAction<K extends InterviewKind>(
   >,
   onDone: PipelineActionOptions<K>['onDone'],
   onCommitted?: PipelineActionOptions<K>['onCommitted'],
+  onRefused?: PipelineActionOptions<K>['onRefused'],
 ) {
   return usePipelineAction({
     kind,
@@ -54,6 +55,7 @@ export function useInterviewAction<K extends InterviewKind>(
     retire,
     onDone,
     ...(onCommitted ? { onCommitted } : {}),
+    ...(onRefused ? { onRefused } : {}),
   });
 }
 

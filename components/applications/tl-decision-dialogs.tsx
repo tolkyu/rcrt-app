@@ -8,8 +8,10 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { FormField } from '@/components/ui/form-field';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { useReasonChars } from '@/components/ui/use-reason-chars';
 import { rejectionReasonsQuery } from '@/lib/queries/rejection-reasons';
 import { reasonLength } from '@/lib/reason-length';
+import { takeRefused } from '@/lib/reason-refusals';
 import { APPLICATION_CLOSE_COMMENT_MAX } from '@/lib/schemas/application';
 import { toast } from '@/lib/toast';
 import { hasVisibleChar } from '@/lib/visible-text';
@@ -88,6 +90,8 @@ export function DeclineDialog({
   const undoReject = useUndoReject();
   const [chosen, setChosen] = useState('');
   const [comment, setComment] = useState('');
+  const [refused, setRefused] = useState<string | null>(null);
+  const [charsRef, chars] = useReasonChars(comment.trim(), refused);
   const { pending, failure, submit } = usePipelineAction({
     kind: 'decline',
     candidateId: candidate.id,
@@ -96,6 +100,7 @@ export function DeclineDialog({
     capture,
     retire,
     onDone,
+    onRefused: (texts) => takeRefused(texts.comment, setRefused),
     onCommitted: (result) => {
       undoReject.offer(t(onBehalf ? 'onBehalf.decline.done' : 'decline.done'), {
         candidateId: candidate.id,
@@ -130,12 +135,12 @@ export function DeclineDialog({
       )}
       pending={pending}
       error={failure ? <PipelineError failure={failure} /> : null}
-      confirmBlocked={blocker !== null}
-      blockedReason={blocker}
+      confirmBlocked={!chars.invalid && blocker !== null}
+      blockedReason={chars.invalid ? null : blocker}
       onClose={onClose}
       onCloseAutoFocus={onCloseAutoFocus}
       onConfirm={() => {
-        if (!reason) return;
+        if (chars.focusIfInvalid() || !reason) return;
         submit({
           expectedVersion: application.version,
           reasonCode: reason.code,
@@ -181,6 +186,7 @@ export function DeclineDialog({
         id={commentId}
         label={t('decline.comment')}
         required={commentRequired}
+        error={chars.error}
         counter={{
           count: length,
           max: APPLICATION_CLOSE_COMMENT_MAX,
@@ -190,6 +196,7 @@ export function DeclineDialog({
         {(control) => (
           <Textarea
             {...control}
+            ref={charsRef}
             value={comment}
             readOnly={pending}
             aria-readonly={pending || undefined}

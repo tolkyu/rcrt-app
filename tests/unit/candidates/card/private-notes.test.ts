@@ -517,3 +517,37 @@ describe('notes under the real card access [CAND-07]', () => {
     expect(screen.queryByText('Нотатка 1')).toBeNull();
   });
 });
+
+describe('refused characters in a private note [D113]', () => {
+  it('shows the field error, sends nothing and then maps a server refusal', async () => {
+    mount();
+    await openAdd();
+    type('a\u200Bb');
+    field().blur();
+    fireEvent.click(button(copy.save));
+    await waitFor(() =>
+      expect(field().getAttribute('aria-invalid')).toBe('true'),
+    );
+    expect(screen.getByText(messages.common.invalidChars)).toBeTruthy();
+    expect(document.activeElement).toBe(field());
+    expect((field() as HTMLTextAreaElement).value).toBe('a\u200Bb');
+    expect(sent).toEqual([]);
+    onWrite = () =>
+      Response.json(
+        {
+          code: 'VALIDATION_FAILED',
+          errors: [{ path: 'body.body', code: 'custom' }],
+        },
+        { status: 400 },
+      );
+    type('Текст');
+    field().blur();
+    fireEvent.click(button(copy.save));
+    await waitFor(() =>
+      expect(field().getAttribute('aria-invalid')).toBe('true'),
+    );
+    expect(screen.getByText(messages.common.invalidChars)).toBeTruthy();
+    expect(document.activeElement).toBe(field());
+    expect((field() as HTMLTextAreaElement).value).toBe('Текст');
+  });
+});
