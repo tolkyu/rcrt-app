@@ -5,6 +5,7 @@ import {
   CV_MAX_BYTES,
   CV_TYPES,
 } from '../lib/file-content';
+import { OFFER_FILE_MAX_BYTES, OFFER_FILE_MIME } from '../lib/offer-options';
 import {
   POLYGRAPH_FILE_MAX_BYTES,
   POLYGRAPH_FILE_MIME,
@@ -57,6 +58,15 @@ const buckets = [
       public: false,
       fileSizeLimit: POLYGRAPH_FILE_MAX_BYTES,
       allowedMimeTypes: Array.of<string>(POLYGRAPH_FILE_MIME),
+    },
+  },
+  {
+    name: 'offer',
+    description: 'private, 5 MiB, PDF only',
+    options: {
+      public: false,
+      fileSizeLimit: OFFER_FILE_MAX_BYTES,
+      allowedMimeTypes: Array.of<string>(OFFER_FILE_MIME),
     },
   },
 ] as const;

@@ -11,8 +11,9 @@ import {
   or,
   sql,
 } from 'drizzle-orm';
+import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { DbExecutor } from '../db';
-import { fileObject, polygraphResult } from '../db/schema';
+import { fileObject, offer, polygraphResult } from '../db/schema';
 
 const purged = (now: Date) => ({
   status: 'PURGED' as const,
@@ -52,22 +53,24 @@ export async function purgeExpiredPending(
   return rows.length;
 }
 
-export function purgeUnusedResultFiles(
+function purgeUnreferenced(
   db: DbExecutor,
+  bucket: 'polygraph' | 'offer',
+  reference: PgColumn,
   createdBefore: Date,
   now: Date,
   limit: number,
 ): Promise<number> {
   return db.transaction(async (tx) => {
     const unused = and(
-      eq(fileObject.bucket, 'polygraph'),
+      eq(fileObject.bucket, bucket),
       eq(fileObject.status, 'READY'),
       lt(fileObject.createdAt, createdBefore),
       notExists(
         tx
           .select({ one: sql`1` })
-          .from(polygraphResult)
-          .where(eq(polygraphResult.fileId, fileObject.id)),
+          .from(reference.table)
+          .where(eq(reference, fileObject.id)),
       ),
     );
     const locked = await tx
@@ -94,6 +97,29 @@ export function purgeUnusedResultFiles(
     return rows.length;
   });
 }
+
+export const purgeUnusedResultFiles = (
+  db: DbExecutor,
+  createdBefore: Date,
+  now: Date,
+  limit: number,
+) =>
+  purgeUnreferenced(
+    db,
+    'polygraph',
+    polygraphResult.fileId,
+    createdBefore,
+    now,
+    limit,
+  );
+
+export const purgeUnusedOfferFiles = (
+  db: DbExecutor,
+  createdBefore: Date,
+  now: Date,
+  limit: number,
+) =>
+  purgeUnreferenced(db, 'offer', offer.letterFileId, createdBefore, now, limit);
 
 export function listObjectsToRemove(
   db: DbExecutor,

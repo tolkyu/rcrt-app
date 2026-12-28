@@ -76842,6 +76842,179 @@
           "protocolProfileBehavior": { "disableBodyPruning": true }
         },
         {
+          "name": "PDF of the offer draft with a watermark; nothing is stored (OFFER-02). Admin, Head HR and HR of the vertical; everyone else gets 404. Every preview is audited. 400 `unsupported_char`; 409 `INVALID_TRANSITION`, `OFFER_TEMPLATE_MISSING`; 429 after 10 previews per user per minute; 503 `OFFER_RENDER_FAILED`",
+          "request": {
+            "name": "PDF of the offer draft with a watermark; nothing is stored (OFFER-02). Admin, Head HR and HR of the vertical; everyone else gets 404. Every preview is audited. 400 `unsupported_char`; 409 `INVALID_TRANSITION`, `OFFER_TEMPLATE_MISSING`; 429 after 10 previews per user per minute; 503 `OFFER_RENDER_FAILED`",
+            "description": {},
+            "url": {
+              "path": [
+                "applications",
+                ":applicationId",
+                "offer",
+                "letter-preview"
+              ],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "<uuid>",
+                  "key": "applicationId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/pdf" }],
+            "method": "GET",
+            "auth": null
+          },
+          "event": [],
+          "protocolProfileBehavior": { "disableBodyPruning": true }
+        },
+        {
+          "name": "Form the PDF letter of the offer draft; forming again replaces it (OFFER-02). Admin and Head HR. The printed name is the forming Head HR; an Admin sends `signerId`. 400 field errors `date_in_past`, `before_letter_date`, `required`, `not_eligible`, `unsupported_char`; 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `OFFER_SIGNER_MISSING`, `OFFER_TEMPLATE_MISSING`, `OFFER_TEMPLATE_CHANGED`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`; 503 `OFFER_RENDER_FAILED` or `STORAGE_UNAVAILABLE`, nothing saved",
+          "request": {
+            "name": "Form the PDF letter of the offer draft; forming again replaces it (OFFER-02). Admin and Head HR. The printed name is the forming Head HR; an Admin sends `signerId`. 400 field errors `date_in_past`, `before_letter_date`, `required`, `not_eligible`, `unsupported_char`; 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `OFFER_SIGNER_MISSING`, `OFFER_TEMPLATE_MISSING`, `OFFER_TEMPLATE_CHANGED`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`; 503 `OFFER_RENDER_FAILED` or `STORAGE_UNAVAILABLE`, nothing saved",
+            "description": {},
+            "url": {
+              "path": ["applications", ":applicationId", "offer", "letter"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "<uuid>",
+                  "key": "applicationId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [
+              {
+                "disabled": false,
+                "description": "(Required) ",
+                "key": "X-CSRF-Protection",
+                "value": "<string>"
+              },
+              {
+                "disabled": false,
+                "description": "(Required) Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+                "key": "Idempotency-Key",
+                "value": "<string>"
+              },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "method": "POST",
+            "auth": null,
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": \"<integer>\",\n  \"offerId\": \"<uuid>\",\n  \"letterDate\": \"<date>\",\n  \"signerId\": \"<uuid>\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "event": [],
+          "protocolProfileBehavior": { "disableBodyPruning": true }
+        },
+        {
+          "name": "Active Head HR of the application vertical whose name may be printed on the offer letter (OFFER-02). Admin and Head HR of the vertical. 403 without the grant; 404 for an application the caller cannot read",
+          "request": {
+            "name": "Active Head HR of the application vertical whose name may be printed on the offer letter (OFFER-02). Admin and Head HR of the vertical. 403 without the grant; 404 for an application the caller cannot read",
+            "description": {},
+            "url": {
+              "path": ["applications", ":applicationId", "offer", "signers"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "<uuid>",
+                  "key": "applicationId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": null
+          },
+          "event": [],
+          "protocolProfileBehavior": { "disableBodyPruning": true }
+        },
+        {
+          "name": "Mint a 60-second URL for the PDF letter of one offer version (OFFER-02). Admin, Head HR and HR of the vertical; everyone else, and any unknown or foreign version or a version without a letter, gets 404. `inline` opens the PDF, `attachment` downloads it as `offer-{version}.pdf`. Every issue is audited; 429 after 60 URLs per user per minute. The URL appears in no other response and in no log",
+          "request": {
+            "name": "Mint a 60-second URL for the PDF letter of one offer version (OFFER-02). Admin, Head HR and HR of the vertical; everyone else, and any unknown or foreign version or a version without a letter, gets 404. `inline` opens the PDF, `attachment` downloads it as `offer-{version}.pdf`. Every issue is audited; 429 after 60 URLs per user per minute. The URL appears in no other response and in no log",
+            "description": {},
+            "url": {
+              "path": [
+                "applications",
+                ":applicationId",
+                "offer",
+                "versions",
+                ":offerId",
+                "file-url"
+              ],
+              "host": ["{{baseUrl}}"],
+              "query": [
+                {
+                  "disabled": false,
+                  "key": "disposition",
+                  "value": "attachment"
+                }
+              ],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "<uuid>",
+                  "key": "applicationId",
+                  "description": "(Required) "
+                },
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "<uuid>",
+                  "key": "offerId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": null
+          },
+          "event": [],
+          "protocolProfileBehavior": { "disableBodyPruning": true }
+        },
+        {
           "name": "Create the first offer draft, or a new version after a declined, expired or superseded one (OFFER-01, OFFER-04). Admin, Head HR and HR. A version over a sent or accepted offer is refused. Only Admin and Head HR change the probation length. 400 field errors `required`, `positive`, `date_in_past`, `probation_range`, `too_many_lines`, `unsupported_char`; 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
           "request": {
             "name": "Create the first offer draft, or a new version after a declined, expired or superseded one (OFFER-01, OFFER-04). Admin, Head HR and HR. A version over a sent or accepted offer is refused. Only Admin and Head HR change the probation length. 400 field errors `required`, `positive`, `date_in_past`, `probation_range`, `too_many_lines`, `unsupported_char`; 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",

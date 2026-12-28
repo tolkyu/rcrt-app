@@ -7,6 +7,7 @@ export const CV_BUCKET = 'cv';
 export const ATTACHMENT_BUCKET = 'attachment';
 export const PHOTO_BUCKET = 'photo';
 export const POLYGRAPH_BUCKET = 'polygraph';
+export const OFFER_BUCKET = 'offer';
 export const UPLOAD_TOKEN_TTL_SECONDS = 7200;
 const TIMEOUT_MS = 10_000;
 const RANGE_URL_SECONDS = 30;
