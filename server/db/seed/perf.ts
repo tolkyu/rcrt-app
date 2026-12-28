@@ -9,6 +9,11 @@ import {
 } from '../../../lib/env';
 import { fixedClockNow } from '../../../lib/fixed-clock';
 import { positionNameKey } from '../../../lib/position-name';
+import { kyivDate } from '../../../lib/kyiv-date';
+import {
+  insertProbations,
+  type NewProbation,
+} from '../../repositories/probation';
 import { recountStageCounts } from '../../repositories/vacancy-stage-count';
 import * as schema from '../schema';
 import { toolErrorSummary } from '../tool-error';
@@ -437,6 +442,7 @@ export async function seedPerf(
         const interviews = bundles.flatMap((b) => b.interviews);
         if (interviews.length)
           await tx.insert(schema.interview).values(interviews);
+        await insertProbations(tx, probationsOf(applications));
         const requests = bundles.flatMap((b) => b.requests);
         if (requests.length)
           await tx.insert(schema.rescheduleRequest).values(requests);
@@ -465,11 +471,26 @@ export async function seedPerf(
     });
     await client`vacuum (analyze) app.vertical, app.app_user, app.user_role, app.position, app.vacancy,
       app.vacancy_recruiter, app.candidate, app.application, app.interview, app.reschedule_request,
-      app.candidate_vertical_transfer, app.entity_event, app.comment,
+      app.candidate_vertical_transfer, app.entity_event, app.comment, app.probation,
       app.comment_revision, app.comment_mention, app.private_note, app.polygraph`;
   } finally {
     await client.end();
   }
+}
+
+function probationsOf(
+  applications: readonly Insert<typeof schema.application>[],
+): NewProbation[] {
+  return applications.flatMap(({ id, stage, stageEnteredAt, ownerId }) =>
+    id && stage === 'PROBATION'
+      ? {
+          applicationId: id,
+          startDate: kyivDate(stageEnteredAt),
+          probationDays: 90,
+          createdBy: ownerId,
+        }
+      : [],
+  );
 }
 
 type Tx = Parameters<

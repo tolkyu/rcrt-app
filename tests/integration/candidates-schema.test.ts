@@ -104,7 +104,7 @@ describe('migration 0017 reference data and metadata [ADR-021, DG-20, VIS-01]', 
     });
   });
 
-  it('installs the nine system rejection reasons, VACANCY_DELETED hidden from the reject form [D152]', async () => {
+  it('installs the rejection reasons, system and hidden ones marked [D152, PROB-04]', async () => {
     const rows =
       await db.admin`select code, requires_comment, is_system, is_active, offered_in_form from app.rejection_reason order by sort_order`;
     expect(rows.map((r) => r.code)).toEqual([
@@ -115,12 +115,24 @@ describe('migration 0017 reference data and metadata [ADR-021, DG-20, VIS-01]', 
       'SALARY_MISMATCH',
       'CANDIDATE_UNRESPONSIVE',
       'DUPLICATE',
-      'OTHER',
       'VACANCY_DELETED',
+      'FIRST_DAY_NO_SHOW',
+      'PROBATION_REQUIREMENTS_NOT_MET',
+      'PROBATION_DISCIPLINE',
+      'LEFT_VOLUNTARILY',
+      'OTHER',
     ]);
-    expect(rows.every((r) => r.is_system && r.is_active)).toBe(true);
+    expect(rows.every((r) => r.is_active)).toBe(true);
+    expect(rows.filter((r) => !r.is_system).map((r) => r.code)).toEqual([
+      'PROBATION_REQUIREMENTS_NOT_MET',
+      'PROBATION_DISCIPLINE',
+    ]);
     expect(rows.filter((r) => !r.offered_in_form).map((r) => r.code)).toEqual([
       'VACANCY_DELETED',
+      'FIRST_DAY_NO_SHOW',
+      'PROBATION_REQUIREMENTS_NOT_MET',
+      'PROBATION_DISCIPLINE',
+      'LEFT_VOLUNTARILY',
     ]);
     expect(rows.filter((r) => r.requires_comment).map((r) => r.code)).toEqual([
       'OTHER',

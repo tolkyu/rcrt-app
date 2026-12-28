@@ -316,7 +316,7 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
           `select count(*)::int as count from app.${table}`,
         );
         expect(rows?.count, table).toBe(
-          table === 'app_setting' ? 1 : table === 'rejection_reason' ? 9 : 0,
+          table === 'app_setting' ? 1 : table === 'rejection_reason' ? 13 : 0,
         );
       }
       const switched = await admin`select m.set_option from pg_auth_members m
@@ -737,6 +737,7 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       polygraph_result: ['INSERT', 'SELECT'],
       position: ['INSERT', 'SELECT'],
       private_note: ['INSERT', 'SELECT'],
+      probation: ['INSERT', 'SELECT'],
       rate_limit_bucket: readWrite,
       rejection_reason: ['SELECT'],
       reschedule_request: ['INSERT', 'SELECT'],
@@ -959,6 +960,15 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       'private_note.deleted_at|app_rw|UPDATE',
       'private_note.updated_at|app_rw|UPDATE',
       'private_note.version|app_rw|UPDATE',
+      'probation.actual_end_date|app_rw|UPDATE',
+      'probation.closed_at|app_rw|UPDATE',
+      'probation.closed_by|app_rw|UPDATE',
+      'probation.fail_reason_code|app_rw|UPDATE',
+      'probation.passed_by_override|app_rw|UPDATE',
+      'probation.planned_end_date|app_rw|UPDATE',
+      'probation.start_date|app_rw|UPDATE',
+      'probation.status|app_rw|UPDATE',
+      'probation.updated_at|app_rw|UPDATE',
       'reschedule_request.answered_at|app_rw|UPDATE',
       'reschedule_request.answered_by|app_rw|UPDATE',
       'reschedule_request.closed_reason|app_rw|UPDATE',
@@ -1046,6 +1056,7 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       'guard_polygraph_closed|app_migrator|EXECUTE',
       'guard_vacancy_lifecycle|app_migrator|EXECUTE',
       'guard_vacancy_public_no|app_migrator|EXECUTE',
+      'probation_guard|app_migrator|EXECUTE',
       'stage_rank|app_migrator|EXECUTE',
       'stage_rank|app_rw|EXECUTE',
     ]);

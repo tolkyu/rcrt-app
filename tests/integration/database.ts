@@ -26,6 +26,7 @@ export const phaseOneTables = [
   'polygraph_result',
   'position',
   'private_note',
+  'probation',
   'rate_limit_bucket',
   'rejection_reason',
   'reschedule_request',

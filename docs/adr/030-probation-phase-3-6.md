@@ -103,6 +103,7 @@ New column `rejection_reason.offered_in_probation boolean NOT NULL DEFAULT false
 
 - «Скасувати відмову» must work for `FIRST_DAY_NO_SHOW`. Replace the rule «not offered in form = system rejection» with the explicit list `SYSTEM_CLOSE_REASONS = ['VACANCY_DELETED']` (`repositories/application-undo.ts`, `candidate-card-application.ts`).
 - `GET /api/v1/rejection-reasons?audience=PROBATION_FAIL` needs `probation.fail`.
+- Errata (S1): migration 0049 moves `OTHER` to `sort_order` 100, so it stays last in the fail list (new codes 10 – 13). The guard function also pins `search_path` and has no `PUBLIC` execute right.
 
 ### 2.5 Indexes and existing columns
 
