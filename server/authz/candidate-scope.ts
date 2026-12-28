@@ -331,7 +331,9 @@ export type ApplicationWritePermission =
   | 'polygraph.schedule'
   | 'polygraph.no_show.record'
   | 'polygraph.result.record'
-  | 'polygraph.review';
+  | 'polygraph.review'
+  | 'offer.send'
+  | 'offer.outcome.record';
 
 export function applicationWriteWhere(
   ctx: AuthContext,

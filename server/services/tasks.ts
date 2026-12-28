@@ -23,6 +23,8 @@ export function hasTaskScopes(auth: AuthContext): boolean {
     scopes.polygraphSchedule,
     scopes.polygraphResult,
     scopes.polygraphReview,
+    scopes.offerManage,
+    scopes.offerAnswer,
   ].some((scope) => scope !== null);
 }
 
@@ -66,6 +68,10 @@ export function toTaskItem(row: TaskRow): TaskItem {
     case 'CHOOSE_NEXT_TL':
     case 'MENTION':
     case 'OFFER_ACCEPTED_ELSEWHERE':
+    case 'OFFER_CREATE':
+    case 'OFFER_SEND':
+    case 'OFFER_ANSWER':
+    case 'OFFER_RENEW':
     case 'POLYGRAPH_ASSIGN':
     case 'POLYGRAPH_SCHEDULE':
     case 'POLYGRAPH_UPLOAD':

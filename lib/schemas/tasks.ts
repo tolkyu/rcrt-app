@@ -59,6 +59,10 @@ export const taskItemSchema = z
         'POLYGRAPH_RESCHEDULE',
         'POLYGRAPH_REVIEW',
         'POLYGRAPH_AFTER_FAIL',
+        'OFFER_CREATE',
+        'OFFER_SEND',
+        'OFFER_ANSWER',
+        'OFFER_RENEW',
       ] as const
     ).map((kind) => z.strictObject({ ...base, ...at, kind: z.literal(kind) })),
     ...(

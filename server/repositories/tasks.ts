@@ -59,6 +59,10 @@ const taskRowSchema = z.object({
     'POLYGRAPH_REVIEW',
     'POLYGRAPH_AFTER_FAIL',
     'OFFER_ACCEPTED_ELSEWHERE',
+    'OFFER_CREATE',
+    'OFFER_SEND',
+    'OFFER_ANSWER',
+    'OFFER_RENEW',
   ]),
   application_id: z.uuid(),
   candidate_id: z.uuid(),
@@ -78,7 +82,7 @@ const taskRowSchema = z.object({
 export type TaskRow = z.output<typeof taskRowSchema>;
 
 interface Arm {
-  readonly kind: TaskRow['kind'];
+  readonly kind: TaskRow['kind'] | SQL;
   readonly at: SQL;
   readonly where: SQL;
   readonly sortAt?: SQL;
@@ -89,6 +93,7 @@ interface Arm {
   readonly summary?: SQL;
   readonly joins?: SQL;
   readonly order?: SQL;
+  readonly limit?: number;
 }
 
 const nullText = sql`null::text`;
@@ -111,7 +116,7 @@ function armSql(scopes: ApplicationTaskScopes, scope: SQL, arm: Arm): SQL {
     ${arm.joins ?? sql``}
     where ${scopes.read} and ${scopes.candidate} and ${scope} and ${arm.where}
     order by ${arm.order ?? (arm.overdue ? sql`${overdue} desc, ${oldest}` : oldest)}
-    limit ${TASK_ARM_LIMIT})`;
+    limit ${arm.limit ?? TASK_ARM_LIMIT})`;
 }
 
 const stageIs = (stage: string) => sql`${application.stage} = ${stage}`;
@@ -396,6 +401,48 @@ function polygraphArms(
   return arms;
 }
 
+const offerStepJoin = sql`join ${vacancy} on ${vacancy.id} = ${application.vacancyId}
+    and ${vacancy.deletedAt} is null
+  left join lateral (select o.status, o.valid_until from ${offer} o
+    where o.application_id = ${application.id}
+    order by o.version_no desc limit 1) latest_offer on true`;
+
+function offerStepArm(
+  scopes: ApplicationTaskScopes,
+  dates: TaskDates,
+): SQL | null {
+  const { offerManage: manage, offerAnswer: answer } = scopes;
+  const granted = [manage, answer].filter((scope) => scope !== null);
+  if (granted.length === 0) return null;
+  const now = instant(dates.now);
+  const steps: SQL[] = [];
+  if (manage)
+    steps.push(
+      sql`when ${manage} and ${vacancy.status} <> 'CANCELLED'
+        and (latest_offer.status is null or latest_offer.status = 'SUPERSEDED')
+        then 'OFFER_CREATE'`,
+      sql`when ${manage} and ${vacancy.status} = 'OPEN'
+        and latest_offer.status = 'DRAFT' then 'OFFER_SEND'`,
+      sql`when ${manage} and (latest_offer.status in ('DECLINED', 'EXPIRED')
+        or (latest_offer.status = 'SENT' and latest_offer.valid_until <= ${now}))
+        then 'OFFER_RENEW'`,
+    );
+  if (answer)
+    steps.push(
+      sql`when ${answer} and latest_offer.status = 'SENT'
+        and latest_offer.valid_until > ${now} then 'OFFER_ANSWER'`,
+    );
+  return armSql(scopes, sql`(${sql.join(granted, sql` or `)})`, {
+    kind: sql`step.kind`,
+    at: sql`${application.stageEnteredAt}`,
+    joins: sql`${offerStepJoin}
+      join lateral (select case ${sql.join(steps, sql` `)} end as kind) step
+        on step.kind is not null`,
+    where: stageIs('OFFER'),
+    limit: TASK_LIST_CAP,
+  });
+}
+
 export function taskArms(
   scopes: ApplicationTaskScopes,
   me: string,
@@ -469,6 +516,8 @@ export function taskArms(
   if (scopes.result) arms.push(...resultArms(scopes, scopes.result, me, dates));
   if (scopes.request) arms.push(...requestArms(scopes, scopes.request, dates));
   arms.push(...polygraphArms(scopes, me, dates));
+  const offerSteps = offerStepArm(scopes, dates);
+  if (offerSteps) arms.push(offerSteps);
   const offered = offerArm(scopes, me);
   if (offered) arms.push(offered);
   if (scopes.oversee) {

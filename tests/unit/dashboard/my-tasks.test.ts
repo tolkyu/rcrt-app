@@ -212,6 +212,27 @@ describe('My tasks block [STORY-UI-01-3, D196]', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
+  it.each([
+    ['OFFER_CREATE', 'Створіть офер'],
+    ['OFFER_SEND', 'Надішліть офер'],
+    ['OFFER_ANSWER', 'Внесіть відповідь на офер'],
+    ['OFFER_RENEW', 'Нова версія оферу або відмова'],
+  ] as const)(
+    'shows %s as a link to the card without date or buttons [UI-01, D276]',
+    async (kind, title) => {
+      serve([{ ...base(1), kind }]);
+      show();
+      const [row] = await screen.findAllByRole('listitem');
+      expect(row!.textContent).toBe(
+        `${title}Кандидат 1 · Медіабаєр — Facebook`,
+      );
+      expect(screen.getByRole('link').getAttribute('href')).toBe(
+        '/candidates/11111111-0000-4000-8000-000000000001?app=00000000-0000-4000-8000-000000000001',
+      );
+      expect(screen.queryByRole('button')).toBeNull();
+    },
+  );
+
   it('names the after-failure task [UI-01, D252]', async () => {
     serve([{ ...base(1), kind: 'POLYGRAPH_AFTER_FAIL' }]);
     show();

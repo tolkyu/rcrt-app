@@ -38,19 +38,27 @@ const SCANNED_BY_INDEX = [
 let db: Awaited<ReturnType<typeof createTemporaryDatabase>>;
 let captured: { query: string; params: unknown[] } | null = null;
 
-async function seedAcceptedOffers() {
+async function seedOffers() {
   const fix = await offerFixtures(db.admin);
   await db.admin`insert into app.offer (application_id, version_no, status,
       created_by, salary_amount_minor, salary_currency, gross_net, pay_period,
       start_date, probation_days, letter_file_id, template_id, template_version,
       signer_id, signer_name, prepared_by, prepared_at, letter_date,
       validity_days, valid_through, valid_until, sent_by, sent_at,
-      accepted_at, confirmed_start_date, answered_on)
-    select a.id, 1, 'ACCEPTED', ${fix.userId}, 250000, 'USD', 'NET', 'MONTH',
+      accepted_at, confirmed_start_date, answered_on, declined_at,
+      decline_reason_code)
+    select a.id, 1, a.status, ${fix.userId}, 250000, 'USD', 'NET', 'MONTH',
       '2026-12-01', 90, ${fix.fileId}, ${fix.letter.template_id}, 1, ${fix.userId},
-      'Олена Тестова', ${fix.userId}, now(), '2026-11-20', 5, '2026-11-25',
-      '2026-11-25T22:00:00Z', ${fix.userId}, now(), now(), '2026-12-01', '2026-11-21'
-    from (select id from app.application where stage = 'OFFER' and deleted_at is null
+      'Олена Тестова', ${fix.userId}, now(), '2026-12-20', 5, '2026-12-25',
+      '2026-12-25T22:00:00Z', ${fix.userId}, now(),
+      case when a.status = 'ACCEPTED' then now() end,
+      case when a.status = 'ACCEPTED' then date '2026-12-28' end,
+      case when a.status in ('ACCEPTED', 'DECLINED') then date '2026-12-21' end,
+      case when a.status = 'DECLINED' then now() end,
+      case when a.status = 'DECLINED' then 'OFFER_DECLINED_BY_CANDIDATE' end
+    from (select id, (array['ACCEPTED', 'ACCEPTED', 'DRAFT', 'SENT', 'DECLINED'])[
+        row_number() over (order by id) % 5 + 1] as status
+      from app.application where stage = 'OFFER' and deleted_at is null
       order by id limit 3000) a`;
 }
 
@@ -88,7 +96,7 @@ beforeAll(async () => {
       join app.application a on a.id = p.application_id
       where a.vertical_id = ${perfVerticalId(0)}) pick
     where p.id = pick.id`;
-  await seedAcceptedOffers();
+  await seedOffers();
   await db.admin`vacuum (analyze) app.offer`;
   await db.admin`vacuum (analyze) app.polygraph`;
   await db.admin`vacuum (analyze) app.comment`;
@@ -231,6 +239,10 @@ describe('my tasks plan at PERF-01 volume [UI-01, PIPE-09, PERF-02]', () => {
       expect(nodes.map((node) => node['Index Name'])).toContain(
         'comment_mention_user_idx',
       );
+      if (subject.role === 'HR' || subject.role === 'HEAD_HR')
+        expect(nodes.map((node) => node['Index Name'])).toContain(
+          'offer_application_version_uq',
+        );
       if (subject.role === 'RECRUITER') {
         for (const index of [
           'offer_one_accepted_uq',

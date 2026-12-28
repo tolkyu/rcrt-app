@@ -59,6 +59,10 @@ describe('toTaskItem [UI-01]', () => {
         'POLYGRAPH_RESCHEDULE',
         'POLYGRAPH_REVIEW',
         'POLYGRAPH_AFTER_FAIL',
+        'OFFER_CREATE',
+        'OFFER_SEND',
+        'OFFER_ANSWER',
+        'OFFER_RENEW',
       ] as const
     ).map((kind): [Partial<TaskRow>, Record<string, unknown>] => [
       { kind },
