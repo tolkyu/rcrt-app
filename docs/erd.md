@@ -854,15 +854,16 @@ NN = NOT NULL. Defaults left blank = none.
 
 #### `rejection_reason` (§6.4)
 
-| Column           | Type     | Null | Default | Notes                                                                      |
-| ---------------- | -------- | ---- | ------- | -------------------------------------------------------------------------- |
-| code             | text     | NN   |         | PK, CHECK `^[A-Z][A-Z0-9_]*$`, immutable (stats and events store the code) |
-| label_uk         | text     | NN   |         |                                                                            |
-| requires_comment | boolean  | NN   | false   | `OTHER` = true                                                             |
-| is_system        | boolean  | NN   | false   | the 8 PRD codes; can't be deactivated (D158)                               |
-| is_active        | boolean  | NN   | true    |                                                                            |
-| sort_order       | smallint | NN   | 0       |                                                                            |
-| [ts]             |          |      |         |                                                                            |
+| Column               | Type     | Null | Default | Notes                                                                      |
+| -------------------- | -------- | ---- | ------- | -------------------------------------------------------------------------- |
+| code                 | text     | NN   |         | PK, CHECK `^[A-Z][A-Z0-9_]*$`, immutable (stats and events store the code) |
+| label_uk             | text     | NN   |         |                                                                            |
+| requires_comment     | boolean  | NN   | false   | `OTHER` = true                                                             |
+| is_system            | boolean  | NN   | false   | the 8 PRD codes; can't be deactivated (D158)                               |
+| offered_in_probation | boolean  | NN   | false   | the «Не пройдено» list of probation (D191, ADR-030 §2.4)                   |
+| is_active            | boolean  | NN   | true    |                                                                            |
+| sort_order           | smallint | NN   | 0       |                                                                            |
+| [ts]                 |          |      |         |                                                                            |
 
 - CHECK `NOT is_system OR is_active`. Used reasons can't be deleted (FK RESTRICT).
 
@@ -1022,21 +1023,22 @@ NN = NOT NULL. Defaults left blank = none.
 
 #### `probation`
 
-| Column                | Type     | Null | Default           | Notes                                                                                                                                                                                                   |
-| --------------------- | -------- | ---- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| id                    | uuid     | NN   | gen_random_uuid() |                                                                                                                                                                                                         |
-| application_id        | uuid     | NN   |                   | FK, **UQ** (DG-18)                                                                                                                                                                                      |
-| start_date            | date     | NN   |                   | Kyiv; immutable after insert                                                                                                                                                                            |
-| probation_days        | smallint | NN   |                   | CHECK 30..90; immutable after insert                                                                                                                                                                    |
-| planned_end_date      | date     | NN   |                   | = `start_date + probation_days − 1`; never later (PROB-05, D185)                                                                                                                                        |
-| actual_end_date       | date     | null |                   | set on pass/fail                                                                                                                                                                                        |
-| status                | text     | NN   | 'ACTIVE'          | `ACTIVE`, `PASSED`, `FAILED`                                                                                                                                                                            |
-| fail_reason_code      | text     | null |                   | FK `rejection_reason`; the Admin-managed list of D191 («Не відповідає вимогам», «Порушення дисципліни», «Звільнився за власним бажанням», «Інше» + mandatory comment); list flag decided in the 3.6 ADR |
-| closed_at / closed_by |          | null |                   |                                                                                                                                                                                                         |
-| [ts], [by]            |          |      |                   |                                                                                                                                                                                                         |
+| Column                             | Type              | Null | Default           | Notes                                                                               |
+| ---------------------------------- | ----------------- | ---- | ----------------- | ----------------------------------------------------------------------------------- |
+| id                                 | uuid              | NN   | gen_random_uuid() |                                                                                     |
+| application_id                     | uuid              | NN   |                   | FK, **UQ** (DG-18)                                                                  |
+| offer_id                           | uuid              | null |                   | FK `offer`, the accepted version; null only for backfilled rows                     |
+| start_date                         | date              | NN   |                   | Kyiv; only an Admin correction moves it, only earlier (D282)                        |
+| probation_days                     | smallint          | NN   |                   | CHECK 30..90; immutable after insert                                                |
+| planned_end_date                   | date              | NN   |                   | CHECK = `start_date + probation_days − 1`; never later (PROB-05, D185)              |
+| status                             | text              | NN   | 'ACTIVE'          | `ACTIVE`, `PASSED`, `FAILED`                                                        |
+| actual_end_date                    | date              | null |                   | CHECK between `start_date` and `planned_end_date`                                   |
+| passed_by_override                 | boolean           | NN   | false             | only with `PASSED`                                                                  |
+| fail_reason_code                   | text              | null |                   | FK `rejection_reason`; set only with `FAILED`; the comment is in `entity_event_pii` |
+| closed_at, closed_by               | timestamptz, uuid | null |                   | set only when not `ACTIVE`                                                          |
+| created_at, created_by, updated_at |                   | NN   |                   | who confirmed the first day                                                         |
 
-- CHECK `probation_max_90_chk`: `planned_end_date = start_date + probation_days - 1 AND planned_end_date > start_date AND planned_end_date <= start_date + 89`. CHECK `probation_actual_le_planned_chk`: `actual_end_date IS NULL OR actual_end_date BETWEEN start_date AND planned_end_date`. CHECK `(status = 'ACTIVE') = (actual_end_date IS NULL)` and `(status = 'ACTIVE') = (closed_at IS NULL)`.
-- Day counting is decided (D185, Q-58): the first working day is day 1, so the equality CHECK above holds; example: start 01.03.2027, 90 days → end 29.05.2027, early pass from 31.03.2027. Trigger: §3.2.
+- Checks, indexes, backfill: ADR-030 §2. Day 1 is the first working day (D185): start 01.03.2027, 90 days → end 29.05.2027, early pass from 31.03.2027. Guard: §3.2.
 
 ### 2.4 Bonuses (5)
 
@@ -1346,13 +1348,19 @@ CREATE TRIGGER entity_event_no_truncate BEFORE TRUNCATE ON app.entity_event
 ```sql
 CREATE FUNCTION app.probation_guard() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  IF TG_OP = 'DELETE' OR OLD.status <> 'ACTIVE' THEN
+  IF TG_OP = 'DELETE' THEN
     RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'PROBATION_IMMUTABLE';
   END IF;
-  IF NEW.start_date <> OLD.start_date
-     OR NEW.probation_days <> OLD.probation_days
-     OR NEW.planned_end_date > OLD.planned_end_date THEN
+  IF NEW.start_date > OLD.start_date
+     OR NEW.planned_end_date > OLD.planned_end_date
+     OR NEW.probation_days <> OLD.probation_days THEN
     RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'PROBATION_EXTENSION_FORBIDDEN';
+  END IF;
+  IF NEW.application_id <> OLD.application_id
+     OR NEW.offer_id IS DISTINCT FROM OLD.offer_id
+     OR (NEW.start_date <> OLD.start_date AND NOT (OLD.status = 'ACTIVE' AND NEW.status = 'ACTIVE'))
+     OR (OLD.status <> 'ACTIVE' AND NEW.status <> 'ACTIVE') THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'PROBATION_IMMUTABLE';
   END IF;
   RETURN NEW;
 END $$;
@@ -1360,9 +1368,8 @@ CREATE TRIGGER probation_no_extension BEFORE UPDATE OR DELETE ON app.probation
   FOR EACH ROW EXECUTE FUNCTION app.probation_guard();
 ```
 
-- `start_date` and `probation_days` are frozen once the row exists (DG-18). `planned_end_date` may only move earlier (`probation.shortened`, early pass PROB-03). A closed probation is frozen. UQ `probation(application_id)` blocks a second probation; force moves into or out of PROBATION are refused by the service with `PROBATION_IMMUTABLE` (DG-18).
-- Plus CHECKs `probation_max_90_chk` and `probation_actual_le_planned_chk`. The service maps both codes to 409 (architecture §4).
-- Correcting a wrongly confirmed `start_date` stays blocked. A pass after `planned_end_date` records `actual_end_date = planned_end_date` (D191); a fail after it is Admin only with a comment, also clamped to `planned_end_date`.
+- `planned_end_date` can only move earlier, and only through an Admin start-date correction (D282); an early pass sets `actual_end_date` and leaves the planned dates. A closed probation can only return to `ACTIVE` with the same dates (Admin undo within 7 days, D283; the term is a service rule). No delete. UQ `probation(application_id)`; force moves into or out of PROBATION → `PROBATION_IMMUTABLE`.
+- A pass or fail after `planned_end_date` records `actual_end_date = planned_end_date` (D191); such a fail is Admin only with a comment.
 
 ### 3.3 BONUS-16 — history of the vacancy reward amount
 
@@ -1558,6 +1565,7 @@ ACTIVE / LIVE per §0. `N..` = added here. "Merge" = one index serves several pr
 | IDX-38b       | offer                       | `(valid_until, id) WHERE status = 'SENT'`                                                                                                                                                                                                                                                                                    | keep, modified          | `valid_until`, not `expires_at` (C6)                                                                      |
 | N10, N11      | offer                       | partial UQ `(application_id)` for `ACCEPTED` · `DRAFT` · `SENT`                                                                                                                                                                                                                                                              | add                     | integrity                                                                                                 |
 | IDX-39        | probation                   | `(planned_end_date, application_id) WHERE status = 'ACTIVE'`                                                                                                                                                                                                                                                                 | keep, modified          | architect status (C6)                                                                                     |
+| N12b          | probation                   | `(closed_at, application_id) WHERE status = 'FAILED'`                                                                                                                                                                                                                                                                        | add                     | task «Відкрити знову?» (ADR-030 §8)                                                                       |
 | N12           | probation                   | UQ `(application_id)`                                                                                                                                                                                                                                                                                                        | add                     | DG-18                                                                                                     |
 | IDX-40        | notification                | `(user_id, created_at DESC, id DESC)` + `(user_id) WHERE read_at IS NULL`                                                                                                                                                                                                                                                    | keep                    | inbox, bell                                                                                               |
 | N13           | notification                | UQ `(dedupe_key)`                                                                                                                                                                                                                                                                                                            | add                     | ADR-004                                                                                                   |
@@ -1664,7 +1672,7 @@ From `docs/security/threat-model.md` §7, schema-relevant items only.
 | DG-12 / T-F05                             | `complete` only for `PENDING` rows of the same uploader; etag/size re-checked on URL issue                                                                                               | `file_object.uploaded_by`, `etag`, `size_bytes`, status CHECKs                           |
 | DG-13 / T-X01                             | rich text as validated ProseMirror JSON; URL scheme allowlist                                                                                                                            | `*_doc jsonb` columns; `linkedin_url` CHECK `^https://`                                  |
 | DG-17 / T-D02                             | `audit_log` append-only like `entity_event`; only `app_purge` may update `before`/`after`; purge = `SECURITY DEFINER` owned by `app_purge`, app role has EXECUTE only and isn't a member | §3.1, §3.8, §3.9                                                                         |
-| DG-18 / T-D03                             | PROB-05 trigger also rejects changes to `start_date`/`probation_days` after start; unique probation per application; `PROBATION_IMMUTABLE`                                               | §3.2, UQ `probation(application_id)`                                                     |
+| DG-18 / T-D03                             | PROB-05 trigger also rejects any change to `probation_days` and a later `start_date` (earlier only by Admin, D282); unique probation per application; `PROBATION_IMMUTABLE`              | §3.2, UQ `probation(application_id)`                                                     |
 | DG-19 / T-D04, T-D07, T-D08, T-D10        | SoD CHECKs (approver/payer ≠ recipient); unique dedupe indexes; immutable snapshot grant; BONUS-16 clone rule; reward read under lock at acceptance; FX writes audited                   | §3.7, IDX-18..21, `bonus_snapshot` grants, §3.3                                          |
 | DG-20 / T-D11, T-D12                      | purge checklist from PII-tagged columns; `audit_log.candidate_id`; `purge_log` re-applied after any restore                                                                              | §3.8 (exact columns), `audit_log.candidate_id` + N22, `purge_log` + `app.reapply_purges` |
 | DG-21 / T-D14, T-D15                      | audit exports, salary views (⚠ OWNER O-12), security events                                                                                                                              | `audit_log.action` values, `result = 'DENIED'`                                           |

@@ -173,7 +173,7 @@ flowchart TD
 - No UI anywhere allows a later end date: date pickers for end date have `max = current end` [PROB-05, D10].
 - On a phone the disabled reason is shown as visible helper text under the button (tooltips do not work on touch).
 - ⚠ OPEN-F9: day counting — is the start date day 1 or day 0? Defines when "≥ 30 days elapsed" unlocks. Copy always shows the exact unlock date computed server-side.
-- ⚠ OPEN-F10: can HR (not Head HR) close probation as passed/failed? §2.3 lets HR move Probation; §6.1 lists TL / Head HR only. Flow assumes HR only confirms first day.
+- OPEN-F10 closed: HR only confirms the first day or records «Не вийшов на роботу»; Team Lead and Head HR close the probation (PRD §2.3, ADR-030 §3.1).
 
 ## F-8 Bonus lifecycle view [BONUS §9.3, BONUS-04..14]
 

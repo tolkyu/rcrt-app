@@ -330,6 +330,8 @@ Without approval this story is not built. PRD today gives no way out of a probat
 
 ## 4. Build slices (each ≤ about 400 lines)
 
+> Checked slices, dependencies and waves: [ADR-030 §12](../adr/030-probation-phase-3-6.md). It supersedes the two tables below.
+
 | #   | Slice                                                                                                   | Depends on | Blocked by   |
 | --- | ------------------------------------------------------------------------------------------------------- | ---------- | ------------ |
 | S1  | Migration: `probation`, guard, failure and system reasons; seed rows for existing «Випробування» people | —          | —            |
