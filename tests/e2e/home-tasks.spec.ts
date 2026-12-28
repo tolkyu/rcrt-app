@@ -455,7 +455,7 @@ test.describe('head hr offers', () => {
     await expect(row.getByRole('button')).toHaveCount(0);
     await expect(row.getByRole('link')).toHaveAttribute(
       'href',
-      `/candidates/${base(1).candidateId}?app=${base(1).applicationId}`,
+      `/candidates/${base(1).candidateId}?app=${base(1).applicationId}#offer`,
     );
     await checkAccessibility(page, test.info());
   });

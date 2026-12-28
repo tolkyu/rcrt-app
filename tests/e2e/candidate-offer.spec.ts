@@ -3,6 +3,13 @@ import { offerViewSchema } from '../../lib/schemas/offer-read';
 import messages from '../../messages/uk.json' with { type: 'json' };
 import { checkAccessibility } from '../support/accessibility';
 import { sessionFile } from '../support/e2e-session';
+import { openHydrated } from '../support/hydration';
+import {
+  ensureTemplate,
+  removeOfferData,
+  sendOffer,
+  stepOffer,
+} from './support/offer';
 import {
   addPolygraphAttempt,
   advance,
@@ -42,9 +49,13 @@ test.beforeEach(() => {
   test.setTimeout(180_000);
 });
 
+let template: string | null = null;
+
 test.afterEach(async () => {
   await cleanup(seeded);
+  await removeOfferData(seeded?.applicationId, template);
   seeded = null;
+  template = null;
 });
 
 async function seedAtOffer(info: TestInfo, label: string) {
@@ -191,5 +202,85 @@ test.describe('Recruiter offer view [VIS-01]', () => {
     expect(read).toMatchObject({ versions: [], actions: [] });
     expect(await page.content()).not.toContain('987600');
     await checkAccessibility(page, info);
+  });
+});
+
+test.describe('Head HR offer walk [OFFER-02, OFFER-03]', () => {
+  test.use({ storageState: sessionFile('head.hr@demo') });
+
+  test('drafts, forms the letter, marks it sent and records the acceptance', async ({
+    page,
+  }, info) => {
+    template = await ensureTemplate();
+    const name = await seedAtOffer(info, 'офер до прийняття');
+    await openCard(page, seeded!, name);
+    await action(page, t.actions.CREATE).click();
+    const create = dialogNamed(page, t.actions.CREATE);
+    await create.getByRole('textbox', { name: t.fields.amount }).fill('3 000');
+    await create.getByLabel(t.fields.startDate).fill('2099-03-01');
+    await create.getByRole('button', { name: submit }).click();
+    await expect(create).toHaveCount(0);
+    await expect(panel(page)).toContainText(t.errors.letterRequired);
+
+    await action(page, t.actions.FORM_LETTER).click();
+    const form = dialogNamed(page, t.actions.FORM_LETTER);
+    await expect(form.getByLabel(t.fields.letterDate)).toBeFocused();
+    await checkAccessibility(page, info);
+    await form
+      .getByRole('button', { name: t.actions.FORM_LETTER, exact: true })
+      .click();
+    await expect(form).toHaveCount(0);
+    await expect(panel(page)).toContainText(
+      messages.applications.pipeline.message.title,
+    );
+    const url = page.waitForResponse((response) =>
+      response.url().includes('/file-url'),
+    );
+    await panel(page).getByRole('button', { name: t.actions.download }).click();
+    expect((await url).status()).toBe(200);
+    await checkAccessibility(page, info);
+
+    await action(page, t.actions.MARK_SENT).click();
+    const sent = dialogNamed(page, t.actions.MARK_SENT);
+    await checkAccessibility(page, info);
+    await sent.getByRole('button', { name: t.actions.MARK_SENT }).click();
+    await expect(sent).toHaveCount(0);
+    await expect(panel(page).getByRole('status')).toHaveText(t.states.SENT);
+
+    await action(page, t.actions.ACCEPT).click();
+    const accept = dialogNamed(page, t.actions.ACCEPT);
+    await expect(accept.getByLabel(t.fields.confirmedStartDate)).toHaveValue(
+      '2099-03-01',
+    );
+    await checkAccessibility(page, info);
+    await accept.getByRole('button', { name: t.actions.ACCEPT }).click();
+    await expect(accept).toHaveCount(0);
+    await expect(panel(page).getByRole('status')).toHaveText(t.states.ACCEPTED);
+    await expect(panel(page).getByRole('status')).toBeFocused();
+    await checkAccessibility(page, info);
+  });
+});
+
+test.describe('HR offer answer [OFFER-03, D263]', () => {
+  test.use({ storageState: sessionFile('hr@demo') });
+
+  test('cannot send, then records the refusal', async ({ page }, info) => {
+    template = await ensureTemplate();
+    const name = await seedAtOffer(info, 'офер із відмовою');
+    await stepOffer(seeded!.applicationId, 'letter');
+    await openCard(page, seeded!, name);
+    await expect(panel(page)).toContainText(t.notes.headHrOnly);
+    await expect(action(page, t.actions.MARK_SENT)).toHaveCount(0);
+    await sendOffer(seeded!.applicationId);
+    await openHydrated(page, page.url());
+    await action(page, t.actions.DECLINE).click();
+    const decline = dialogNamed(page, t.actions.DECLINE);
+    await decline
+      .getByRole('radio', { name: t.declineReasons.SALARY_MISMATCH })
+      .click();
+    await checkAccessibility(page, info);
+    await decline.getByRole('button', { name: t.actions.DECLINE }).click();
+    await expect(decline).toHaveCount(0);
+    await expect(panel(page).getByRole('status')).toHaveText(t.states.DECLINED);
   });
 });
