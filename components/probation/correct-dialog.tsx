@@ -67,7 +67,7 @@ export default function CorrectDialog(props: ProbationDialogProps) {
     required: form('consentDate'),
     onlyEarlier: t('errors.onlyEarlier'),
     beforeAcceptance: offer('beforeAcceptance'),
-    beforeCreation: form('consentDate'),
+    beforeCreation: t('errors.beforeCreation'),
   };
   const earlier =
     probation !== null && isIsoDate(date) && date < probation.startDate;
