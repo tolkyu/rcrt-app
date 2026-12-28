@@ -417,6 +417,25 @@ describe('new version [OFFER-04]', () => {
 });
 
 describe('edit draft [OFFER-01]', () => {
+  it('keeps its probation length after the vacancy changes [D190]', async () => {
+    await create(users.hr, input({ probationDays: 60 }));
+    const [draft] = await offers();
+    await db.admin`update app.vacancy set probation_days = 30
+      where id = ${app.vacancyId}`;
+    try {
+      await edit(
+        users.hr,
+        draft!.id,
+        input({ probationDays: 60, amountMinor: '111000' }),
+        2,
+      );
+      expect((await offers())[0]!.probationDays).toBe(60);
+    } finally {
+      await db.admin`update app.vacancy set probation_days = 60
+        where id = ${app.vacancyId}`;
+    }
+  });
+
   it.each(writers)('is allowed for %s', async (actor) => {
     const id = await seedOffer('DRAFT');
     await db.admin`update app.offer set probation_days = 60 where id = ${id}`;

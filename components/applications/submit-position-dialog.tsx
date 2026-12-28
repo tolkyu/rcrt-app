@@ -110,7 +110,8 @@ export default function SubmitPositionDialog({
       if (mountedRef.current) onSubmitted(created.id);
     } catch (failed) {
       const failure = classifyAddFailure(failed);
-      if (failure !== 'network') keys.current.delete(slot);
+      const unknown = failure === 'network' || failure === 'rateLimited';
+      if (!unknown) keys.current.delete(slot);
       const code = failed instanceof ApiError ? failed.code : null;
       const next = warningsOfError(failed);
       if (!mountedRef.current) return;
@@ -148,7 +149,7 @@ export default function SubmitPositionDialog({
         const text = plainAddFailure(failure);
         if (text === 'ownerNotAllowed') setChoosingOwner(false);
         setError(tFailure(text));
-        if (failure !== 'network') void preview.refetch();
+        if (!unknown) void preview.refetch();
       }
     } finally {
       busyRef.current = false;

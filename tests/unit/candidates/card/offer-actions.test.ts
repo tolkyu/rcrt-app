@@ -112,7 +112,7 @@ describe('actions per reader [OFFER-02, VIS-01, D279]', () => {
       within(bar)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual([copy.actions.MARK_SENT, copy.actions.FORM_LETTER_AGAIN]);
+    ).toEqual([copy.actions.MARK_SENT]);
     expect(region.textContent).not.toContain(copy.errors.letterNotDue);
   });
 
@@ -279,6 +279,33 @@ describe('form the letter [OFFER-02]', () => {
     press(dialog, copy.actions.FORM_LETTER);
     await waitFor(() => expect(card.sent).toHaveLength(2));
     expect(card.sent[1]!.key).toBe(card.sent[0]!.key);
+  });
+});
+
+describe('a retry after a lost response [OFFER-02]', () => {
+  it('keeps the key and the button through a rate limit', async () => {
+    at(letter.letterDate);
+    const answers = [
+      () => Promise.reject(new TypeError('offline')),
+      () => problem(429, 'RATE_LIMITED'),
+    ];
+    const card = mount({
+      data: formed(['MARK_SENT']),
+      write: () => (answers.shift() ?? (() => problem(503, 'INTERNAL')))(),
+    });
+    const dialog = await openDialog(copy.actions.MARK_SENT);
+    const confirm = () =>
+      within(dialog).getByRole('button', { name: copy.actions.MARK_SENT });
+    for (const count of [1, 2, 3]) {
+      press(dialog, copy.actions.MARK_SENT);
+      await waitFor(() => expect(card.sent).toHaveLength(count));
+      await waitFor(() =>
+        expect(confirm().getAttribute('aria-disabled')).toBeNull(),
+      );
+    }
+    expect(card.sent.map(({ key }) => key)).toEqual(
+      Array(3).fill(card.sent[0]!.key),
+    );
   });
 });
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useFormatter, useTranslations } from 'next-intl';
+import { DisclosureSummary } from '@/components/ui/disclosure-summary';
 import { DATE_TIME } from '@/lib/format';
 import {
   AttemptResults,
@@ -20,13 +21,15 @@ export function EarlierAttempts({
   const format = useFormatter();
   const statusOf = useAttemptStatus();
   return attempts.map((attempt) => (
-    <details key={attempt.id} className="border-border border-t">
-      <summary className="focus-visible:ring-ring flex min-h-11 cursor-pointer items-center font-medium outline-none focus-visible:ring-2">
-        {[
-          t('attempt', { number: attempt.attemptNo ?? 1 }),
-          statusOf(attempt),
-        ].join(' · ')}
-      </summary>
+    <details key={attempt.id} className="group border-border border-t">
+      <DisclosureSummary>
+        <span className="font-medium">
+          {[
+            t('attempt', { number: attempt.attemptNo ?? 1 }),
+            statusOf(attempt),
+          ].join(' · ')}
+        </span>
+      </DisclosureSummary>
       <div className="flex min-w-0 flex-col gap-3 pb-2">
         {attempt.scheduledAt && (
           <p>{format.dateTime(new Date(attempt.scheduledAt), DATE_TIME)}</p>

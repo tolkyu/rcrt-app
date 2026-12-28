@@ -1,5 +1,41 @@
 # PROGRESS
 
+## 2026-12-28 — Closing: offer (3.5) [OFFER-01..05, PIPE-06, VIS-01]
+
+| Part   | In the product                                                                          |
+| ------ | --------------------------------------------------------------------------------------- |
+| Draft  | Terms on the card, warning outside the vacancy range, probation length (Admin, Head HR) |
+| Letter | PDF from the template, preview, download, «Надіслано вручну», no email (D209)           |
+| Answer | «Прийнято» with the start date, «Відхилено» with a reason, expiry after 5 days          |
+| Change | «Нова версія» over a sent or accepted offer, cancellation message, all versions kept    |
+| Around | Board chips, «Мої задачі», history, restricted view, template screen (Admin)            |
+
+Demo. Run `db:seed`, `db:seed:auth`, `db:seed:vacancies`, `db:seed:candidates`, `db:seed:offer`; log in through the dev login; open «Кандидати». Dates count from the first run of the seed: the sent offer expires 5 days later.
+
+| #   | Login                      | Clicks                                                                                                                                                                |
+| --- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `hr@demo`                  | «Ярина Олійник» → «Створити офер»; enter an amount above 3 000 USD to see the warning; save                                                                           |
+| 2   | `head.hr@demo`             | «Богдан Савченко» → «Сформувати лист»; «Вікторія Мельничук» → «Завантажити PDF» → «Надіслано вручну»                                                                  |
+| 3   | `hr@demo`                  | «Назар Романюк» → «Прийнято», confirm the start date                                                                                                                  |
+| 4   | `recruiter1.gambling@demo` | «Катерина Литвин» → «Кандидатура»: pick the «Офер» one: accepted terms, no PDF; «Головна» → «Мої задачі» → «Показати ще»: «Офер прийнято: перевірте іншу кандидатуру» |
+| 5   | `head.hr@demo`             | «Роман Поліщук» (declined) and «Ангеліна Бойко» (expired) → «Нова версія»; «Максим Кравець»: version 1 replaced, version 2 draft                                      |
+| 6   | `admin@demo`               | `/settings/offer-template`: edit, preview                                                                                                                             |
+
+Deployment:
+
+- Apply migration `0048_offer.sql`.
+- Run `cron:schedule` again (new job `offer-expire`, every 5 minutes).
+- Run `storage:ensure` (private bucket `offer`).
+- Form one letter on a Vercel preview and open the PDF: the fonts and the PDF library must be in the function bundle.
+
+Known limits and gaps:
+
+- The cancellation message of an offer is lost on a page reload.
+- The polygraph message on the card can still be lost when the server response is lost.
+- The expired state is not covered over HTTP (Newman).
+- The stage bar of the card shows no date and author of a stage (HIST-02, all stages).
+- Older captures outside this part are stale (sidebar «Календар», polygraph chips, comments block); only those with the offer chip or block were replaced.
+
 ## 2026-12-28 — Part 3.5 «Офер» started [OFFER-01..05]
 
 - Owner decisions D263 – D275 (PRD §14); ADR-029 accepted; stories, ERD, state machine and authz matrix aligned.
@@ -7,7 +43,6 @@
 - Owner approved the UI texts and audit labels (D276).
 - B8b and the audit labels of part 3.5 are built: task «Офер прийнято: перевірте іншу кандидатуру», audit group «Офер».
 - Letter inputs are complete (D277): short letter text, signature title «Керівник HR», no company name, no logo. A2 puts the text into the product.
-- Open in docs: `architecture.md`, ADR-004, ADR-005 (ADR-029 §18).
 
 ## 2026-12-28 — Closing: comments (3.1b), routing (3.3), polygraph (3.4)
 

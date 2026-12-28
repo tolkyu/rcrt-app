@@ -249,6 +249,23 @@ describe('offer block [ROUTE-08, D215]', () => {
     expect(posts).toHaveLength(0);
   });
 
+  it('keeps the key of a lost answer through a rate limit on the retry', async () => {
+    writeAnswer = () => {
+      throw new TypeError('offline');
+    };
+    block('SUGGEST');
+    await screen.findByText(/Тарас Лисенко/);
+    await userEvent.click(send());
+    await screen.findByRole('alert');
+    writeAnswer = () => json({ code: 'RATE_LIMITED' }, 429);
+    await userEvent.click(send());
+    await waitFor(() => expect(posts).toHaveLength(2));
+    await screen.findByRole('alert');
+    await userEvent.click(send());
+    await waitFor(() => expect(posts).toHaveLength(3));
+    expect(posts.map(({ key }) => key)).toEqual(Array(3).fill(posts[0]!.key));
+  });
+
   it('keeps the same key when the same command is retried after a lost answer', async () => {
     writeAnswer = () => {
       throw new TypeError('offline');

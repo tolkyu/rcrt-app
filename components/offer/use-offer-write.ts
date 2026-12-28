@@ -71,10 +71,11 @@ export function useOfferWrite({
       refreshApplicationCaches(client, candidateId, vacancyId);
       if (current()) onSaved();
     } catch (error) {
-      if (error instanceof ApiError && error.status < 500)
+      const limited = error instanceof ApiError && error.status === 429;
+      if (error instanceof ApiError && error.status < 500 && !limited)
         attempts.current.reset();
       const failure = classifyPipelineFailure(error);
-      if (failure !== 'network')
+      if (failure !== 'network' && !limited)
         refreshApplicationCaches(client, candidateId, vacancyId);
       if (current()) onRefused(failure, error);
     } finally {

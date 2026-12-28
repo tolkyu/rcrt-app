@@ -102,7 +102,8 @@ export function usePipelineAction<K extends PipelineKind>({
         return;
       }
       const next = classifyPipelineFailure(error);
-      if (next !== 'network' && next !== 'failed') attempt.current = null;
+      if (!['network', 'failed', 'rateLimited'].includes(next))
+        attempt.current = null;
       const retiring = isSessionLoss(error) || RETIRING_FAILURES.includes(next);
       if (retiring || next === 'onHold' || next === 'notOpen') refresh();
       if (retiring) retire(next);

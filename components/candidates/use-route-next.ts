@@ -61,7 +61,11 @@ export function useRouteNext({
       );
     } catch (failure) {
       const active = current();
-      if (!active || failure instanceof ApiError) attempt.current = null;
+      const answered =
+        failure instanceof ApiError &&
+        failure.status < 500 &&
+        failure.status !== 429;
+      if (!active || answered) attempt.current = null;
       if (isSessionLoss(failure) || active)
         refreshApplicationCaches(queryClient, candidateId, vacancyId);
       if (active) setError(failure);

@@ -173,7 +173,8 @@ export default function CloseApplicationDialog({
         return;
       }
       const next = classifyCloseFailure(error);
-      if (next !== 'network' && next !== 'failed') attempt.current = null;
+      if (!['network', 'failed', 'rateLimited'].includes(next))
+        attempt.current = null;
       if (isSessionLoss(error) || changesCard(next)) refresh();
       else if (next === 'invalid' && rejecting) void reasons.refetch();
       if (

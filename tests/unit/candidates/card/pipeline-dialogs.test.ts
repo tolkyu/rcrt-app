@@ -395,6 +395,24 @@ describe('submit to the Team Lead [PIPE-04]', () => {
     expect(keys[2]).not.toBe(keys[0]);
   });
 
+  it('keeps the key of a lost response through a rate limit on the retry', async () => {
+    let attempts = 0;
+    serve(() => {
+      attempts += 1;
+      if (attempts === 1) throw new TypeError('Failed to fetch');
+      return refusal(429, 'RATE_LIMITED')();
+    });
+    mount('submit', { stored: true });
+    fill();
+    fireEvent.click(button(copy.submit.confirm));
+    await screen.findByText(copy.error.network);
+    fireEvent.click(button(copy.submit.confirm));
+    await screen.findByText(copy.error.rateLimited);
+    fireEvent.click(button(copy.submit.confirm));
+    await waitFor(() => expect(posts()).toHaveLength(3));
+    expect(new Set(posts().map((item) => item.key)).size).toBe(1);
+  });
+
   it.each([
     [429, 'RATE_LIMITED', copy.error.rateLimited],
     [409, 'VACANCY_ON_HOLD', copy.error.onHold],
