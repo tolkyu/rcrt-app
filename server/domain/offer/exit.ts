@@ -1,6 +1,6 @@
 import type { Clock } from '../clock';
 import type { OfferSupersededCause } from '../../../lib/offer-options';
-import type { OfferFacts, OfferStatus } from './model';
+import type { OfferLifecycle, OfferStatus } from './model';
 import { supersedeWrites } from './supersede';
 import type { OfferWrite } from './writes';
 
@@ -26,7 +26,7 @@ const EXIT: Record<
 };
 
 export function offerExit(
-  offers: readonly OfferFacts[],
+  offers: readonly OfferLifecycle[],
   to: OfferExit,
   clock: Clock,
 ): readonly OfferWrite[] {

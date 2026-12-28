@@ -25,6 +25,8 @@ type Paragraph = Extract<Block, { type: 'paragraph' }>;
 type Inline = NonNullable<Paragraph['content']>[number];
 type TextNode = Extract<Inline, { type: 'text' }>;
 
+export const OFFER_TEMPLATE_MAX_FIELDS = 30;
+
 const TOKEN = /\{\{([^{}]*)\}\}/g;
 const STRAY_BRACES = /\{\{|\}\}/g;
 
@@ -97,6 +99,21 @@ export function unknownOfferTokens(doc: RichTextDoc): string[] {
   });
   return [...unknown];
 }
+
+export function offerTemplateRuns(doc: RichTextDoc): string[] {
+  const runs: string[] = [];
+  mapInline(doc, (run) => {
+    if (run.length) runs.push(run.map((node) => node.text).join(''));
+    return [...run];
+  });
+  return runs;
+}
+
+export const hasTooManyOfferFields = (doc: RichTextDoc): boolean =>
+  offerTemplateRuns(doc).reduce(
+    (count, run) => count + (run.match(TOKEN)?.length ?? 0),
+    0,
+  ) > OFFER_TEMPLATE_MAX_FIELDS;
 
 export function fillOfferTemplate(
   doc: RichTextDoc,

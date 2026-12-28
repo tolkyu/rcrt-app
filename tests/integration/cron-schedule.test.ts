@@ -52,7 +52,7 @@ describe('cron schedule script [ADR-025 7.5]', () => {
     expect(row!.cron).toBeNull();
   });
 
-  it('schedules both jobs once, keeps the secret out of the job and calls with it', async () => {
+  it('schedules every job once, keeps the secret out of the job and calls with it', async () => {
     const { admin } = temporary;
     await admin.unsafe(STUBS);
     await applyCronSchedule(admin, config);
@@ -63,6 +63,7 @@ describe('cron schedule script [ADR-025 7.5]', () => {
     >`select jobname, schedule, command from cron.job order by jobname`;
     expect(jobs.map((job) => [job.jobname, job.schedule])).toEqual([
       ['recruit-handover-finalize', '*/5 * * * *'],
+      ['recruit-offer-expire', '*/5 * * * *'],
     ]);
     for (const job of jobs) {
       expect(job.command).not.toContain(config.secret);

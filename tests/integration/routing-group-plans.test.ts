@@ -9,11 +9,18 @@ import {
 } from '../../server/db/seed/perf';
 import { listRoutingGroup } from '../../server/repositories/routing-group';
 import { listTlRejections } from '../../server/repositories/tl-rejection';
+import { offerFixtures } from './offer-fixtures';
 import { createTemporaryDatabase } from './temporary-database';
 
 const BUDGET_MS = 40;
 const EXPLAIN_RUNS = 3;
-const SCANNED_BY_INDEX = ['vacancy', 'vacancy_stage_count', 'application'];
+const SCANNED_BY_INDEX = [
+  'vacancy',
+  'vacancy_stage_count',
+  'application',
+  'offer',
+  'candidate',
+];
 let db: Awaited<ReturnType<typeof createTemporaryDatabase>>;
 let group: { positionId: string; verticalId: string };
 let candidateId: string;
@@ -36,6 +43,22 @@ beforeAll(async () => {
         and stage = 'REJECTED' order by id limit 200)
     returning candidate_id`;
   candidateId = rejected!.candidate_id as string;
+  const fix = await offerFixtures(db.admin);
+  await db.admin`insert into app.offer (application_id, version_no, status,
+      created_by, salary_amount_minor, salary_currency, gross_net, pay_period,
+      start_date, probation_days, letter_file_id, template_id, template_version,
+      signer_id, signer_name, prepared_by, prepared_at, letter_date,
+      validity_days, valid_through, valid_until, sent_by, sent_at,
+      accepted_at, confirmed_start_date, answered_on)
+    select a.id, 1, 'ACCEPTED', ${fix.userId}, 250000, 'USD', 'NET', 'MONTH',
+      '2026-12-01', 90, ${fix.fileId}, ${fix.letter.template_id}, 1,
+      ${fix.userId}, 'Олена Тестова', ${fix.userId}, now(), '2026-11-20', 5,
+      '2026-11-25', '2026-11-25T22:00:00Z', ${fix.userId}, now(), now(),
+      '2026-12-01', '2026-11-21'
+    from (select id from app.application
+      order by (stage = 'OFFER') desc, id limit 3000) a`;
+  await db.admin`vacuum (analyze) app.offer`;
+  await db.admin`vacuum (analyze) app.candidate`;
   await db.admin`vacuum (analyze) app.application`;
   await db.admin`vacuum (analyze) app.vacancy_stage_count`;
   await db.admin`vacuum (analyze) app.team_lead_priority`;
@@ -108,6 +131,8 @@ describe('routing plans at PERF-01 volume [ROUTE-02, ROUTE-03, PERF-02]', () => 
     expect(rows.length).toBeGreaterThan(5);
     expect(sequential).toEqual([]);
     expect(indexes).toContain('vacancy_position_idx');
+    expect(indexes).toContain('application_vacancy_stage_idx');
+    expect(indexes).toContain('offer_one_accepted_uq');
     expect(ms).toBeLessThan(BUDGET_MS);
   });
 

@@ -13,6 +13,8 @@ import {
 } from '@react-pdf/renderer';
 import {
   fillOfferTemplate,
+  hasTooManyOfferFields,
+  offerTemplateRuns,
   unknownOfferTokens,
   type OfferTemplateValues,
 } from '@/lib/offer-template';
@@ -31,6 +33,32 @@ Font.register({
     { src: fontFile('BoldItalic'), fontWeight: 'bold', fontStyle: 'italic' },
   ],
 });
+
+const VARIANTS = [
+  { fontWeight: 'normal', fontStyle: 'normal' },
+  { fontWeight: 'bold', fontStyle: 'normal' },
+  { fontWeight: 'normal', fontStyle: 'italic' },
+  { fontWeight: 'bold', fontStyle: 'italic' },
+] as const;
+
+async function loadFont(variant: (typeof VARIANTS)[number]) {
+  const descriptor = { fontFamily: FAMILY, ...variant };
+  await Font.load(descriptor);
+  const { data } = Font.getFont(descriptor)!;
+  if (!data) throw new Error('Offer letter font is not loaded');
+  return data;
+}
+
+export async function findUnprintableCharacters(
+  values: readonly string[],
+): Promise<string[]> {
+  const fonts = await Promise.all(VARIANTS.map(loadFont));
+  return [...new Set(values.join(''))].filter(
+    (char) =>
+      char !== '\n' &&
+      fonts.some((font) => !font.hasGlyphForCodePoint(char.codePointAt(0)!)),
+  );
+}
 
 const LONGEST_UNBROKEN = 40;
 Font.registerHyphenationCallback((word) =>
@@ -146,6 +174,20 @@ export class UnknownOfferTokenError extends Error {
   }
 }
 
+export class TooManyOfferFieldsError extends Error {
+  constructor() {
+    super('Offer template has too many fields');
+    this.name = 'TooManyOfferFieldsError';
+  }
+}
+
+export class UnprintableOfferCharacterError extends Error {
+  constructor(readonly characters: readonly string[]) {
+    super('Offer letter has characters the font cannot print');
+    this.name = 'UnprintableOfferCharacterError';
+  }
+}
+
 export interface OfferLetterInput {
   readonly template: RichTextDoc;
   readonly values: OfferTemplateValues;
@@ -163,6 +205,14 @@ export async function renderOfferLetter({
 }: OfferLetterInput): Promise<Buffer> {
   const unknown = unknownOfferTokens(template);
   if (unknown.length) throw new UnknownOfferTokenError(unknown);
+  if (hasTooManyOfferFields(template)) throw new TooManyOfferFieldsError();
+  const unprintable = await findUnprintableCharacters([
+    ...offerTemplateRuns(template),
+    ...Object.values(values),
+    signerTitle,
+    watermark ?? '',
+  ]);
+  if (unprintable.length) throw new UnprintableOfferCharacterError(unprintable);
   return renderToBuffer(
     <Document language="uk">
       <Page size="A4" style={styles.page}>

@@ -140,13 +140,20 @@ export function offerPlan(
     stage: Stage;
     vacancyStatus: VacancyStatus;
     vacancyDeleted: boolean;
+    verticalHasHeadHr: boolean;
   },
   clock: Clock,
 ):
   | { ok: true; writes: readonly OfferWrite[] }
   | { ok: false; code: OfferRefusal };
+export function offerExpiry(
+  offers: readonly (OfferLifecycle & { versionNo: number })[],
+  offerId: string,
+  stage: Stage,
+  clock: Clock,
+): OfferWrite | null;
 export function offerExit(
-  offers: readonly OfferFacts[],
+  offers: readonly OfferLifecycle[],
   to: 'REJECTED' | 'WITHDRAWN' | 'POLYGRAPH',
   clock: Clock,
 ): readonly OfferWrite[];
@@ -287,6 +294,8 @@ export interface OfferView {
   readonly cancellation?: { letterDate: string };
 }
 ```
+
+Errata (slice A1): the template PUT sends `expectedVersion` (0 creates), not `version`; a lost race answers 409 `OFFER_TEMPLATE_CHANGED`; extra 400 field codes `too_many_fields` (more than 30 merge fields) and `unsupported_char` (the letter font has no glyph).
 
 `PREPARING` = a non-restricted reader while the latest version is a draft; the draft is not in `versions`. `message` appears for a live `SENT` or formed draft. `cancellation` appears for an actor who may close a sent version; the client takes it before the write.
 
