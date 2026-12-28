@@ -38,6 +38,7 @@ const view = (actions: ProbationView['actions']): ProbationView => ({
   applicationVersion: 1,
   plannedFirstDay: '2026-11-20',
   plannedDays: 60,
+  acceptedOn: '2026-10-20',
   probation: null,
   reason: null,
   comment: null,

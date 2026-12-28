@@ -1,9 +1,16 @@
 # PROGRESS
 
+## 2026-12-28 — Probation S15b: correction and undo UI validation [PROB-05, PIPE-06, D282, D283, D291]
+
+- Existing implementation `f4b16a3b`: Admin correction and undo dialogs, required comments, earlier-date preview, approved refusal texts, secondary buttons and lazy dialog loading.
+- Added four stale-dialog regressions: correction and undo retry with a fresh version and a new idempotency key; both refuse another submit after the action disappears. Updated the board probation fixture for the acceptance date in the shared DTO.
+- Validation: probation UI regression files 125 PASS before the additions; final correction/undo 40 PASS, board first-day 2 PASS; focused ESLint, route type generation and TypeScript PASS.
+- Independent review, browser checks, screenshots, integration tests and route bundle measurement remain with the coordinated S16 window; this checkpoint is not feature acceptance.
+
 ## 2026-12-28 — Probation (3.6), wave 3: screens, tasks, history [PROB-01..07, D282-D293]
 
 - Built: card block «Випробування», dialogs for the first day, «Не вийшов на роботу», «Пройдено», «Не пройдено», board move «Офер» → «Випробування», progress on the board and in the list, probation tasks, records in both histories, vacancy fill and reopen guard, API for the date correction and the undo.
-- Gap: no dialogs for the correction and the undo yet (S15b); tasks «Відкрити знову?» and «Перевірте кандидатуру» come with S12; Newman, E2E and captures with S16.
+- Gap: correction and undo dialogs (S15b) await independent review and browser checks; tasks «Відкрити знову?» and «Перевірте кандидатуру» come with S12; Newman, E2E and captures with S16.
 - Gap: the board lets the user drag to «Випробування» when the vacancy is on hold or cancelled, then shows the general refusal text.
 
 ## 2026-12-28 — Probation (3.6), wave 2: server actions [PROB-01..05, D282-D293]

@@ -229,6 +229,65 @@ describe.each([correct, undo])('%s: shared refusals', (name) => {
     expect(card.sent[1]?.key).toBe(card.sent[0]?.key);
   });
 
+  it('retries with the fresh version after a stale refusal', async () => {
+    let calls = 0;
+    let serve = () => {};
+    const card = await open(name, {
+      write: () => {
+        if (++calls > 1) return json(application);
+        serve();
+        return problem(409, 'STALE_STATE');
+      },
+    });
+    serve = () =>
+      card.serve({
+        ...(name === undo ? closed : active),
+        applicationVersion: 9,
+      });
+    fill(card.dialog, name);
+    press(card.dialog, name);
+    await within(card.dialog).findByRole('alert');
+    await waitFor(() =>
+      expect(
+        within(card.dialog)
+          .getByRole('button', { name })
+          .getAttribute('aria-disabled'),
+      ).toBeNull(),
+    );
+    press(card.dialog, name);
+    await waitFor(() => expect(card.sent).toHaveLength(2));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(card.sent[1]?.body.expectedVersion).toBe(9);
+    expect(card.sent[1]?.key).not.toBe(card.sent[0]?.key);
+  });
+
+  it('blocks a stale dialog after the action is withdrawn', async () => {
+    let serve = () => {};
+    const card = await open(name, {
+      write: () => {
+        serve();
+        return problem(409, 'STALE_STATE');
+      },
+    });
+    serve = () =>
+      card.serve({ ...(name === undo ? closed : active), actions: [] });
+    fill(card.dialog, name);
+    press(card.dialog, name);
+    await within(card.dialog).findByRole('alert');
+    await waitFor(() =>
+      expect(
+        within(card.dialog)
+          .getByRole('button', { name })
+          .getAttribute('aria-disabled'),
+      ).toBe('true'),
+    );
+    press(card.dialog, name);
+    expect(card.sent).toHaveLength(1);
+    expect(within(card.dialog).getByRole('alert').textContent).toBe(
+      errors.stale,
+    );
+  });
+
   it('returns focus to the opener on cancel', async () => {
     const card = await open(name);
     press(card.dialog, messages.common.cancel);
