@@ -8,6 +8,7 @@ const LIST_LABEL = 'hiring:candidate-cursor:v1';
 const APPLICATION_LABEL = 'hiring:vacancy-application-cursor:v2';
 const HISTORY_LABEL = 'hiring:candidate-history-cursor:v1';
 const COMMENT_LABEL = 'hiring:comment-cursor:v1';
+const SUGGESTION_LABEL = 'hiring:clone-suggestion-cursor:v1';
 const LIST_BODY_BYTES = 24;
 const HISTORY_BODY_BYTES = 16;
 const APPLICATION_BODY_BYTES = 24;
@@ -63,6 +64,35 @@ export function openCandidateCursor(
 ): CandidateCursor | null {
   const found = timeIdOf(open(LIST_LABEL, '', LIST_BODY_BYTES, token, secret));
   return found && { lastActivityAt: found.at, id: found.id };
+}
+
+export function sealCloneSuggestionCursor(
+  cursor: { readonly rejectedOn: string; readonly candidateId: string },
+  vacancyId: string,
+  secret: string,
+): string {
+  return seal(
+    SUGGESTION_LABEL,
+    vacancyId,
+    timeIdBody(new Date(cursor.rejectedOn), cursor.candidateId),
+    secret,
+  );
+}
+
+export function openCloneSuggestionCursor(
+  token: string,
+  vacancyId: string,
+  secret: string,
+): { rejectedOn: string; candidateId: string } | null {
+  const found = timeIdOf(
+    open(SUGGESTION_LABEL, vacancyId, LIST_BODY_BYTES, token, secret),
+  );
+  return (
+    found && {
+      rejectedOn: found.at.toISOString().slice(0, 10),
+      candidateId: found.id,
+    }
+  );
 }
 
 export function sealCommentCursor(

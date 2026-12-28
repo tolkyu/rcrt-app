@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { parseCandidateSearch } from '../../lib/candidate-search';
 import type { ParameterOrJSON } from 'postgres';
@@ -23,10 +24,12 @@ import {
 } from '../../server/authz/vacancy-scope';
 import { listVacancyApplications } from '../../server/repositories/vacancy-application';
 import { listVacancyPoolCandidates } from '../../server/repositories/vacancy-pool';
+import { listCloneSuggestionRows } from '../../server/repositories/clone-suggestion';
 import { vacancyHistoryQuery } from '../../server/repositories/vacancy-history';
 import { createTemporaryDatabase } from './temporary-database';
 
 const HOT_APPLICATIONS = 5_000;
+const SOURCE_REJECTIONS = 150;
 const EXPLAIN_RUNS = 3;
 const SHARED_BUFFER_CEILING = {
   HEAD_RECRUITER: { active: 245, closed: 310 },
@@ -193,6 +196,49 @@ const pool = (role: 'HEAD_RECRUITER' | 'RECRUITER', q: string | null) => {
     },
   );
 };
+
+const suggestions = (role: 'HEAD_RECRUITER' | 'RECRUITER') => {
+  const auth = authOf(role);
+  return listCloneSuggestionRows(
+    drizzle(db.runtime, {
+      schema,
+      logger: {
+        logQuery: (query, params) => {
+          captured = { query, params };
+        },
+      },
+    }),
+    {
+      sourceId: hotVacancyId,
+      cloneId: randomUUID(),
+      verticalId: perfVerticalId(0),
+      readable: candidateRowReadWhere(auth),
+      poolVisible: candidatePoolVisibleWhere(auth),
+      cursor: null,
+      limit: 21,
+    },
+  );
+};
+
+describe('clone suggestion plan at PERF-01 volume [STORY-VAC-05-1, PERF-02]', () => {
+  beforeAll(async () => {
+    await db.admin`update app.application set stage = 'REJECTED', closed_at = now() - interval '1 day',
+      closed_reason_code = 'TL_DECLINED_PROFILE' where id in (select id from app.application
+        where vacancy_id = ${hotVacancyId}::uuid and stage = 'WITHDRAWN' order by id limit ${SOURCE_REJECTIONS})`;
+    await db.admin`vacuum (analyze) app.application`;
+  }, 120_000);
+
+  for (const role of ['HEAD_RECRUITER', 'RECRUITER'] as const)
+    it(`${role} reads one page of the source without a sequential scan of applications`, async () => {
+      const { nodes, ms } = await explain(() => suggestions(role));
+      const scans = nodes
+        .filter((node) => node['Node Type'] === 'Seq Scan')
+        .map((node) => node['Relation Name']);
+      expect(scans).not.toContain('application');
+      expect(scans).not.toContain('polygraph');
+      expect(ms).toBeLessThan(50);
+    });
+});
 
 describe('vacancy pool picker plan at PERF-01 volume [STORY-CAND-03-3, PERF-02]', () => {
   for (const role of ['HEAD_RECRUITER', 'RECRUITER'] as const)
