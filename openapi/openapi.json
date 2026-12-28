@@ -203,6 +203,11 @@
               ]
             }
           },
+          "blocked": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/BlockedOfferAction" },
+            "description": "Why an action is missing from `actions`; only for a caller who may send offers."
+          },
           "warnings": {
             "type": "array",
             "items": {
@@ -307,6 +312,31 @@
           "startDate",
           "probationDays"
         ],
+        "additionalProperties": false
+      },
+      "BlockedOfferAction": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "CREATE",
+              "NEW_VERSION",
+              "REPLACE_SENT",
+              "REPLACE_ACCEPTED",
+              "EDIT",
+              "FORM_LETTER",
+              "MARK_SENT",
+              "ACCEPT",
+              "DECLINE"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": ["NO_HEAD_HR", "VACANCY_NOT_OPEN"]
+          }
+        },
+        "required": ["action", "reason"],
         "additionalProperties": false
       },
       "MarkOfferSent": {
@@ -10374,6 +10404,17 @@
             "required": true,
             "name": "applicationId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Signer to print, by the same rule as `signerId` of the letter. Without it the caller, or the only signer."
+            },
+            "required": false,
+            "description": "Signer to print, by the same rule as `signerId` of the letter. Without it the caller, or the only signer.",
+            "name": "signerId",
+            "in": "query"
           }
         ],
         "responses": {

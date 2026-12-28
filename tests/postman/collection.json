@@ -76960,7 +76960,14 @@
                 "letter-preview"
               ],
               "host": ["{{baseUrl}}"],
-              "query": [],
+              "query": [
+                {
+                  "disabled": false,
+                  "key": "signerId",
+                  "value": "<uuid>",
+                  "description": "Signer to print, by the same rule as `signerId` of the letter. Without it the caller, or the only signer."
+                }
+              ],
               "variable": [
                 {
                   "disabled": false,

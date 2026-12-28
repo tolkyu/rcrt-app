@@ -103,3 +103,10 @@ export const offerVersionParamsSchema = z.object({
   applicationId: uuid,
   offerId: uuid,
 });
+
+export const offerPreviewQuerySchema = z.strictObject({
+  signerId: uuid.optional().meta({
+    description:
+      'Signer to print, by the same rule as `signerId` of the letter. Without it the caller, or the only signer.',
+  }),
+});

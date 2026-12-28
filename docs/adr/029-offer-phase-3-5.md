@@ -322,6 +322,8 @@ Errata (D279): an offer is marked sent only from its letter date (Kyiv); earlier
 
 Errata (slice U2): buttons follow `actions`, so where a story shows an unavailable button the card shows its reason as a line (no letter, outdated letter, letter date ahead). The signer list is asked only for a global `offer.send` grant, because anyone else may sign only as themselves. On a phone the action bar holds the first two actions; the rest stay in the block.
 
+Errata (slice U3): `OfferView.blocked` says why an action is missing (`NO_HEAD_HR` only for `offer.send`, `VACANCY_NOT_OPEN` for any action the caller holds). `letter-preview` takes an optional `signerId` under the rule of the letter. The cancellation message is shown from what is read back, not from the write answer: the old version is superseded, or the application has left «Офер».
+
 ## 11. Letter PDF
 
 | Item      | Design                                                                                                                                                                                                                                                                                                                                                    |
