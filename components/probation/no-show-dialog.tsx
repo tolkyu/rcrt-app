@@ -2,7 +2,6 @@
 
 import { useTranslations } from 'next-intl';
 import { useId } from 'react';
-import { PipelineError } from '@/components/applications/pipeline-error';
 import { PipelineFormDialog } from '@/components/applications/pipeline-form-dialog';
 import {
   OfferCommentField,
@@ -20,17 +19,11 @@ export default function NoShowDialog(props: ProbationDialogProps) {
   const dialog = useProbationDialog(props, 'noShow');
   return (
     <PipelineFormDialog
+      {...dialog.frame}
       title={t('actions.noShow')}
-      description={props.candidateName}
       consequence={[t('noShowConsequence')]}
       confirmLabel={t('actions.noShow')}
       tone="destructive"
-      pending={dialog.pending}
-      error={dialog.failure && <PipelineError failure={dialog.failure} />}
-      confirmBlocked={dialog.blocked}
-      blockedReason={null}
-      onClose={props.onClose}
-      onCloseAutoFocus={props.onCloseAutoFocus}
       onConfirm={() => {
         if (comment.focusIfInvalid()) return;
         const text = comment.value.trim();
@@ -41,7 +34,7 @@ export default function NoShowDialog(props: ProbationDialogProps) {
         id={`${id}-comment`}
         comment={comment}
         required={false}
-        readOnly={dialog.pending}
+        readOnly={dialog.frame.pending}
       />
     </PipelineFormDialog>
   );

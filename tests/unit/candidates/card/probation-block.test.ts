@@ -55,10 +55,18 @@ describe('probation block states [PROB-07]', () => {
       [copy.actions.confirmFirstDay, copy.actions.noShow],
     ],
     [['noShow'], [copy.actions.noShow]],
-    [['pass', 'fail', 'correct'], []],
-    [['pass', 'fail', 'correct', 'undo'], []],
+    [['correct', 'undo'], []],
+    [['pass'], [copy.actions.pass]],
     [
-      ['confirmFirstDay', 'noShow', 'pass', 'fail', 'correct', 'undo'],
+      ['pass', 'fail'],
+      [copy.actions.pass, copy.actions.fail],
+    ],
+    [
+      ['pass', 'fail', 'correct', 'undo'],
+      [copy.actions.pass, copy.actions.fail],
+    ],
+    [
+      ['confirmFirstDay', 'noShow', 'correct', 'undo'],
       [copy.actions.confirmFirstDay, copy.actions.noShow],
     ],
   ] as const)('offers exactly the actions %j', async (names, labels) => {
@@ -67,13 +75,62 @@ describe('probation block states [PROB-07]', () => {
     expect(buttonNames()).toEqual(labels);
   });
 
+  it.each([
+    ['RUNNING', false, null, copy.actions.passEarly],
+    ['RUNNING', true, null, copy.actions.passOverride],
+    ['LAST_DAY', false, null, copy.actions.pass],
+    ['OVERDUE', false, null, copy.actions.pass],
+    ['LAST_DAY', true, null, copy.actions.passOverride],
+    ['RUNNING', false, '2026-12-01', copy.actions.passEarly],
+    ['LAST_DAY', false, '2026-12-01', copy.actions.pass],
+  ] as const)(
+    'names the pass at %s, comment %s, from %s',
+    async (phase, commentRequired, disabledFrom, name) => {
+      mount({
+        stage: 'PROBATION',
+        data: view({
+          probation: running({
+            progress: { day: 20, length: 90, daysLeft: 1, phase },
+          }),
+          actions: [{ action: 'pass', commentRequired, disabledFrom }],
+        }),
+      });
+      await panel();
+      expect(buttonNames()).toEqual([name]);
+    },
+  );
+
+  it('explains a pass that opens later and does not open it', async () => {
+    mount({
+      stage: 'PROBATION',
+      data: view({
+        probation: running(),
+        actions: [{ ...action('pass'), disabledFrom: '2026-12-01' }],
+      }),
+    });
+    await panel();
+    const button = screen.getByRole('button', {
+      name: copy.actions.passEarly,
+    });
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    const reason = document.getElementById(
+      button.getAttribute('aria-describedby')!,
+    )!;
+    expect(reason.textContent).toBe('Доступно з 01.12.2026.');
+    expect(reason.className).toContain('[@media(hover:none)]:not-sr-only');
+    fireEvent.click(button);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('keeps the phone layout: full-width column, 44 px targets', async () => {
     mount({ data: view({ actions: [action('confirmFirstDay')] }) });
     await panel();
     const button = screen.getByRole('button');
     expect(button.className).toContain('min-h-11');
-    expect(button.parentElement?.className).toContain('flex-col');
-    expect(button.parentElement?.className).toContain('md:flex-row');
+    expect(button.className).toContain('w-full');
+    const column = button.parentElement?.parentElement;
+    expect(column?.className).toContain('flex-col');
+    expect(column?.className).toContain('md:flex-row');
   });
 
   it.each([

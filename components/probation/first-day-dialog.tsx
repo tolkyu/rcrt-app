@@ -2,7 +2,6 @@
 
 import { useTranslations } from 'next-intl';
 import { useId, useRef, useState } from 'react';
-import { PipelineError } from '@/components/applications/pipeline-error';
 import { PipelineFormDialog } from '@/components/applications/pipeline-form-dialog';
 import { useOfferDate } from '@/components/offer/offer-terms';
 import { FormField } from '@/components/ui/form-field';
@@ -22,6 +21,7 @@ const isIsoDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
 export default function FirstDayDialog(props: ProbationDialogProps) {
   const t = useTranslations('applications.probation');
   const offer = useTranslations('applications.offer');
+  const form = useTranslations('candidates.form.errors');
   const day = useOfferDate();
   const id = useId();
   const dateRef = useRef<HTMLInputElement>(null);
@@ -51,24 +51,17 @@ export default function FirstDayDialog(props: ProbationDialogProps) {
     return true;
   });
   const message = {
-    required: offer('errors.startDateRequired'),
+    required: form('consentDate'),
     inFuture: t('errors.dateInFuture'),
     beforeAcceptance: offer('errors.beforeAcceptance'),
   };
   const days = props.live.plannedDays;
   return (
     <PipelineFormDialog
+      {...dialog.frame}
       title={t('actions.confirmFirstDay')}
-      description={props.candidateName}
-      consequence={[]}
       confirmLabel={t('actions.confirmFirstDay')}
       initialFocus={dateRef}
-      pending={dialog.pending}
-      error={dialog.failure && <PipelineError failure={dialog.failure} />}
-      confirmBlocked={dialog.blocked}
-      blockedReason={null}
-      onClose={props.onClose}
-      onCloseAutoFocus={props.onCloseAutoFocus}
       onConfirm={() => {
         if (!isIsoDate(date)) return refuse('required');
         if (date > today) return refuse('inFuture');
@@ -94,7 +87,7 @@ export default function FirstDayDialog(props: ProbationDialogProps) {
             type="date"
             max={today}
             value={date}
-            readOnly={dialog.pending}
+            readOnly={dialog.frame.pending}
             onChange={(event) => {
               setDate(event.target.value);
               setRefused(null);

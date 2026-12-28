@@ -42,14 +42,25 @@ export const view = (patch: Partial<ProbationView> = {}): ProbationView => ({
   ...patch,
 });
 
+export const REASONS = [
+  {
+    code: 'PROBATION_REQUIREMENTS_NOT_MET',
+    label: 'Не відповідає вимогам',
+    requiresComment: false,
+  },
+  { code: 'OTHER', label: 'Інше', requiresComment: true },
+];
+
 export function mount({
   data = view(),
   stage = 'OFFER',
   write,
+  reasons,
 }: {
   data?: ProbationView | (() => Response);
   stage?: string;
   write?: (sent: Sent) => Response | Promise<Response>;
+  reasons?: () => Response | Promise<Response>;
 } = {}) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -73,6 +84,8 @@ export function mount({
         return write ? write(call) : json(application);
       }
       reads.push(path);
+      if (path.includes('/rejection-reasons'))
+        return reasons ? reasons() : json({ items: REASONS });
       if (typeof current === 'function') return current();
       return current ? json(current) : problem(500, 'INTERNAL');
     }),

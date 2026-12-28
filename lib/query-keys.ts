@@ -1,6 +1,7 @@
 import type { BoardFilters } from './application-board';
 import type { CandidateListFilters } from './candidate-filters';
 import type { HistoryFilter } from './candidate-history';
+import type { RejectionReasonQuery } from './schemas/application';
 import type { VacancyApplicationState } from './schemas/vacancy-application';
 
 export const routingGroupQueries = {
@@ -19,7 +20,7 @@ export const queryKeys = {
   cancellationText: (applicationId: string) =>
     ['cancellation-text', applicationId.toLowerCase()] as const,
   verticals: () => ['verticals'] as const,
-  rejectionReasons: (audience?: 'TEAM_LEAD' | 'TL_INTERVIEW' | 'HR') =>
+  rejectionReasons: (audience?: RejectionReasonQuery['audience']) =>
     audience
       ? (['rejection-reasons', audience] as const)
       : (['rejection-reasons'] as const),

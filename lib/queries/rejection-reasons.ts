@@ -1,11 +1,14 @@
 import { queryOptions } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
-import type { RejectionReasonOptions } from '@/lib/schemas/application';
+import type {
+  RejectionReasonOptions,
+  RejectionReasonQuery,
+} from '@/lib/schemas/application';
 import { retryServerErrors } from './vacancy-detail';
 
 export const rejectionReasonsQuery = (
-  audience?: 'TEAM_LEAD' | 'TL_INTERVIEW' | 'HR',
+  audience?: RejectionReasonQuery['audience'],
 ) =>
   queryOptions({
     queryKey: queryKeys.rejectionReasons(audience),
