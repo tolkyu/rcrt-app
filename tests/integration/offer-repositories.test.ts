@@ -92,7 +92,7 @@ async function sent() {
   return offer;
 }
 const read = async (applicationId: string, restricted = yes) =>
-  (await readOfferVersions(orm, applicationId, yes, restricted))!;
+  (await readOfferVersions(orm, applicationId, yes, restricted, yes))!;
 
 describe('offer write repositories [OFFER-01..05]', () => {
   it('numbers versions and copies the latest terms inside the database', async () => {
@@ -282,7 +282,9 @@ describe('offer readers [OFFER-01, OFFER-05, ADR-029 §9]', () => {
       preparing: false,
       versions: [],
     });
-    expect(await readOfferVersions(orm, applicationId, no, yes)).toBeNull();
+    expect(
+      await readOfferVersions(orm, applicationId, no, yes, yes),
+    ).toBeNull();
   });
 
   it('gives the letter file only with both rights', async () => {

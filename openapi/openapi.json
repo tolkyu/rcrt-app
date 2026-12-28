@@ -611,7 +611,26 @@
             "required": ["state", "scheduledAt"],
             "additionalProperties": false
           },
-          "offerState": { "$ref": "#/components/schemas/OfferState" },
+          "offerState": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "DRAFT",
+                  "SENT",
+                  "ACCEPTED",
+                  "DECLINED",
+                  "EXPIRED",
+                  "SUPERSEDED",
+                  "NONE",
+                  "PREPARING"
+                ]
+              }
+            },
+            "required": ["state"],
+            "additionalProperties": false
+          },
           "id": { "type": "string", "format": "uuid" },
           "version": {
             "type": "integer",
@@ -1167,26 +1186,6 @@
           "owner",
           "candidateId"
         ]
-      },
-      "OfferState": {
-        "type": "object",
-        "properties": {
-          "state": {
-            "type": "string",
-            "enum": [
-              "DRAFT",
-              "SENT",
-              "ACCEPTED",
-              "DECLINED",
-              "EXPIRED",
-              "SUPERSEDED",
-              "NONE",
-              "PREPARING"
-            ]
-          }
-        },
-        "required": ["state"],
-        "additionalProperties": false
       },
       "ApplicationAction": {
         "type": "object",
@@ -2231,7 +2230,26 @@
             "required": ["state", "scheduledAt"],
             "additionalProperties": false
           },
-          "offerState": { "$ref": "#/components/schemas/OfferState" },
+          "offerState": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "DRAFT",
+                  "SENT",
+                  "ACCEPTED",
+                  "DECLINED",
+                  "EXPIRED",
+                  "SUPERSEDED",
+                  "NONE",
+                  "PREPARING"
+                ]
+              }
+            },
+            "required": ["state"],
+            "additionalProperties": false
+          },
           "id": { "type": "string", "format": "uuid" },
           "version": {
             "type": "integer",
@@ -16045,10 +16063,24 @@
                             "additionalProperties": false
                           },
                           "offerState": {
-                            "allOf": [
-                              { "$ref": "#/components/schemas/OfferState" },
-                              { "type": ["object", "null"] }
-                            ]
+                            "type": ["object", "null"],
+                            "properties": {
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "DRAFT",
+                                  "SENT",
+                                  "ACCEPTED",
+                                  "DECLINED",
+                                  "EXPIRED",
+                                  "SUPERSEDED",
+                                  "NONE",
+                                  "PREPARING"
+                                ]
+                              }
+                            },
+                            "required": ["state"],
+                            "additionalProperties": false
                           },
                           "blocked": {
                             "type": "array",
@@ -16375,12 +16407,24 @@
                                   "additionalProperties": false
                                 },
                                 "offerState": {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/components/schemas/OfferState"
-                                    },
-                                    { "type": ["object", "null"] }
-                                  ]
+                                  "type": ["object", "null"],
+                                  "properties": {
+                                    "state": {
+                                      "type": "string",
+                                      "enum": [
+                                        "DRAFT",
+                                        "SENT",
+                                        "ACCEPTED",
+                                        "DECLINED",
+                                        "EXPIRED",
+                                        "SUPERSEDED",
+                                        "NONE",
+                                        "PREPARING"
+                                      ]
+                                    }
+                                  },
+                                  "required": ["state"],
+                                  "additionalProperties": false
                                 },
                                 "blocked": {
                                   "type": "array",

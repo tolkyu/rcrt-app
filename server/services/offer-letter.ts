@@ -62,7 +62,10 @@ import {
   listOfferSigners,
 } from '../repositories/offer-letter';
 import { findOfferLetterFile } from '../repositories/offer-read';
-import { findActiveOfferTemplate } from '../repositories/offer-template';
+import {
+  findActiveOfferTemplate,
+  lockActiveOfferTemplate,
+} from '../repositories/offer-template';
 import { liveApplicationWhere } from '../repositories/polygraph';
 import { consumeRateLimit } from '../security/rate-limit';
 import { writeApplicationRecord } from './shared/application-record-write';
@@ -156,8 +159,8 @@ function draftFacts(offer: NonNullable<Subject['offer']>): OfferFacts {
   };
 }
 
-async function activeTemplate(db: DbExecutor) {
-  const row = await findActiveOfferTemplate(db);
+async function activeTemplate(db: DbExecutor, find = findActiveOfferTemplate) {
+  const row = await find(db);
   if (!row) throw new ConflictError('OFFER_TEMPLATE_MISSING');
   return { id: row.id, ...offerTemplateSchema.parse(row) };
 }
@@ -221,6 +224,7 @@ async function planLetter(
   subject: Subject,
   input: FormOfferLetterInput,
   now: Date,
+  findTemplate = findActiveOfferTemplate,
 ) {
   const signers = await listOfferSigners(db, subject.verticalId);
   const draft = subject.offer && draftFacts(subject.offer);
@@ -249,7 +253,7 @@ async function planLetter(
     );
   const write = planned.writes[0] as LetterWrite;
   const signer = chosenSigner(auth, signers, input.signerId);
-  const template = await activeTemplate(db);
+  const template = await activeTemplate(db, findTemplate);
   const data = letterData(
     subject,
     draft!,
@@ -430,6 +434,7 @@ export async function formOfferLetter(
         await senderSubject(tx, step.authors.auth, locked.id),
         body,
         now,
+        lockActiveOfferTemplate,
       );
       assertSameFacts(printed, current);
       const { fileId, stored, signer, template, write, versionNo } = printed;
