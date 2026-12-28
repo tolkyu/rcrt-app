@@ -225,10 +225,12 @@ export async function readVacancy(
       ),
     );
   const verticalId = detail.vertical.id as VerticalId;
+  const hasProbation = teamLeadApplications.probation > 0;
   const setsTeamLead = canSetTeamLead(ctx.auth, {
     verticalId,
     status: detail.status,
     teamLead: detail.teamLead,
+    hasProbation,
   });
   return {
     ...detail,
@@ -261,6 +263,7 @@ export async function readVacancy(
       verticalId,
       status: detail.status,
       teamLead: detail.teamLead,
+      hasProbation,
     }),
   };
 }

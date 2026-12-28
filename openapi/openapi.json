@@ -6456,11 +6456,12 @@
             "type": "object",
             "properties": {
               "movable": { "type": "integer", "minimum": 0 },
-              "passed": { "type": "integer", "minimum": 0 }
+              "passed": { "type": "integer", "minimum": 0 },
+              "probation": { "type": "integer", "minimum": 0 }
             },
-            "required": ["movable", "passed"],
+            "required": ["movable", "passed", "probation"],
             "additionalProperties": false,
-            "description": "Active applications of the vacancy: `movable` at NEW or IN_WORK, `passed` at SUBMITTED_TO_TL or later (D189). Present only when the caller may set the Team Lead and the vacancy has one."
+            "description": "Active applications of the vacancy: `movable` at NEW or IN_WORK, `passed` from SUBMITTED_TO_TL to OFFER (D189), `probation` at PROBATION (D286). Present only when the caller may set the Team Lead and the vacancy has one."
           },
           "statusActions": {
             "type": "array",
@@ -7831,7 +7832,7 @@
         },
         "required": ["teamLeadId", "expectedVersion"],
         "additionalProperties": false,
-        "description": "Assigns, changes or removes the Team Lead of an OPEN or ON_HOLD vacancy (D189); needs `vacancy.team_lead.set`. A non-null target must be an active, invited Team Lead of the vacancy vertical (D122), else 400 `invalid_team_lead`. Changing is blocked by active applications at SUBMITTED_TO_TL or later (409 `TEAM_LEAD_CHANGE_BLOCKED`); removal requires zero active applications (409 `TEAM_LEAD_REMOVE_BLOCKED`). Active NEW and IN_WORK applications move to the new Team Lead. 409 `VACANCY_CLOSED` outside OPEN/ON_HOLD, 409 `STALE_STATE` on stale `expectedVersion`; the same target writes nothing and answers 200."
+        "description": "Assigns, changes or removes the Team Lead of an OPEN or ON_HOLD vacancy, or of a FILLED or CANCELLED one with people at PROBATION (D189, D286); needs `vacancy.team_lead.set`. A non-null target must be an active, invited Team Lead of the vacancy vertical (D122), else 400 `invalid_team_lead`. Changing is blocked by active applications from SUBMITTED_TO_TL to OFFER (409 `TEAM_LEAD_CHANGE_BLOCKED`); removal requires zero active applications (409 `TEAM_LEAD_REMOVE_BLOCKED`). Active NEW, IN_WORK and PROBATION applications move to the new Team Lead. 409 `VACANCY_CLOSED` for any other status, 409 `STALE_STATE` on stale `expectedVersion`; the same target writes nothing and answers 200."
       },
       "SetVacancyUrgency": {
         "type": "object",
@@ -27288,7 +27289,7 @@
     "/vacancies/{vacancyId}/team-lead": {
       "put": {
         "operationId": "setVacancyTeamLead",
-        "summary": "Assign, change or remove a vacancy Team Lead at the expectedVersion last seen (D189). Needs vacancy.team_lead.set for the vertical (Head Recruiter, Admin with aal2): no grant is 403 and an unreadable vacancy is 404. A non-null target must be an active, invited Team Lead of the same vertical (D122), else 400 invalid_team_lead. 409 VACANCY_CLOSED outside OPEN/ON_HOLD; 409 TEAM_LEAD_CHANGE_BLOCKED when an active application is at SUBMITTED_TO_TL or later; 409 TEAM_LEAD_REMOVE_BLOCKED when removing with any active application; 409 STALE_STATE on stale version. Active NEW/IN_WORK applications move to the new Team Lead. The same target, including null, writes nothing and answers 200. Null-to-Team-Lead emits vacancy.team_lead_assigned; other actual changes emit vacancy.team_lead_changed.",
+        "summary": "Assign, change or remove a vacancy Team Lead at the expectedVersion last seen (D189). Needs vacancy.team_lead.set for the vertical (Head Recruiter, Admin with aal2): no grant is 403 and an unreadable vacancy is 404. A non-null target must be an active, invited Team Lead of the same vertical (D122), else 400 invalid_team_lead. 409 VACANCY_CLOSED outside OPEN/ON_HOLD, except FILLED/CANCELLED with people at PROBATION (D286); 409 TEAM_LEAD_CHANGE_BLOCKED when an active application is between SUBMITTED_TO_TL and OFFER; 409 TEAM_LEAD_REMOVE_BLOCKED when removing with any active application; 409 STALE_STATE on stale version. Active NEW/IN_WORK/PROBATION applications move to the new Team Lead. The same target, including null, writes nothing and answers 200. Null-to-Team-Lead emits vacancy.team_lead_assigned; other actual changes emit vacancy.team_lead_changed.",
         "tags": ["Vacancies"],
         "parameters": [
           {

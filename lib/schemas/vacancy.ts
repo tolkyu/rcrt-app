@@ -124,11 +124,12 @@ export const vacancyDetailSchema = vacancySummarySchema
       .strictObject({
         movable: z.number().int().min(0),
         passed: z.number().int().min(0),
+        probation: z.number().int().min(0),
       })
       .optional()
       .meta({
         description:
-          'Active applications of the vacancy: `movable` at NEW or IN_WORK, `passed` at SUBMITTED_TO_TL or later (D189). Present only when the caller may set the Team Lead and the vacancy has one.',
+          'Active applications of the vacancy: `movable` at NEW or IN_WORK, `passed` from SUBMITTED_TO_TL to OFFER (D189), `probation` at PROBATION (D286). Present only when the caller may set the Team Lead and the vacancy has one.',
       }),
     statusActions: z.array(z.enum(VACANCY_STATUS_ACTIONS)),
     canDelete: z.boolean(),
