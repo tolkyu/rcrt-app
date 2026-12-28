@@ -561,6 +561,7 @@ Answered 2026-12-28: D290 (Q-271), D291 (Q-272), D292 (Q-273).
 | `GET probation`            | Also answers `applicationVersion` for `expectedVersion`.                                                                   |
 | Vacancy rows               | A correlated probe on the unique index, not a join: the join became a sequential scan of `probation`.                      |
 | `probation.started` offer  | The schema takes `offerId` and `offerVersionNo` as optional or null (`offer_id` may be null, §2.1). The writer sends both. |
+| `GET probation` (slice S8) | Also answers `plannedDays`, the length of the accepted offer: the first-day dialog shows the end date before saving.       |
 
 ## 17. Errata (slice S6)
 

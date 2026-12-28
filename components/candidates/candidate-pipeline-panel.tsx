@@ -81,7 +81,18 @@ const createOfferBlock = () =>
   lazy(() => import('@/components/offer/candidate-offer'));
 const OfferBlock = createOfferBlock();
 
+const createProbationBlock = () =>
+  lazy(() => import('@/components/probation/candidate-probation'));
+const ProbationBlock = createProbationBlock();
+
 type Application = CandidateCard['applications'][number];
+
+const hasProbationBlock = ({ stage, offerState }: Application) =>
+  stage === 'PROBATION' ||
+  stage === 'PROBATION_PASSED' ||
+  stage === 'PROBATION_FAILED' ||
+  ((stage === 'OFFER' || stage === 'REJECTED') &&
+    offerState?.state === 'ACCEPTED');
 
 export interface PipelineOpen {
   kind: PipelineKind;
@@ -901,6 +912,25 @@ export function CandidatePipelinePanel({
                 setAssignStale(true);
                 focusStatus();
               }}
+            />
+          )}
+        </LazyPart>
+      )}
+      {access && hasProbationBlock(application) && (
+        <LazyPart
+          key={`probation-${application.id}`}
+          initial={ProbationBlock}
+          create={createProbationBlock}
+          fallback={<span aria-hidden="true" className="block h-32" />}
+        >
+          {(Part) => (
+            <Part
+              candidateId={props.candidateId}
+              applicationId={application.id}
+              vacancyId={application.vacancy.id}
+              candidateName={candidateName ?? t('title')}
+              stage={application.stage}
+              access={access}
             />
           )}
         </LazyPart>

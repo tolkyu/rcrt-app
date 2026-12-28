@@ -66,6 +66,7 @@ export async function getApplicationProbation(
   return {
     applicationVersion: found.applicationVersion,
     plannedFirstDay: acceptedOffer?.confirmedStartDate ?? null,
+    plannedDays: acceptedOffer?.days ?? null,
     probation: current && {
       status: current.status,
       startDate: current.startDate,
