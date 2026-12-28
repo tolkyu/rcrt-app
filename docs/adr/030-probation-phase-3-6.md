@@ -608,9 +608,9 @@ Answered 2026-12-28: D290 (Q-271), D291 (Q-272), D292 (Q-273).
 
 ## 22. Correction limit without an offer (D295)
 
-| Topic      | Rule                                                                                                                                    |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| With offer | Unchanged: not before the Kyiv acceptance day, 400 `DATE_BEFORE_ACCEPTANCE`.                                                            |
-| No offer   | Not before the Kyiv day of `application.created_at` (that day is allowed), 400 `DATE_BEFORE_APPLICATION`, text «Вкажіть коректну дату». |
-| `actions`  | `correct` is omitted when the start is on or before the limit.                                                                          |
-| Read model | `ProbationView.createdOn` carries the day for the dialog.                                                                               |
+| Topic      | Rule                                                                                                                                                                      |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| With offer | Unchanged: not before the Kyiv acceptance day, 400 `DATE_BEFORE_ACCEPTANCE`.                                                                                              |
+| No offer   | Not before the Kyiv day of `application.created_at` (that day is allowed), 400 `DATE_BEFORE_APPLICATION`, text «Дата не може бути раніше за день створення кандидатури.». |
+| `actions`  | `correct` is omitted when the start is on or before the limit.                                                                                                            |
+| Read model | `ProbationView.createdOn` carries the day for the dialog.                                                                                                                 |

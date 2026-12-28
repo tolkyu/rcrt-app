@@ -25,6 +25,8 @@ const errors = messages.applications.pipeline.error;
 const required = messages.applications.offer.errors.commentRequired;
 const tooEarly = messages.applications.offer.errors.beforeAcceptance;
 const noDate = messages.candidates.form.errors.consentDate;
+const beforeCreation =
+  'Дата не може бути раніше за день створення кандидатури.';
 const correct = copy.actions.correct;
 const undo = copy.actions.undo;
 
@@ -124,7 +126,7 @@ describe('correction dialog [PROB-05, D282]', () => {
     pick(card.dialog, '2026-10-19');
     write(card.dialog, 'Пояснення');
     press(card.dialog, correct);
-    expect(within(card.dialog).getByText(noDate)).toBeTruthy();
+    expect(within(card.dialog).getByText(beforeCreation)).toBeTruthy();
     expect(card.sent).toEqual([]);
     pick(card.dialog, '2026-10-20');
     press(card.dialog, correct);
@@ -144,7 +146,7 @@ describe('correction dialog [PROB-05, D282]', () => {
     [409, 'PROBATION_EXTENSION_FORBIDDEN', null, copy.errors.onlyEarlier],
     [400, 'NOTHING_CHANGED', 'body.startDate', copy.errors.onlyEarlier],
     [400, 'DATE_BEFORE_ACCEPTANCE', 'body.startDate', tooEarly],
-    [400, 'DATE_BEFORE_APPLICATION', 'body.startDate', noDate],
+    [400, 'DATE_BEFORE_APPLICATION', 'body.startDate', beforeCreation],
     [400, 'COMMENT_REQUIRED', 'body.comment', required],
   ])('maps %i %s to its field', async (status, code, path, text) => {
     const card = await open(correct, {
