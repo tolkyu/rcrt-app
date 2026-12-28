@@ -63,7 +63,7 @@ const PASSED: Shown = {
   startDate: '2026-10-01',
   days: 60,
   plannedEndDate: '2026-11-29',
-  actualEndDate: '2026-11-10',
+  actualEndDate: '2026-11-16',
 };
 const FAILED: Shown = { ...PASSED, status: 'FAILED' };
 
@@ -72,7 +72,15 @@ const dayOf = (day: number, length: number) =>
     .replace('{day}', String(day))
     .replace('{length}', String(length));
 
-type Kind = 'active' | 'passed' | 'failed';
+const SHOWN = {
+  running: RUNNING,
+  early: EARLY,
+  lastDay: LAST_DAY,
+  overdue: OVERDUE,
+  passed: PASSED,
+  failed: FAILED,
+};
+type Kind = keyof typeof SHOWN;
 const seeded = new Map<Kind, Seeded>();
 
 test.beforeEach(() => {
@@ -88,8 +96,9 @@ async function seed(info: TestInfo, kind: Kind, label: string) {
   const item = await seedApplication(OWNER, candidateName(info, label));
   seeded.set(kind, item);
   await advance(OWNER, item.applicationId, 'SUBMITTED_TO_TL');
-  await placeOnProbation(item.applicationId, { date: '2026-10-01' }, 60);
-  if (kind !== 'active')
+  const { startDate, days } = SHOWN[kind];
+  await placeOnProbation(item.applicationId, { date: startDate }, days);
+  if (kind === 'passed' || kind === 'failed')
     await closeAsAdmin(item.applicationId, kind === 'passed' ? 'pass' : 'fail');
 }
 
@@ -105,7 +114,6 @@ async function shoot(
   role: Viewer,
   state: string,
   kind: Kind,
-  shown: Shown,
   headline: string,
   open?: { action: string; fill?: () => Promise<void> },
 ) {
@@ -113,7 +121,7 @@ async function shoot(
   await mockProbation(
     page,
     target.applicationId,
-    probationViewFor(role, shown),
+    probationViewFor(role, SHOWN[kind]),
   );
   await capture(
     page,
@@ -145,7 +153,10 @@ test.describe('Head HR probation captures [PROB-03, PROB-04, PROB-07, SHOT-01..0
   test.use({ storageState: sessionFile('head.hr@demo') });
 
   test('captures the card states', async ({ page }, info) => {
-    await seed(info, 'active', 'картка випробування');
+    await seed(info, 'running', 'картка випробування');
+    await seed(info, 'early', 'картка з винятком');
+    await seed(info, 'lastDay', 'картка останній день');
+    await seed(info, 'overdue', 'картка термін минув');
     await seed(info, 'passed', 'картка пройдено');
     await seed(info, 'failed', 'картка не пройдено');
     await freeze(page);
@@ -156,8 +167,7 @@ test.describe('Head HR probation captures [PROB-03, PROB-04, PROB-07, SHOT-01..0
       '451',
       role,
       'probation-running',
-      'active',
-      RUNNING,
+      'running',
       dayOf(47, 60),
     );
     await shoot(
@@ -166,8 +176,7 @@ test.describe('Head HR probation captures [PROB-03, PROB-04, PROB-07, SHOT-01..0
       '455',
       role,
       'probation-override',
-      'active',
-      EARLY,
+      'early',
       dayOf(14, 30),
     );
     await shoot(
@@ -176,8 +185,7 @@ test.describe('Head HR probation captures [PROB-03, PROB-04, PROB-07, SHOT-01..0
       '456',
       role,
       'probation-last-day',
-      'active',
-      LAST_DAY,
+      'lastDay',
       dayOf(30, 30),
     );
     await shoot(
@@ -186,8 +194,7 @@ test.describe('Head HR probation captures [PROB-03, PROB-04, PROB-07, SHOT-01..0
       '457',
       role,
       'probation-overdue',
-      'active',
-      OVERDUE,
+      'overdue',
       copy.overdue,
     );
     await shoot(
@@ -197,7 +204,6 @@ test.describe('Head HR probation captures [PROB-03, PROB-04, PROB-07, SHOT-01..0
       role,
       'probation-passed',
       'passed',
-      PASSED,
       copy.states.passedEarly,
     );
     await shoot(
@@ -207,13 +213,12 @@ test.describe('Head HR probation captures [PROB-03, PROB-04, PROB-07, SHOT-01..0
       role,
       'probation-failed',
       'failed',
-      FAILED,
       copy.states.failed,
     );
   });
 
   test('captures the fail dialog', async ({ page }, info) => {
-    await seed(info, 'active', 'вікно непроходження');
+    await seed(info, 'running', 'вікно непроходження');
     await freeze(page);
     await shoot(
       page,
@@ -221,8 +226,7 @@ test.describe('Head HR probation captures [PROB-03, PROB-04, PROB-07, SHOT-01..0
       '464',
       'head-hr',
       'probation-fail-dialog',
-      'active',
-      RUNNING,
+      'running',
       dayOf(47, 60),
       {
         action: copy.actions.fail,
@@ -235,7 +239,7 @@ test.describe('Head HR probation captures [PROB-03, PROB-04, PROB-07, SHOT-01..0
   });
 
   test('captures the pass dialog', async ({ page }, info) => {
-    await seed(info, 'active', 'вікно проходження');
+    await seed(info, 'running', 'вікно проходження');
     await freeze(page);
     await shoot(
       page,
@@ -243,8 +247,7 @@ test.describe('Head HR probation captures [PROB-03, PROB-04, PROB-07, SHOT-01..0
       '463',
       'head-hr',
       'probation-pass-dialog',
-      'active',
-      RUNNING,
+      'running',
       dayOf(47, 60),
       {
         action: copy.actions.passEarly,
@@ -259,7 +262,8 @@ test.describe('Admin probation captures [PROB-04, PROB-05, SHOT-01..03]', () => 
   test('captures the card states and the admin dialogs', async ({
     page,
   }, info) => {
-    await seed(info, 'active', 'адмін випробування');
+    await seed(info, 'running', 'адмін випробування');
+    await seed(info, 'overdue', 'адмін термін минув');
     await seed(info, 'passed', 'адмін пройдено');
     await seed(info, 'failed', 'адмін не пройдено');
     await freeze(page);
@@ -270,8 +274,7 @@ test.describe('Admin probation captures [PROB-04, PROB-05, SHOT-01..03]', () => 
       '453',
       role,
       'probation-running',
-      'active',
-      RUNNING,
+      'running',
       dayOf(47, 60),
     );
     await shoot(
@@ -280,8 +283,7 @@ test.describe('Admin probation captures [PROB-04, PROB-05, SHOT-01..03]', () => 
       '458',
       role,
       'probation-overdue',
-      'active',
-      OVERDUE,
+      'overdue',
       copy.overdue,
     );
     await shoot(
@@ -291,7 +293,6 @@ test.describe('Admin probation captures [PROB-04, PROB-05, SHOT-01..03]', () => 
       role,
       'probation-passed',
       'passed',
-      PASSED,
       copy.states.passedEarly,
     );
     await shoot(
@@ -301,7 +302,6 @@ test.describe('Admin probation captures [PROB-04, PROB-05, SHOT-01..03]', () => 
       role,
       'probation-failed',
       'failed',
-      FAILED,
       copy.states.failed,
     );
     await shoot(
@@ -310,8 +310,7 @@ test.describe('Admin probation captures [PROB-04, PROB-05, SHOT-01..03]', () => 
       '465',
       role,
       'probation-correction-dialog',
-      'active',
-      RUNNING,
+      'running',
       dayOf(47, 60),
       {
         action: copy.actions.correct,
@@ -329,7 +328,6 @@ test.describe('Admin probation captures [PROB-04, PROB-05, SHOT-01..03]', () => 
       role,
       'probation-undo-dialog',
       'passed',
-      PASSED,
       copy.states.passedEarly,
       {
         action: copy.actions.undo,
@@ -344,7 +342,7 @@ test.describe('Team Lead probation captures [PROB-03, PROB-07, SHOT-01..03]', ()
   test.use({ storageState: sessionFile('vasyl.tl@demo') });
 
   test('captures the card before day 31', async ({ page }, info) => {
-    await seed(info, 'active', 'тімлід випробування');
+    await seed(info, 'early', 'тімлід випробування');
     await freeze(page);
     await shoot(
       page,
@@ -352,8 +350,7 @@ test.describe('Team Lead probation captures [PROB-03, PROB-07, SHOT-01..03]', ()
       '454',
       'team-lead',
       'probation-early',
-      'active',
-      EARLY,
+      'early',
       dayOf(14, 30),
     );
   });
@@ -363,7 +360,7 @@ test.describe('Recruiter probation captures [PROB-07, SHOT-01..03]', () => {
   test.use({ storageState: sessionFile(OWNER) });
 
   test('captures the read only card', async ({ page }, info) => {
-    await seed(info, 'active', 'рекрутер випробування');
+    await seed(info, 'running', 'рекрутер випробування');
     await freeze(page);
     await shoot(
       page,
@@ -371,8 +368,7 @@ test.describe('Recruiter probation captures [PROB-07, SHOT-01..03]', () => {
       '452',
       'recruiter',
       'probation-running',
-      'active',
-      RUNNING,
+      'running',
       dayOf(47, 60),
     );
     await expect(probationPanel(page).getByRole('button')).toHaveCount(0);

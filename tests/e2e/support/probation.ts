@@ -230,7 +230,7 @@ export function probationViewFor(viewer: Viewer, shown: Shown): ProbationView {
         closedAt:
           shown.status === 'ACTIVE'
             ? null
-            : new Date('2026-11-12T09:00:00.000Z'),
+            : new Date('2026-11-16T07:00:00.000Z'),
       };
   return probationViewSchema.parse({
     applicationVersion: 1,
