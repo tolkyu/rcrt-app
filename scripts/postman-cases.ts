@@ -77,6 +77,7 @@ const caseSchema = z
     snapshot: z.string().regex(/^\w+$/).optional(),
     sameAs: z.string().regex(/^\w+$/).optional(),
     freshRateWindow: z.literal(true).optional(),
+    waitMs: z.number().int().min(1).max(15_000).optional(),
   })
   .strict()
   .refine((c) => c.status >= 400 === (c.code !== undefined), {
@@ -293,7 +294,7 @@ function caseItem(
     request,
     protocolProfileBehavior: { disableCookies: true },
     event: [
-      ...(chained.length || c.freshRateWindow
+      ...(chained.length || c.freshRateWindow || c.waitMs
         ? [
             {
               listen: 'prerequest',
@@ -301,6 +302,7 @@ function caseItem(
                 type: 'text/javascript',
                 exec: [
                   ...(c.freshRateWindow ? [NEXT_MINUTE] : []),
+                  ...(c.waitMs ? [`setTimeout(() => {}, ${c.waitMs});`] : []),
                   ...(chained.length
                     ? [
                         `if (${JSON.stringify(chained)}.some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();`,
@@ -337,6 +339,19 @@ export function mergeCases(
   for (const [path, methods] of Object.entries(spec.paths))
     for (const [method, operation] of Object.entries(methods))
       operations.set(`${method.toUpperCase()} ${path}`, operation);
+
+  const shared = new Map<
+    string,
+    { operation: OpenApiOperation; request: PmRequest }
+  >();
+  for (const item of collection.item.flatMap((folder) => folder.item ?? [])) {
+    if (!item.request) continue;
+    const operation = operations.get(
+      operationKey(item.request.method, item.request.url.path),
+    );
+    if (operation)
+      shared.set(operation.operationId, { operation, request: item.request });
+  }
 
   const files = new Set(collection.item.map((f) => caseFile(dir, f.name)));
   for (const file of readdirSync(resolve(dir, 'cases')))
@@ -381,7 +396,7 @@ export function mergeCases(
       );
     const captured = new Set<string>();
     folder.item = cases.map((c) => {
-      const base = bases.get(c.operation);
+      const base = bases.get(c.operation) ?? shared.get(c.operation);
       if (!base)
         throw new Error(`${folder.name}: unknown operation ${c.operation}`);
       return caseItem(dir, spec, base.operation, base.request, c, captured);

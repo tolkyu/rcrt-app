@@ -107,4 +107,54 @@ describe('Newman case generation [ADR-006]', () => {
       generate([{ ...base, name: 'bad', freshRateWindow: false }]),
     ).toThrow();
   });
+
+  it('waitMs delays the request by that many milliseconds', () => {
+    const [item] = generate([{ ...base, name: 'late', waitMs: 3000 }]);
+    expect(prerequest(item!)!.script.exec).toEqual([
+      'setTimeout(() => {}, 3000);',
+    ]);
+  });
+
+  it('a case may use an operation that belongs to another folder', () => {
+    writeFileSync(
+      join(dir, 'cases', 'vacancies.json'),
+      JSON.stringify([
+        { ...base, name: 'own' },
+        { ...base, operation: 'listPositions', name: 'borrowed' },
+      ]),
+    );
+    const merged = collection();
+    merged.item.push({
+      name: 'Positions',
+      item: [
+        {
+          name: 'Positions',
+          request: {
+            method: 'GET',
+            url: { path: ['positions'], host: ['{{baseUrl}}'] },
+          },
+        },
+      ],
+    });
+    mergeCases(
+      merged,
+      {
+        ...spec,
+        paths: {
+          ...spec.paths,
+          '/positions': {
+            get: {
+              ...spec.paths['/vacancies']!.get!,
+              operationId: 'listPositions',
+            },
+          },
+        },
+      },
+      dir,
+    );
+    expect(merged.item[0]!.item!.map((item) => item.name)).toEqual([
+      'listVacancies — own',
+      'listPositions — borrowed',
+    ]);
+  });
 });
