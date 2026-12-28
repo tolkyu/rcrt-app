@@ -176,7 +176,7 @@ test('the result, review, return and retake states are captured [POLY-03, POLY-0
       await expect(dialogOf(page).getByRole('progressbar')).toBeVisible();
     },
   );
-  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await page.unroute(STORAGE_PUT);
   await shot(page, info, '421', 'hr', 'polygraph-result-uploaded', async () => {
     await action(page, t.recordResult).click();
     await fileInput(page).setInputFiles(pdfFile('висновок-поліграфа.pdf'));
