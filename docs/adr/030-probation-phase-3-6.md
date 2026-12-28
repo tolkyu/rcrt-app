@@ -1,6 +1,6 @@
 # ADR-030: Phase 3.6 — Probation («Випробування»)
 
-Status: **Proposed** (2026-12-28). Decisions D282 – D289 (PRD §14) answer Q-264 – Q-270 and approve the texts of [stories §5](../stories/phase-3-6.md). Patterns: ADR-029 (write shell, locks, events), ADR-003, ADR-004.
+Status: **Accepted** (2026-12-28). Decisions D282 – D289 (PRD §14) answer Q-264 – Q-270 and approve the texts of [stories §5](../stories/phase-3-6.md). Patterns: ADR-029 (write shell, locks, events), ADR-003, ADR-004.
 
 ## 1. Context: code on `main`
 
@@ -296,7 +296,7 @@ Recruiter and Finance have no action.
 | `PROBATION_EXTENSION_FORBIDDEN`                      | 409  | correction: Дату можна змінити лише на ранішу.; else Випробування не можна подовжити. |
 | `PROBATION_IMMUTABLE`                                | 409  | move back, force move, drag out of `PROBATION` (machine returns it)                   |
 | `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`                | 409  | existing                                                                              |
-| `UNDO_WINDOW_EXPIRED`, `ACTIVE_APPLICATION_IN_GROUP` | 409  | §11 Q-2                                                                               |
+| `UNDO_WINDOW_EXPIRED`, `ACTIVE_APPLICATION_IN_GROUP` | 409  | §11 Q-272                                                                             |
 | `COMMENT_REQUIRED`, no reason                        | 400  | Додайте коментар · Оберіть причину.                                                   |
 
 ### 4.2 Locks (order of ADR-029 §7)
@@ -352,12 +352,12 @@ Events: `GENERAL`; payload holds ids, dates, codes; PII only `{comment}`.
 - `taken` = `vacancy_stage_count` of `PROBATION` + `PROBATION_PASSED`. A failed person and a no-show hold no place.
 - `taken >= headcount` and status `OPEN` or `ON_HOLD` → `FILLED`, `closed_at = now`, version + 1. `CANCELLED` and `DRAFT` never.
 
-| Writer                                              | Fill check                                                                           |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Confirm first day; undo of a fail                   | yes                                                                                  |
-| Headcount edit (`vacancy-published-edit`)           | yes                                                                                  |
-| `REOPEN` with `taken >= (new or current headcount)` | refused, 409 `VACANCY_PLACES_TAKEN` (state machine rule, not in code today; §11 Q-1) |
-| Pass, fail, no-show, correction, offer actions      | no                                                                                   |
+| Writer                                              | Fill check                                                                             |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Confirm first day; undo of a fail                   | yes                                                                                    |
+| Headcount edit (`vacancy-published-edit`)           | yes                                                                                    |
+| `REOPEN` with `taken >= (new or current headcount)` | refused, 409 `VACANCY_PLACES_TAKEN` (state machine rule, not in code today; §11 Q-271) |
+| Pass, fail, no-show, correction, offer actions      | no                                                                                     |
 
 - One helper `fillIfFull(tx, vacancyId)` runs after the counters, under the vacancy lock.
 - A fail never reopens. Only `vacancy.reopen` (Head Recruiter, Admin) does. Nobody sets `FILLED` by hand.
@@ -478,13 +478,13 @@ Reading uses `application.read`; no new read code. `ApplicationWritePermission` 
 
 ## 11. Open owner questions
 
-| №   | Question                                                                                          | Recommendation                                                                                                                                                                                                 |
-| --- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Q-1 | Reopen a vacancy whose places are all held: refuse until the number of places grows? Text is new. | Yes (the state machine already says so). «Усі місця зайняті. Щоб відкрити вакансію, збільште кількість місць.»                                                                                                 |
-| Q-2 | Texts outside D289: correction and undo history rows, two undo refusals                           | «Дату початку виправлено» · «Завершення випробування скасовано» · «Минуло більше 7 днів. Скасувати завершення не можна.» · «Кандидат уже має активну кандидатуру на цю посаду. Скасувати завершення не можна.» |
-| Q-3 | Labels in «Журнал дій» for the five audit actions                                                 | «Випробування розпочато» · «Випробування пройдено» · «Випробувальний термін не пройдено» · «Дату початку виправлено» · «Завершення випробування скасовано»                                                     |
+| №     | Question                                                                                          | Recommendation                                                                                                                                                                                                 |
+| ----- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Q-271 | Reopen a vacancy whose places are all held: refuse until the number of places grows? Text is new. | Yes (the state machine already says so). «Усі місця зайняті. Щоб відкрити вакансію, збільште кількість місць.»                                                                                                 |
+| Q-272 | Texts outside D289: correction and undo history rows, two undo refusals                           | «Дату початку виправлено» · «Завершення випробування скасовано» · «Минуло більше 7 днів. Скасувати завершення не можна.» · «Кандидат уже має активну кандидатуру на цю посаду. Скасувати завершення не можна.» |
+| Q-273 | Labels in «Журнал дій» for the five audit actions                                                 | «Випробування розпочато» · «Випробування пройдено» · «Випробувальний термін не пройдено» · «Дату початку виправлено» · «Завершення випробування скасовано»                                                     |
 
-Q-1 blocks the reopen part of S6; Q-2 and Q-3 block S13 and S15 texts only.
+Q-271 blocks the reopen part of S6; Q-272 and Q-273 block S13 and S15 texts only.
 
 ## 12. Slices (≤ 400 changed lines each, tests included)
 
