@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { createElement, type ReactNode } from 'react';
@@ -62,7 +62,11 @@ function mountStepper(value: Application) {
 }
 
 function facts(container: HTMLElement, view: string) {
-  return [...container.querySelectorAll(`[data-view="${view}"] > li`)].map(
+  const scope =
+    view === 'window'
+      ? 'compact"] > li:not([data-offscreen])'
+      : `${view}"] > li`;
+  return [...container.querySelectorAll(`[data-view="${scope}`)].map(
     (item) => ({
       stage: item.getAttribute('data-stage'),
       state: item.getAttribute('data-state'),
@@ -237,7 +241,7 @@ describe('read-only stepper [CAND-04-2, HIST-02]', () => {
         probation: { day: 35, length: 90, daysLeft: 55 },
       }),
     );
-    expect(screen.getAllByText('День 35 з 90')).toHaveLength(3);
+    expect(screen.getAllByText('День 35 з 90')).toHaveLength(2);
     const probationItem = container.querySelector(
       '[data-view="full"] [data-stage="PROBATION"]',
     );
@@ -338,8 +342,8 @@ describe('read-only stepper [CAND-04-2, HIST-02]', () => {
         }),
       );
       const full = facts(container, 'full');
-      const complete = facts(container, 'complete');
-      const compact = facts(container, 'compact');
+      const complete = facts(container, 'compact');
+      const compact = facts(container, 'window');
       expect(complete).toEqual(full);
       expect(compact.length).toBe(3);
       const start = full.findIndex((item) => item.stage === compact[0]?.stage);
@@ -349,11 +353,6 @@ describe('read-only stepper [CAND-04-2, HIST-02]', () => {
       );
       if (focus >= 0)
         expect(compact.map((item) => item.stage)).toContain(full[focus]?.stage);
-      expect(
-        container
-          .querySelector('[data-view="compact"]')
-          ?.getAttribute('aria-hidden'),
-      ).toBe('true');
     },
   );
 
@@ -361,7 +360,7 @@ describe('read-only stepper [CAND-04-2, HIST-02]', () => {
     const { container } = mountStepper(
       application(FIRST, { stage: 'POLYGRAPH', reachedStage: 'POLYGRAPH' }),
     );
-    expect(facts(container, 'compact').map((item) => item.stage)).toEqual([
+    expect(facts(container, 'window').map((item) => item.stage)).toEqual([
       'TL_INTERVIEW',
       'POLYGRAPH',
       'OFFER',
@@ -372,7 +371,7 @@ describe('read-only stepper [CAND-04-2, HIST-02]', () => {
     const { container } = mountStepper(
       application(FIRST, { stage: 'OFFER', reachedStage: 'OFFER' }),
     );
-    const list = container.querySelector('[data-view="complete"]');
+    const list = container.querySelector('[data-view="compact"]');
     expect(list?.querySelectorAll('li')).toHaveLength(STEPPER_STAGES.length);
     expect(list?.textContent).not.toContain(copy.card.step.current);
     expect(
@@ -392,5 +391,114 @@ describe('read-only stepper [CAND-04-2, HIST-02]', () => {
         'a, button, input, select, textarea, [role="button"], [tabindex]',
       ),
     ).toBeNull();
+  });
+});
+
+describe('stage dates on the stepper [HIST-02, D281]', () => {
+  const at = (day: number) => `2026-11-0${day}T09:05:00.000Z`;
+  const author = { id: OWNER, fullName: 'Ірина Коваль', isActive: true };
+  const entries = [
+    { stage: 'NEW', enteredAt: at(1), actor: author },
+    { stage: 'IN_WORK', enteredAt: at(2), actor: null },
+    {
+      stage: 'SUBMITTED_TO_TL',
+      enteredAt: at(3),
+      actor: { ...author, isActive: false },
+    },
+  ];
+
+  const item = (container: HTMLElement, stage: string, view = 'full') =>
+    container.querySelector(`[data-view="${view}"] [data-stage="${stage}"]`)!;
+
+  it('shows the date and names the author once per passed and current step', () => {
+    const { container } = mountStepper(
+      application(FIRST, {
+        stage: 'SUBMITTED_TO_TL',
+        reachedStage: 'SUBMITTED_TO_TL',
+        stageEntries: entries,
+      }),
+    );
+    expect(item(container, 'NEW').textContent).toBe(
+      `${copy.stages.NEW}${copy.card.step.done}01.11.2026, Ірина Коваль`,
+    );
+    expect(item(container, 'IN_WORK').textContent).toContain(
+      `02.11.2026, ${copy.history.system}`,
+    );
+    expect(item(container, 'SUBMITTED_TO_TL').textContent).toContain(
+      `03.11.2026, Ірина Коваль ${copy.list.inactive}`,
+    );
+    expect(item(container, 'TL_INTERVIEW').textContent).not.toContain('.2026');
+    expect(
+      container.querySelectorAll('[data-view="full"] button'),
+    ).toHaveLength(3);
+  });
+
+  it('keeps focusable dates only on visible steps of the narrow view', () => {
+    const { container } = mountStepper(
+      application(FIRST, {
+        stage: 'SUBMITTED_TO_TL',
+        reachedStage: 'SUBMITTED_TO_TL',
+        stageEntries: entries,
+      }),
+    );
+    expect(
+      item(container, 'NEW', 'compact').querySelector('button'),
+    ).toBeNull();
+    expect(item(container, 'NEW', 'compact').textContent).toContain(
+      '01.11.2026, Ірина Коваль',
+    );
+    expect(
+      item(container, 'IN_WORK', 'compact').querySelector('button'),
+    ).not.toBeNull();
+    expect(container.querySelector('[aria-hidden="true"] button')).toBeNull();
+  });
+
+  it('dates the closed step with the closing', () => {
+    const { container } = mountStepper(
+      application(FIRST, {
+        stage: 'REJECTED',
+        reachedStage: 'IN_WORK',
+        stageEntries: [
+          ...entries.slice(0, 1),
+          { stage: 'REJECTED', enteredAt: at(5), actor: author },
+        ],
+      }),
+    );
+    expect(item(container, 'IN_WORK').textContent).toContain('05.11.2026');
+    expect(
+      item(container, 'SUBMITTED_TO_TL').querySelector('button'),
+    ).toBeNull();
+  });
+
+  it('opens the author with the full date and time on focus, hover and tap, and closes on Escape', async () => {
+    const user = userEvent.setup();
+    mountStepper(
+      application(FIRST, {
+        stage: 'NEW',
+        reachedStage: 'NEW',
+        stageEntries: entries.slice(0, 1),
+      }),
+    );
+    const bubble = () => document.querySelector('[data-stage-author]');
+    const [button] = screen.getAllByRole('button', {
+      name: '01.11.2026, Ірина Коваль',
+    });
+    await user.hover(button!);
+    await waitFor(() =>
+      expect(bubble()?.textContent).toBe('Ірина Коваль01.11.2026, 11:05'),
+    );
+    await user.unhover(button!);
+    await waitFor(() => expect(bubble()).toBeNull());
+    await user.pointer({ keys: '[TouchA]', target: button! });
+    await waitFor(() => expect(bubble()).not.toBeNull());
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(bubble()).toBeNull());
+  });
+
+  it('shows no date and no error without stored entries', () => {
+    const { container } = mountStepper(
+      application(FIRST, { stage: 'OFFER', reachedStage: 'OFFER' }),
+    );
+    expect(container.querySelector('button')).toBeNull();
   });
 });

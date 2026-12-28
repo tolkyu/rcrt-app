@@ -6,10 +6,8 @@ import {
   type HistoryEventType,
 } from '@/lib/candidate-history';
 import { APPLICATION_STAGES } from '@/lib/candidate-options';
-import {
-  describeHistoryEvent,
-  historyActorText,
-} from '@/lib/candidate-history-text';
+import { describeHistoryEvent } from '@/lib/candidate-history-text';
+import { historyActorText } from '@/lib/history-actor';
 import { candidateHistoryEventSchema } from '@/lib/schemas/candidate-card';
 
 const t = createTranslator({

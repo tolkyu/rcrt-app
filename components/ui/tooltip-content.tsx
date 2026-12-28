@@ -14,6 +14,7 @@ import {
   type RefObject,
 } from 'react';
 import { cn } from '@/lib/utils';
+import { BUBBLE_CLASS } from './bubble-class';
 import { useRestoreFocus } from './use-restore-focus';
 
 export type TooltipSide = 'top' | 'right' | 'bottom' | 'left';
@@ -144,7 +145,8 @@ export default function TooltipContent({
               }
               data-instant={instant ? '' : undefined}
               className={cn(
-                'motion-tooltip border-tooltip bg-tooltip text-tooltip-foreground z-popover max-w-xs rounded-md border px-2.5 py-1.5 text-xs break-words shadow-md',
+                'motion-tooltip',
+                BUBBLE_CLASS,
                 decorative && '[@media(hover:none)]:hidden',
               )}
             >

@@ -1,9 +1,7 @@
 import { useTranslations } from 'next-intl';
 import { HistoryRow } from '@/components/history/history-row';
-import {
-  describeHistoryEvent,
-  historyActorText,
-} from '@/lib/candidate-history-text';
+import { describeHistoryEvent } from '@/lib/candidate-history-text';
+import { historyActorText } from '@/lib/history-actor';
 import type { CandidateHistoryEvent } from '@/lib/schemas/candidate-card';
 
 export function CandidateHistoryRow({

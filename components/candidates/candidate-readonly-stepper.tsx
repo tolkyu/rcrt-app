@@ -1,6 +1,7 @@
 import { Check, Minus, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { StageChip } from '@/components/ui/stage-chip';
+import { StageDate } from './stage-date';
 import {
   focusedStep,
   probationProgress,
@@ -13,7 +14,7 @@ import { cn } from '@/lib/utils';
 
 type StepperApplication = Pick<
   CandidateCard['applications'][number],
-  'stage' | 'reachedStage' | 'probation'
+  'stage' | 'reachedStage' | 'probation' | 'stageEntries'
 >;
 
 const COMPACT_SIZE = 3;
@@ -54,21 +55,43 @@ function StepMarker({ state }: { state: Step['state'] }) {
   );
 }
 
+function shownEntry(step: Step, application: StepperApplication) {
+  if (step.state === 'upcoming' || step.state === 'skipped') return undefined;
+  const stage = step.state === 'closed' ? application.stage : step.stage;
+  return application.stageEntries?.find((entry) => entry.stage === stage);
+}
+
 function StepItem({
   step,
+  application,
   probation,
+  offscreen = false,
+  connected,
 }: {
   step: Step;
+  application: StepperApplication;
   probation: StepperApplication['probation'];
+  offscreen?: boolean;
+  connected: boolean;
 }) {
   const t = useTranslations('candidates');
   const focused = step.state === 'current' || step.state === 'closed';
+  const entry = shownEntry(step, application);
   return (
     <li
       data-stage={step.stage}
       data-state={step.state}
+      data-offscreen={offscreen ? '' : undefined}
       aria-current={focused ? 'step' : undefined}
-      className="after:bg-border relative flex min-w-0 flex-1 flex-col items-center gap-1.5 text-center not-last:after:absolute not-last:after:top-3.5 not-last:after:left-1/2 not-last:after:h-px not-last:after:w-full"
+      className={
+        offscreen
+          ? 'sr-only'
+          : cn(
+              'relative flex min-w-0 flex-1 flex-col items-center gap-1.5 text-center',
+              connected &&
+                'after:bg-border after:absolute after:top-3.5 after:left-1/2 after:h-px after:w-full',
+            )
+      }
     >
       <StepMarker state={step.state} />
       <span
@@ -82,6 +105,7 @@ function StepItem({
       {step.state !== 'current' && (
         <span className="sr-only">{t(`card.step.${step.state}`)}</span>
       )}
+      {entry && <StageDate entry={entry} interactive={!offscreen} />}
       {probation && step.stage === 'PROBATION' && (
         <span className="text-muted-foreground text-xs">
           {t('card.probation', {
@@ -103,6 +127,7 @@ export function CandidateReadonlyStepper({
   const steps = stepperSteps(application);
   const probation = probationProgress(application);
   const terminal = !STEPPER_STAGES.some((stage) => stage === application.stage);
+  const near = compactWindow(steps);
   return (
     <div
       role="group"
@@ -124,21 +149,27 @@ export function CandidateReadonlyStepper({
       )}
       <ol data-view="full" className="hidden w-full lg:flex">
         {steps.map((step) => (
-          <StepItem key={step.stage} step={step} probation={probation} />
+          <StepItem
+            key={step.stage}
+            step={step}
+            application={application}
+            probation={probation}
+            connected={step !== steps.at(-1)}
+          />
         ))}
       </ol>
-      <div className="lg:hidden">
-        <ol data-view="compact" aria-hidden="true" className="flex w-full">
-          {compactWindow(steps).map((step) => (
-            <StepItem key={step.stage} step={step} probation={probation} />
-          ))}
-        </ol>
-        <ol data-view="complete" className="sr-only">
-          {steps.map((step) => (
-            <StepItem key={step.stage} step={step} probation={probation} />
-          ))}
-        </ol>
-      </div>
+      <ol data-view="compact" className="flex w-full lg:hidden">
+        {steps.map((step) => (
+          <StepItem
+            key={step.stage}
+            step={step}
+            application={application}
+            probation={probation}
+            offscreen={!near.includes(step)}
+            connected={step !== near.at(-1)}
+          />
+        ))}
+      </ol>
     </div>
   );
 }
