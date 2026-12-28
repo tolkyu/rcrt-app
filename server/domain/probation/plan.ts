@@ -13,12 +13,6 @@ import {
 
 const UNDO_DAYS = 7;
 
-type ProbationPermission =
-  | PermissionCode
-  | 'probation.fail.after_end'
-  | 'probation.correct'
-  | 'probation.undo';
-
 export type ProbationCommand =
   | { readonly type: 'confirmFirstDay'; readonly startDate: KyivDate }
   | { readonly type: 'noShow'; readonly comment: string | null }
@@ -166,7 +160,7 @@ export function probationPlan(
   current: ProbationFacts | null,
   command: ProbationCommand,
   facts: ProbationCase,
-  grants: ReadonlySet<ProbationPermission>,
+  grants: ReadonlySet<PermissionCode>,
   clock: Clock,
 ): ProbationPlan {
   const refusal = stateRefusal(command.type, current, facts, clock);
@@ -277,14 +271,14 @@ const offered = (
 export function probationActions(
   current: ProbationFacts | null,
   facts: ProbationCase,
-  grants: ReadonlySet<ProbationPermission>,
+  grants: ReadonlySet<PermissionCode>,
   clock: Clock,
 ): readonly ProbationAction[] {
   const open = (type: ProbationCommand['type']) =>
     stateRefusal(type, current, facts, clock) === null;
   const simple = (
     type: ProbationCommand['type'],
-    permission: ProbationPermission,
+    permission: PermissionCode,
     commentRequired = false,
   ) =>
     grants.has(permission) && open(type) ? offered(type, commentRequired) : [];
