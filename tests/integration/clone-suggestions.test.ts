@@ -80,7 +80,7 @@ function suggestionRoute(args: Args, identity: Identity) {
     );
 }
 
-function detailRoute(args: Args, identity: Identity) {
+function detailResponse(args: Args, identity: Identity) {
   const defineRoute = createRouteFactory({
     db: () => args.ctx.db,
     clock: args.ctx.clock,
@@ -102,11 +102,15 @@ function detailRoute(args: Args, identity: Identity) {
     },
     (ctx, { params }) => getVacancyDetail(ctx, params.vacancyId),
   );
+  return (vacancyId: string) =>
+    get(new Request(`${TEST_APP_URL}/api/v1/vacancies/${vacancyId}`), {
+      params: Promise.resolve({ vacancyId }),
+    });
+}
+
+function detailRoute(args: Args, identity: Identity) {
   return async (vacancyId: string) => {
-    const response = await get(
-      new Request(`${TEST_APP_URL}/api/v1/vacancies/${vacancyId}`),
-      { params: Promise.resolve({ vacancyId }) },
-    );
+    const response = await detailResponse(args, identity)(vacancyId);
     expect(response.status).toBe(200);
     return vacancyDetailSchema.parse(await response.json());
   };
@@ -572,6 +576,101 @@ describe('GET /api/v1/vacancies/{id}/clone-suggestions [STORY-VAC-05-1, STORY-VA
       expect(
         (await detailRoute(args, w.head.identity)(w.cloneId)).cloneSource,
       ).toBeUndefined();
+    });
+  });
+
+  it('hides a candidate whose source application the caller may not read [§2.2 row 1, §2.3]', async () => {
+    await fixture.run(async (args) => {
+      const w = await cloneWorld(args);
+      const colleague = await addUser(args, 'RECRUITER', w.verticalId);
+      const sourcer = await addUser(args, 'RECRUITER', w.verticalId);
+      const candidateId = await addCandidate(args, {
+        verticalId: w.verticalId,
+        sourcerId: sourcer.id,
+        ownerId: args.user.id,
+        fullName: 'Чужа Кандидатура',
+        searchName: 'чужа кандидатура',
+      });
+      await addApplication(args, {
+        candidateId,
+        vacancyId: w.sourceId,
+        verticalId: w.verticalId,
+        positionId: w.positionId,
+        ownerId: colleague.id,
+        sourcerId: sourcer.id,
+        stage: 'REJECTED',
+        closedReasonCode: 'SALARY_MISMATCH',
+      });
+      expect(
+        names(
+          await pageOf(await suggestionRoute(args, args.identity)(w.cloneId)),
+        ),
+      ).toEqual([]);
+      expect(
+        names(
+          await pageOf(await suggestionRoute(args, w.head.identity)(w.cloneId)),
+        ),
+      ).toEqual(['Чужа Кандидатура']);
+    });
+  });
+
+  it('refuses a cursor of another user and an Admin without the second factor [§2.3]', async () => {
+    await fixture.run(async (args) => {
+      const w = await cloneWorld(args);
+      for (let n = 0; n < 21; n++) await w.person(`Кандидат ${n}`);
+      const admin = await addUser(args, 'ADMIN', null, { aal: 'aal2' });
+      const weak = await addUser(args, 'ADMIN', null, { aal: 'aal1' });
+      const first = await pageOf(
+        await suggestionRoute(args, w.head.identity)(w.cloneId),
+      );
+      const foreign = await suggestionRoute(args, admin.identity)(
+        w.cloneId,
+        `?cursor=${first.nextCursor}`,
+      );
+      expect((await problem(foreign)).code).toBe('VALIDATION_FAILED');
+      const list = await suggestionRoute(args, weak.identity)(w.cloneId);
+      expect((await problem(list)).code).toBe('MFA_REQUIRED');
+      const detail = await detailResponse(args, weak.identity)(w.cloneId);
+      expect((await problem(detail)).code).toBe('MFA_REQUIRED');
+    });
+  });
+
+  it('asks to confirm a Team Lead rejection through day 179 and not from day 180 [ROUTE-06, D216]', async () => {
+    await fixture.run(async (args) => {
+      const w = await cloneWorld(args);
+      const lead = await addUser(args, 'TEAM_LEAD', w.verticalId);
+      await args.ctx.db
+        .update(schema.vacancy)
+        .set({ teamLeadId: lead.id })
+        .where(eq(schema.vacancy.id, w.cloneId));
+      const rejectedDaysAgo = async (name: string, days: number) => {
+        const person = await w.person(name);
+        await args.ctx.db
+          .update(schema.application)
+          .set({
+            teamLeadId: lead.id,
+            tlRejectedAt: new Date(
+              args.ctx.clock.now().getTime() - days * 86_400_000,
+            ),
+          })
+          .where(eq(schema.application.id, person.applicationId));
+        return person.id;
+      };
+      const recent = await rejectedDaysAgo('День 179', 179);
+      const old = await rejectedDaysAgo('День 180', 180);
+      const post = createRoute(args, args.identity);
+      const add = (body: object) => post({ acknowledged: [], ...body });
+      const warned = await add({ candidateId: recent, vacancyId: w.cloneId });
+      expect(warned.status).toBe(409);
+      expect((await problem(warned)).code).toBe('TL_REJECTED_RECENTLY');
+      const confirmed = await add({
+        candidateId: recent,
+        vacancyId: w.cloneId,
+        acknowledged: ['TL_REJECTED_RECENTLY'],
+      });
+      expect(confirmed.status).toBe(201);
+      const free = await add({ candidateId: old, vacancyId: w.cloneId });
+      expect(free.status).toBe(201);
     });
   });
 });

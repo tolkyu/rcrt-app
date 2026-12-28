@@ -54,6 +54,7 @@ import {
 import { appEnv, rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
 import type { DbExecutor } from '../db';
+import { offersCloneSuggestions } from '../domain/vacancy-clone';
 import { appendEvent, emitVacancyChange, type EventDraft } from '../events';
 import {
   ConflictError,
@@ -183,9 +184,18 @@ async function canProposeFromPool(
   db: DbExecutor,
   detail: { readonly id: string; readonly status: VacancyStatus },
 ): Promise<boolean> {
-  if (detail.status !== 'OPEN' || !hasAnyGrant(ctx.auth, 'application.create'))
-    return false;
-  return canAddToVacancy(db, ctx.auth, detail.id, vacancyWorkWhere(ctx.auth));
+  return detail.status === 'OPEN' && (await mayApply(ctx, db, detail.id));
+}
+
+async function mayApply(
+  ctx: RequestContext,
+  db: DbExecutor,
+  id: string,
+): Promise<boolean> {
+  return (
+    hasAnyGrant(ctx.auth, 'application.create') &&
+    (await canAddToVacancy(db, ctx.auth, id, vacancyWorkWhere(ctx.auth)))
+  );
 }
 
 function teamLeadPriorityOf(
@@ -218,13 +228,19 @@ export async function readVacancy(
   ctx: RequestContext,
   db: DbExecutor,
   id: string,
+  { forCheck = false }: { readonly forCheck?: boolean } = {},
 ): Promise<VacancyView> {
-  const { teamLeadApplications, tlPriorityOverride, leadPriority, ...detail } =
-    present(
-      await findVisibleVacancyOrThrow(ctx.auth, (scope) =>
-        findVacancy(db, scope, id),
-      ),
-    );
+  const {
+    teamLeadApplications,
+    tlPriorityOverride,
+    leadPriority,
+    clonedFromVacancyId,
+    ...detail
+  } = present(
+    await findVisibleVacancyOrThrow(ctx.auth, (scope) =>
+      findVacancy(db, scope, id),
+    ),
+  );
   const verticalId = detail.vertical.id as VerticalId;
   const hasProbation = teamLeadApplications.probation > 0;
   const setsTeamLead = canSetTeamLead(ctx.auth, {
@@ -239,7 +255,14 @@ export async function readVacancy(
     teamLead: detail.teamLead,
     hasProbation,
   };
-  const cloneSource = await cloneSourceOf(ctx, db, detail);
+  const canPropose = await canProposeFromPool(ctx, db, detail);
+  const cloneSource =
+    !forCheck &&
+    clonedFromVacancyId !== null &&
+    offersCloneSuggestions(detail.status) &&
+    (detail.status === 'OPEN' ? canPropose : await mayApply(ctx, db, detail.id))
+      ? await cloneSourceOf(ctx, db, clonedFromVacancyId)
+      : null;
   return {
     ...detail,
     ...(cloneSource ? { cloneSource } : {}),
@@ -266,7 +289,7 @@ export async function readVacancy(
       teamLeadId: detail.teamLead?.id ?? null,
     }),
     canDelete: await canDeleteVacancy(ctx, db, detail),
-    canProposeFromPool: await canProposeFromPool(ctx, db, detail),
+    canProposeFromPool: canPropose,
     canReadRoutingGroup: addsApplicationsIn(ctx.auth, verticalId),
     needsMfa: needsMfa(ctx.auth, mfaFacts),
     ...(needsTeamLeadMfa(ctx.auth, mfaFacts)

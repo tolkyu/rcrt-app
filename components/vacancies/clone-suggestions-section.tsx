@@ -15,9 +15,7 @@ export function CloneSuggestionsSkeleton() {
   return (
     <div role="status" className="skeleton-delayed flex flex-col gap-2">
       <span className="sr-only">{t('loading')}</span>
-      <Skeleton className="h-34 w-full rounded-lg sm:h-24" />
-      <Skeleton className="h-34 w-full rounded-lg sm:h-24" />
-      <Skeleton className="h-34 w-full rounded-lg sm:h-24" />
+      <Skeleton className="h-42.5 w-full rounded-lg sm:h-28.5" />
     </div>
   );
 }

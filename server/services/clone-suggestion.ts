@@ -6,10 +6,10 @@ import {
 import { formatVacancyNumber } from '../../lib/schemas/vacancy';
 import { hasAnyGrant, requirePermission } from '../authz/can';
 import {
+  applicationReadWhere,
   candidatePoolVisibleWhere,
   candidateRowReadWhere,
 } from '../authz/candidate-scope';
-import type { VacancyStatus } from '../authz/types';
 import { vacancyReadWhere, vacancyWorkWhere } from '../authz/vacancy-scope';
 import { rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
@@ -26,38 +26,25 @@ import { findAddTarget } from '../repositories/application';
 import {
   findCloneSource,
   listCloneSuggestionRows,
+  sourceOfClone,
 } from '../repositories/clone-suggestion';
 import {
   openCloneSuggestionCursor,
   sealCloneSuggestionCursor,
 } from '../security/candidate-cursor';
-import { canAddToVacancy, mayAddToVacancy } from './shared/vacancy-add-access';
+import { mayAddToVacancy } from './shared/vacancy-add-access';
 
 export async function cloneSourceOf(
   ctx: RequestContext,
   db: DbExecutor,
-  detail: { readonly id: string; readonly status: VacancyStatus },
+  sourceId: string,
 ) {
-  if (
-    !offersCloneSuggestions(detail.status) ||
-    !hasAnyGrant(ctx.auth, 'application.create')
-  )
-    return null;
   const source = await findCloneSource(
     db,
     vacancyReadWhere(ctx.auth),
-    detail.id,
+    sourceId,
   );
-  if (
-    !source ||
-    !(await canAddToVacancy(
-      db,
-      ctx.auth,
-      detail.id,
-      vacancyWorkWhere(ctx.auth),
-    ))
-  )
-    return null;
+  if (!source) return null;
   return {
     number: formatVacancyNumber(BigInt(source.publicNo)),
     vacancyId: source.readable ? source.id : null,
@@ -88,17 +75,22 @@ export async function listCloneSuggestions(
     throw new ConflictError('VACANCY_NOT_OPEN');
   const secret = rateLimitSecret();
   const cursor = cursorText
-    ? openCloneSuggestionCursor(cursorText, id, secret)
+    ? openCloneSuggestionCursor(cursorText, id, ctx.auth.userId, secret)
     : null;
   if (cursorText && !cursor)
     throw new ValidationError([{ path: 'query.cursor', code: 'custom' }]);
-  const source = await findCloneSource(ctx.db, vacancyReadWhere(ctx.auth), id);
+  const source = await findCloneSource(
+    ctx.db,
+    vacancyReadWhere(ctx.auth),
+    sourceOfClone(id),
+  );
   if (!source) return { items: [], nextCursor: null };
   const rows = await listCloneSuggestionRows(ctx.db, {
     sourceId: source.id,
     cloneId: id,
     verticalId: target.verticalId,
     readable: candidateRowReadWhere(ctx.auth),
+    applications: applicationReadWhere(ctx.auth),
     poolVisible: candidatePoolVisibleWhere(ctx.auth),
     cursor,
     limit: CLONE_SUGGESTION_PAGE_SIZE + 1,
@@ -112,6 +104,7 @@ export async function listCloneSuggestions(
         ? sealCloneSuggestionCursor(
             { rejectedOn: last.rejectedOn, candidateId: last.id },
             id,
+            ctx.auth.userId,
             secret,
           )
         : null,

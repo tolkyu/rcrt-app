@@ -69,11 +69,12 @@ export function openCandidateCursor(
 export function sealCloneSuggestionCursor(
   cursor: { readonly rejectedOn: string; readonly candidateId: string },
   vacancyId: string,
+  userId: string,
   secret: string,
 ): string {
   return seal(
     SUGGESTION_LABEL,
-    vacancyId,
+    `${vacancyId}:${userId}`,
     timeIdBody(new Date(cursor.rejectedOn), cursor.candidateId),
     secret,
   );
@@ -82,10 +83,17 @@ export function sealCloneSuggestionCursor(
 export function openCloneSuggestionCursor(
   token: string,
   vacancyId: string,
+  userId: string,
   secret: string,
 ): { rejectedOn: string; candidateId: string } | null {
   const found = timeIdOf(
-    open(SUGGESTION_LABEL, vacancyId, LIST_BODY_BYTES, token, secret),
+    open(
+      SUGGESTION_LABEL,
+      `${vacancyId}:${userId}`,
+      LIST_BODY_BYTES,
+      token,
+      secret,
+    ),
   );
   return (
     found && {

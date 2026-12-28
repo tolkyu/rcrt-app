@@ -65,7 +65,7 @@ export async function updatePublishedVacancy(
   const id = uuidOf(rawId);
   if (!id) throw new NotFoundError();
   return ctx.db.transaction(async (tx) => {
-    const visible = await readVacancy(ctx, tx, id);
+    const visible = await readVacancy(ctx, tx, id, { forCheck: true });
     const { auth } = await lockAuthors(ctx, tx, []);
     const requestedPosition =
       body.positionId === undefined
@@ -78,7 +78,7 @@ export async function updatePublishedVacancy(
       row.openedAt === null &&
       (row.status === 'DRAFT' || row.status === 'CANCELLED')
     ) {
-      await readVacancy(fresh, tx, id);
+      await readVacancy(fresh, tx, id, { forCheck: true });
       throw new ConflictError('VACANCY_FIELDS_LOCKED');
     }
     const resource = {

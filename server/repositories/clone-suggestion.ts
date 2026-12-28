@@ -12,10 +12,13 @@ import {
 } from '../db/schema';
 import { CLONE_SUGGESTION_REASONS } from '../domain/vacancy-clone';
 
+export const sourceOfClone = (cloneId: string): SQL =>
+  sql`(select clone.cloned_from_vacancy_id from ${vacancy} as clone where clone.id = ${cloneId})`;
+
 export async function findCloneSource(
   db: DbExecutor,
   readable: SQL,
-  cloneId: string,
+  sourceId: string | SQL,
 ) {
   const [row] = await db
     .select({
@@ -24,12 +27,7 @@ export async function findCloneSource(
       readable: sql<boolean>`coalesce((${readable}), false)`,
     })
     .from(vacancy)
-    .where(
-      and(
-        isNull(vacancy.deletedAt),
-        sql`${vacancy.id} = (select clone.cloned_from_vacancy_id from ${vacancy} as clone where clone.id = ${cloneId})`,
-      ),
-    )
+    .where(and(isNull(vacancy.deletedAt), eq(vacancy.id, sourceId)))
     .limit(1);
   return row ?? null;
 }
@@ -54,6 +52,7 @@ export interface CloneSuggestionInput {
   readonly cloneId: string;
   readonly verticalId: string;
   readonly readable: SQL;
+  readonly applications: SQL;
   readonly poolVisible: SQL;
   readonly cursor: CloneSuggestionPosition | null;
   readonly limit: number;
@@ -78,7 +77,7 @@ export async function listCloneSuggestionRows(
     .where(
       and(
         eq(application.vacancyId, input.sourceId),
-        isNull(application.deletedAt),
+        input.applications,
         eq(application.stage, 'REJECTED'),
         inArray(application.closedReasonCode, [...CLONE_SUGGESTION_REASONS]),
       ),

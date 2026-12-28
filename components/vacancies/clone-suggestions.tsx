@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DisabledReason } from '@/components/ui/disabled-reason';
 import { ApiError } from '@/lib/api-client';
+import { refreshApplicationCaches } from '@/lib/application-refresh';
 import { DATE_ONLY } from '@/lib/format';
 import { cloneSuggestionsQuery } from '@/lib/queries/clone-suggestions';
 import { queryKeys } from '@/lib/query-keys';
@@ -49,6 +50,7 @@ function SuggestionRow({
 }) {
   const t = useTranslations('vacancies.cloneSuggestions');
   const tPool = useTranslations('vacancies.pool');
+  const tCard = useTranslations('candidates.card');
   const format = useFormatter();
   const warningId = useId();
   const button = (
@@ -103,7 +105,7 @@ function SuggestionRow({
             )}
           </span>
           {item.formerEmployee && (
-            <Badge className="self-start">{t('formerEmployee')}</Badge>
+            <Badge className="self-start">{tCard('formerEmployee')}</Badge>
           )}
         </div>
         {!choosing && (
@@ -181,25 +183,15 @@ export default function CloneSuggestions({
           failure === 'gone'
         )
           return t('stale');
-        if (failure === 'rateLimited') return t('rateLimited');
         return tPool(`failure.${failure}`);
       },
     },
-    refresh: ({ candidateId }) =>
-      Promise.all([
-        ...[
-          queryKeys.cloneSuggestions(vacancyId),
-          queryKeys.vacancyApplicationsAll(vacancyId),
-          queryKeys.vacancyHistory(vacancyId),
-          queryKeys.candidate(candidateId),
-          queryKeys.candidatesAll(),
-          queryKeys.tasksMe(),
-        ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.vacancy(vacancyId),
-          exact: true,
-        }),
-      ]),
+    refresh: ({ candidateId }) => {
+      refreshApplicationCaches(queryClient, candidateId, vacancyId);
+      return queryClient.invalidateQueries({
+        queryKey: queryKeys.cloneSuggestions(vacancyId),
+      });
+    },
   });
 
   const pick = async (item: CloneSuggestion, ownerId?: string) => {
@@ -210,8 +202,11 @@ export default function CloneSuggestions({
     if (result === 'owner') setChoosing(item.id);
     else if (result && result !== 'warning' && result !== 'stay') {
       setChoosing(null);
-      if (result === 'added') headingRef.current?.focus();
       if (result === 'refresh') await list.refetch();
+      const listed = queryClient
+        .getQueryData(cloneSuggestionsQuery(vacancyId).queryKey)
+        ?.pages.some((page) => page.items.some(({ id }) => id === item.id));
+      if (!listed) headingRef.current?.focus();
     }
   };
 

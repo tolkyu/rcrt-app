@@ -94,7 +94,9 @@ describe('clone suggestions on the vacancy card [STORY-VAC-05-1, STORY-VAC-05-3,
     mount();
     await button('Олена Шевчук');
     expect(screen.getByRole('heading', { name: t.title })).toBeTruthy();
-    expect(screen.getByText(t.formerEmployee)).toBeTruthy();
+    expect(
+      screen.getByText(messages.candidates.card.formerEmployee),
+    ).toBeTruthy();
     expect(screen.getByText('Відмова 21.12.2026')).toBeTruthy();
     expect(
       screen.getByRole('link', { name: 'Олена Шевчук' }).getAttribute('href'),
@@ -177,7 +179,7 @@ describe('clone suggestions on the vacancy card [STORY-VAC-05-1, STORY-VAC-05-3,
     [404, 'NOT_FOUND', t.stale],
     [409, 'VACANCY_NOT_OPEN', messages.vacancies.pool.failure.notOpen],
     [403, 'FORBIDDEN', messages.vacancies.pool.failure.forbidden],
-    [429, 'RATE_LIMITED', t.rateLimited],
+    [429, 'RATE_LIMITED', messages.vacancies.pool.failure.rateLimited],
     [500, 'INTERNAL', messages.vacancies.pool.failure.failed],
   ])('tells the reason of a %i %s refusal', async (status, code, text) => {
     const api = stubApi({
@@ -227,5 +229,62 @@ describe('clone suggestions on the vacancy card [STORY-VAC-05-1, STORY-VAC-05-3,
     expect(
       api.calls.filter((call) => call.method === 'POST').at(-1)!.body,
     ).toMatchObject({ ownerId: uuid(902) });
+  });
+
+  it.each([
+    [409, 'ACTIVE_APPLICATION_IN_GROUP'],
+    [404, 'NOT_FOUND'],
+  ])(
+    'moves focus to the heading when a %i %s row leaves the list',
+    async (status, code) => {
+      let gone = false;
+      stubApi({
+        [list]: () => page(gone ? [] : [item(1, 'Олена')])(),
+        'POST /applications': () => {
+          gone = true;
+          return problem(status, code);
+        },
+      });
+      mount();
+      await userEvent.click(await button('Олена'));
+      await screen.findByText(t.empty);
+      await waitFor(() =>
+        expect(document.activeElement).toBe(
+          screen.getByRole('heading', { name: t.title }),
+        ),
+      );
+    },
+  );
+
+  it('shows the 180-day warning and adds after the second press', async () => {
+    let first = true;
+    const api = stubApi({
+      [list]: page([item(1, 'Олена')]),
+      'POST /applications': () => {
+        if (!first) return created();
+        first = false;
+        return json(
+          {
+            code: 'TL_REJECTED_RECENTLY',
+            errors: [],
+            details: {
+              pending: 'TL_REJECTED_RECENTLY',
+              rejectedOn: '2026-10-01',
+            },
+          },
+          409,
+        );
+      },
+    });
+    mount();
+    await userEvent.click(await button('Олена'));
+    await screen.findByRole('alert');
+    expect(screen.getByRole('alert').textContent).toContain('01.10.2026');
+    expect(toast.success).not.toHaveBeenCalled();
+    await userEvent.click(await button('Олена'));
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    expect(
+      api.calls.filter((call) => call.method === 'POST').at(-1)!.body,
+    ).toMatchObject({ acknowledged: ['TL_REJECTED_RECENTLY'] });
   });
 });

@@ -4,6 +4,7 @@ import { parseCandidateSearch } from '../../lib/candidate-search';
 import type { ParameterOrJSON } from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  applicationReadWhere,
   candidatePoolVisibleWhere,
   candidateReadWhere,
   candidateRowReadWhere,
@@ -213,6 +214,7 @@ const suggestions = (role: 'HEAD_RECRUITER' | 'RECRUITER') => {
       cloneId: randomUUID(),
       verticalId: perfVerticalId(0),
       readable: candidateRowReadWhere(auth),
+      applications: applicationReadWhere(auth),
       poolVisible: candidatePoolVisibleWhere(auth),
       cursor: null,
       limit: 21,

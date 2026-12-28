@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest';
 import { outdatedCards } from '@/lib/card-outdated';
 import { candidateCardQuery } from '@/lib/queries/candidate-card';
 import { refreshApplicationCaches } from '@/lib/application-refresh';
-import { queryKeys } from '@/lib/query-keys';
+import { cloneSuggestionQueries, queryKeys } from '@/lib/query-keys';
 
 it('invalidates the tasks, the application lists and the application details', () => {
   const client = new QueryClient();
@@ -18,6 +18,7 @@ it('invalidates the tasks, the application lists and the application details', (
     queryKeys.cancellationTextsAll(),
   ])
     expect(invalidate).toHaveBeenCalledWith({ queryKey });
+  expect(invalidate).toHaveBeenCalledWith(cloneSuggestionQueries);
 });
 
 it('keeps a card outdated until a server read succeeds [PIPE-02, D196]', async () => {
