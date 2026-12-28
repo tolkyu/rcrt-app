@@ -168,6 +168,38 @@ test.describe('close an application at NEW: head recruiter [STORY-CAND-03-4, D14
     ).toBeVisible();
   });
 
+  test('keeps refused characters on the comment field and sends nothing', async ({
+    page,
+  }) => {
+    const sent: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/api/v1/applications/'))
+        if (request.method() !== 'GET') sent.push(request.url());
+    });
+    await openHydrated(page, `/candidates/${candidateId}`);
+    await startClose(page, 'withdraw');
+    const dialog = dialogOf(page);
+    const field = dialog.getByRole('textbox');
+    const confirm = dialog.getByRole('button', { name: t.withdrawConfirm });
+    for (const [label, character] of [
+      ['zero-width space', '\u200B'],
+      ['bidi override', '\u202E'],
+      ['control character', '\u0007'],
+      ['byte order mark', '\uFEFF'],
+    ] as const) {
+      const text = `Причина${character}тут`;
+      await field.fill(text);
+      await confirm.click();
+      await expect(field, label).toHaveAttribute('aria-invalid', 'true');
+      await expect(field, label).toBeFocused();
+      await expect(field, label).toHaveValue(text);
+      await expect(dialog, label).toContainText(messages.common.invalidChars);
+    }
+    expect(sent).toEqual([]);
+    await field.fill('Причина тут');
+    await expect(field).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
   test('records a withdrawal, and explains a lost race and refreshes the card', async ({
     page,
   }, info) => {
