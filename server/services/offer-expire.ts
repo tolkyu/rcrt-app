@@ -76,10 +76,7 @@ export async function expireDueOffer(
       entityType: 'offer',
       entityId: due.id,
       candidateId: row.candidateId,
-      details: {
-        applicationId: due.applicationId,
-        versionNo,
-      },
+      details: { versionNo, fields: ['status', 'expired_at'] },
     });
     await emitChange(tx, at, {
       entityType: 'application',
