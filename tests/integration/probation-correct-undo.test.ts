@@ -18,6 +18,7 @@ import {
 } from '../../server/services/probation-close';
 import { correctProbation } from '../../server/services/probation-correct';
 import { confirmFirstDay } from '../../server/services/probation-first-day';
+import { getApplicationProbation } from '../../server/services/probation-read';
 import { undoProbation } from '../../server/services/probation-undo';
 import { candidateContextFactory } from './candidate-context';
 import { addUser, pickApplication } from './comment-fixtures';
@@ -149,6 +150,24 @@ const setVacancyLead = (userId: string | null) =>
     await tx`update app.vacancy set team_lead_id = ${userId}
       where id = ${w.app.vacancyId}`;
   });
+
+const vacancyStatus = async () => {
+  const [found] = await w.db.admin<{ status: string; closed: boolean }[]>`
+    select status, closed_at is not null as closed from app.vacancy
+    where id = ${w.app.vacancyId}`;
+  return found!;
+};
+
+const setHeadcountToTaken = (extra: number) =>
+  w.db.admin`update app.vacancy set headcount = (
+    select coalesce(sum(count), 0) from app.vacancy_stage_count
+    where vacancy_id = ${w.app.vacancyId}
+    and stage in ('PROBATION', 'PROBATION_PASSED')) + ${extra}
+    where id = ${w.app.vacancyId}`;
+
+const setUserActive = (userId: string, active: boolean) =>
+  w.db.admin`update app.app_user set is_active = ${active}
+    where id = ${userId}`;
 
 const after = async () => {
   const events = await w.history();
@@ -435,6 +454,54 @@ describe('undo [PROB-05, D283]', () => {
       do update set count = app.vacancy_stage_count.count + 1`;
     await expect(undo('admin')).resolves.toMatchObject({ stage: 'PROBATION' });
     expect((await w.counters())('PROBATION')).toBeGreaterThan(1);
+    expect(await vacancyStatus()).toEqual({ status: 'FILLED', closed: true });
+  });
+
+  it('fills the vacancy again after an undo of a fail', async () => {
+    await close('fail');
+    await setHeadcountToTaken(1);
+    await undo('admin');
+    expect(await vacancyStatus()).toEqual({ status: 'FILLED', closed: true });
+    expect(
+      await w.db.admin`select payload->>'to' as "to" from app.entity_event
+      where vacancy_id = ${w.app.vacancyId}
+      and type = 'vacancy.status_changed'`,
+    ).toContainEqual({ to: 'FILLED' });
+  });
+
+  it('leaves the vacancy status after an undo of a pass', async () => {
+    await close('pass');
+    await setHeadcountToTaken(0);
+    await undo('admin');
+    expect(await vacancyStatus()).toEqual({ status: 'OPEN', closed: false });
+  });
+
+  it.each([
+    ['is deactivated', () => setUserActive(w.users.lead.id, false)],
+    [
+      'lost the role',
+      () =>
+        w.db.admin`delete from app.user_role
+          where user_id = ${w.users.lead.id}`,
+    ],
+  ])('refuses when the Team Lead of the vacancy %s', async (_name, change) => {
+    await close('fail');
+    await change();
+    try {
+      await unchanged(() => undo('admin'), {
+        code: 'VACANCY_HAS_NO_TEAM_LEAD',
+      });
+      const view = await getApplicationProbation(
+        w.as('admin', UNDONE),
+        w.app.id,
+      );
+      expect(view.actions).toEqual([]);
+    } finally {
+      await setUserActive(w.users.lead.id, true);
+      await w.db.admin`insert into app.user_role (user_id, role, vertical_id)
+        values (${w.users.lead.id}, 'TEAM_LEAD', ${w.app.verticalId})
+        on conflict do nothing`;
+    }
   });
 
   it('gives the current Team Lead of the vacancy', async () => {
@@ -504,7 +571,7 @@ describe('undo [PROB-05, D283]', () => {
     expect(await after()).toHaveLength(2);
   });
 
-  it('waits for a Team Lead change of the vacancy and takes its result', async () => {
+  it('answers stale when the Team Lead changes meanwhile', async () => {
     await close('fail');
     const next = await addUser(w.db, 'TEAM_LEAD', w.app.verticalId);
     let attempt!: Promise<unknown>;
@@ -518,9 +585,11 @@ describe('undo [PROB-05, D283]', () => {
         undoBody({}),
         randomUUID(),
       );
+      attempt.catch(() => undefined);
       await sleep(500);
     });
-    await attempt;
+    await expect(attempt).rejects.toMatchObject({ code: 'STALE_STATE' });
+    await undo('admin');
     expect(await teamLeadOf()).toBe(next.id);
   });
 });
