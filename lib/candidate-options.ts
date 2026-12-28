@@ -51,3 +51,9 @@ export const CANDIDATE_EDIT_FIELDS = [
   'consentGivenOn',
 ] as const;
 export type CandidateEditField = (typeof CANDIDATE_EDIT_FIELDS)[number];
+
+export const TEAM_LEAD_MOVABLE_STAGES = [
+  'NEW',
+  'IN_WORK',
+  'PROBATION',
+] as const;

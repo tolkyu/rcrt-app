@@ -56,11 +56,11 @@ const changeBlockedThree =
 const removeBlockedFive =
   'Не можна прибрати тімліда: у вакансії є 5 активних кандидатур. Спершу завершіть їх чи відмовте.';
 
-const withLead = (movable: number, passed: number) =>
+const withLead = (movable: number, passed: number, probation = 0) =>
   vacancy({
     teamLead: OKSANA,
     canSetTeamLead: true,
-    teamLeadApplications: { movable, passed },
+    teamLeadApplications: { movable, passed, probation },
   });
 
 const button = (name: string) => screen.getByRole('button', { name });
@@ -99,7 +99,7 @@ describe('Team Lead replacement and removal [D189, VAC-08]', () => {
         canSetTeamLead: true,
         version: 2,
         ...(teamLead && {
-          teamLeadApplications: { movable: 2, passed: 0 },
+          teamLeadApplications: { movable: 2, passed: 0, probation: 0 },
         }),
       }),
     );
@@ -153,6 +153,16 @@ describe('Team Lead replacement and removal [D189, VAC-08]', () => {
       expect(document.activeElement).toBe(button(changeName)),
     );
   });
+
+  it.each(['FILLED', 'CANCELLED'] as const)(
+    'offers «Змінити» on a %s vacancy with probation and keeps removal off [D286]',
+    async (status) => {
+      await setup({}, { ...withLead(0, 0, 5), status });
+      expect(button(changeName).getAttribute('aria-disabled')).not.toBe('true');
+      expect(button(removeName).getAttribute('aria-disabled')).toBe('true');
+      expect(screen.getByText(removeBlockedFive)).toBeTruthy();
+    },
+  );
 
   it('hides the consequence when no application moves and returns focus on dismiss', async () => {
     await setup({}, withLead(0, 0));

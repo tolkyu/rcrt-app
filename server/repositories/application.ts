@@ -113,6 +113,7 @@ export async function lockReadableVacancy(
 export async function lockVacancyForTransition(
   db: DbExecutor,
   vacancyId: string,
+  strength: 'share' | 'no key update' = 'share',
 ) {
   const [row] = await db
     .select({
@@ -122,7 +123,7 @@ export async function lockVacancyForTransition(
     })
     .from(vacancy)
     .where(eq(vacancy.id, vacancyId))
-    .for('share')
+    .for(strength)
     .limit(1);
   return row ?? null;
 }
@@ -277,6 +278,7 @@ const OFFERED = {
   HR: eq(rejectionReason.offeredInForm, true),
   TEAM_LEAD: eq(rejectionReason.offeredToTeamLead, true),
   TL_INTERVIEW: inArray(rejectionReason.code, [...TL_INTERVIEW_REASON_CODES]),
+  PROBATION_FAIL: eq(rejectionReason.offeredInProbation, true),
 } as const;
 
 export function listOfferedRejectionReasons(

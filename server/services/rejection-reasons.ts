@@ -13,6 +13,7 @@ const AUDIENCE_GRANTS = {
   HR: ['application.reject.hr'],
   TEAM_LEAD: ['application.tl_decision', 'application.tl_decision.on_behalf'],
   TL_INTERVIEW: ['application.interview.reject'],
+  PROBATION_FAIL: ['probation.fail'],
 } as const satisfies Record<
   NonNullable<RejectionReasonQuery['audience']>,
   readonly PermissionCode[]

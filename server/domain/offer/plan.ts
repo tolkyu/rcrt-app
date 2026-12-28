@@ -160,6 +160,8 @@ function targetPlan(
       const { confirmedStartDate } = command;
       if (latest.term && confirmedStartDate < latest.term.letterDate)
         return refuse('before_letter_date', 'confirmedStartDate');
+      if (confirmedStartDate < today)
+        return refuse('date_in_past', 'confirmedStartDate');
       return write({
         type: 'accepted',
         offerId,

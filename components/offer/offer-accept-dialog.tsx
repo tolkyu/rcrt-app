@@ -9,7 +9,7 @@ import { ApiError } from '@/lib/api-client';
 import { OfferWarnings } from './offer-warnings';
 import { useOfferDialog, type OfferDialogProps } from './use-offer-dialog';
 
-type StartError = 'startDateRequired' | 'beforeLetterDate';
+type StartError = 'startDateRequired' | 'beforeLetterDate' | 'beforeAcceptance';
 
 export default function OfferAcceptDialog(props: OfferDialogProps) {
   const t = useTranslations('applications.offer');
@@ -34,7 +34,9 @@ export default function OfferAcceptDialog(props: OfferDialogProps) {
       refuse(
         issue.code === 'before_letter_date'
           ? 'beforeLetterDate'
-          : 'startDateRequired',
+          : issue.code === 'date_in_past'
+            ? 'beforeAcceptance'
+            : 'startDateRequired',
       );
       return true;
     },

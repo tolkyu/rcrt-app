@@ -213,7 +213,7 @@ async function expected(who: Case): Promise<DashboardKpi> {
     (select count(distinct a.candidate_id)::int ${visible} and a.stage = 'TL_INTERVIEW') as "interviews",
     (select count(distinct e.application_id)::int from app.entity_event e
       join app.application a on a.id = e.application_id join app.candidate c on c.id = a.candidate_id
-      where e.type = 'application.stage_changed' and e.payload->>'to' = 'PROBATION' and ${MONTH}
+      where e.type = 'application.stage_changed' and e.payload->>'from' = 'OFFER' and e.payload->>'to' = 'PROBATION' and ${MONTH}
         and a.deleted_at is null and ${liveCandidate} and (${who.candidate}) and (${who.application})) as "startedThisMonth"`);
   return dashboardKpiSchema.parse(row);
 }
