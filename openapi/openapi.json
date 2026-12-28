@@ -5482,6 +5482,54 @@
               "vacancyTitle": { "type": "string" },
               "source": { "type": "string", "enum": ["SYSTEM"] },
               "at": { "type": "string", "format": "date-time" },
+              "kind": { "type": "string", "enum": ["VACANCY_REOPEN"] }
+            },
+            "required": [
+              "applicationId",
+              "candidateId",
+              "candidateName",
+              "vacancyId",
+              "vacancyTitle",
+              "source",
+              "at",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "applicationId": { "type": "string", "format": "uuid" },
+              "candidateId": { "type": "string", "format": "uuid" },
+              "candidateName": { "type": ["string", "null"] },
+              "vacancyId": { "type": "string", "format": "uuid" },
+              "vacancyTitle": { "type": "string" },
+              "source": { "type": "string", "enum": ["SYSTEM"] },
+              "at": { "type": "string", "format": "date-time" },
+              "kind": { "type": "string", "enum": ["VACANCY_FILLED_CHECK"] }
+            },
+            "required": [
+              "applicationId",
+              "candidateId",
+              "candidateName",
+              "vacancyId",
+              "vacancyTitle",
+              "source",
+              "at",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "applicationId": { "type": "string", "format": "uuid" },
+              "candidateId": { "type": "string", "format": "uuid" },
+              "candidateName": { "type": ["string", "null"] },
+              "vacancyId": { "type": "string", "format": "uuid" },
+              "vacancyTitle": { "type": "string" },
+              "source": { "type": "string", "enum": ["SYSTEM"] },
+              "at": { "type": "string", "format": "date-time" },
               "kind": { "type": "string", "enum": ["ANSWER_RESCHEDULE"] },
               "overdue": { "type": "boolean" }
             },

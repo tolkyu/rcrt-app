@@ -81,6 +81,8 @@ export function toTaskItem(row: TaskRow): TaskItem {
     case 'POLYGRAPH_RESCHEDULE':
     case 'POLYGRAPH_REVIEW':
     case 'POLYGRAPH_AFTER_FAIL':
+    case 'VACANCY_REOPEN':
+    case 'VACANCY_FILLED_CHECK':
       return { ...base, at: requiredAt(row), kind: row.kind };
     case 'HAND_OVER':
       return {

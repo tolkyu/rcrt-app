@@ -217,6 +217,13 @@ describe('task OFFER_ACCEPTED_ELSEWHERE: when it is absent [ROUTE-11, D188]', ()
     },
   );
 
+  it('stays when the sibling with the accepted offer is on probation [VAC-02, ADR-030 §8]', async () => {
+    await giveOffer(pair.otherId);
+    await db.admin`update app.application set stage = 'PROBATION',
+      max_stage_reached = app.stage_rank('PROBATION') where id = ${pair.otherId}`;
+    expect(await applications('owner')).toEqual([pair.ownId]);
+  });
+
   it('ignores an accepted offer of the own application', async () => {
     await giveOffer(pair.ownId);
     expect(await applications('owner')).toEqual([]);

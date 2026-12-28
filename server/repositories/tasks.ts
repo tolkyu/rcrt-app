@@ -5,7 +5,9 @@ import {
   PROBATION_ENDING_DAYS,
   TASK_ARM_LIMIT,
   TASK_LIST_CAP,
+  VACANCY_REOPEN_DAYS,
 } from '../../lib/task-options';
+import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
 import { VACANCY_STATUSES } from '../../lib/vacancy-filters';
 import type { ApplicationTaskScopes } from '../authz/task-scope';
 import type { DbExecutor } from '../db';
@@ -72,6 +74,8 @@ const taskRowSchema = z.object({
     'PROBATION_FIRST_DAY',
     'PROBATION_ENDING',
     'PROBATION_OVERDUE',
+    'VACANCY_REOPEN',
+    'VACANCY_FILLED_CHECK',
   ]),
   application_id: z.uuid(),
   candidate_id: z.uuid(),
@@ -173,7 +177,7 @@ const hasAcceptedSibling = sql`exists (select 1 from ${application} sibling
   join ${offer} on ${offer.applicationId} = sibling.id and ${offer.status} = 'ACCEPTED'
   join ${vacancy} on ${vacancy.id} = sibling.vacancy_id and ${vacancy.deletedAt} is null
   where sibling.candidate_id = ${application.candidateId} and sibling.id <> ${application.id}
-    and sibling.stage = 'OFFER' and sibling.deleted_at is null)`;
+    and sibling.stage in ('OFFER', 'PROBATION') and sibling.deleted_at is null)`;
 
 function ownerArms(
   scopes: ApplicationTaskScopes,
@@ -510,6 +514,44 @@ function probationEndArms(
   ];
 }
 
+const BEFORE_PROBATION = ACTIVE_APPLICATION_STAGES.filter(
+  (stage) => stage !== 'PROBATION',
+);
+
+const filledVacancyJoin = (condition: SQL) =>
+  sql`join ${vacancy} on ${vacancy.id} = ${application.vacancyId}
+    and ${vacancy.status} = 'FILLED' and ${vacancy.deletedAt} is null
+    and ${condition}`;
+
+function filledVacancyArms(
+  scopes: ApplicationTaskScopes,
+  me: string,
+  dates: TaskDates,
+): SQL[] {
+  const audience = [sql`${application.ownerId} = ${me}`, scopes.oversee].filter(
+    (part) => part !== null,
+  );
+  const scope = sql`(${sql.join(audience, sql` or `)})`;
+  const firstShown = sql`(${dates.today}::date - ${VACANCY_REOPEN_DAYS - 1}::integer)`;
+  return [
+    armSql(scopes, scope, {
+      kind: 'VACANCY_REOPEN',
+      at: kyivStart(sql`${probation.actualEndDate}`),
+      joins: sql`join ${probation} on ${probation.applicationId} = ${application.id}
+        and ${probation.status} = 'FAILED'
+        and ${probation.closedAt} >= ${kyivStart(firstShown)}
+        ${filledVacancyJoin(sql`${vacancy.closedAt} <= ${probation.closedAt}`)}`,
+      where: sql`true`,
+    }),
+    armSql(scopes, scope, {
+      kind: 'VACANCY_FILLED_CHECK',
+      at: sql`${vacancy.closedAt}`,
+      joins: filledVacancyJoin(sql`true`),
+      where: inArray(application.stage, [...BEFORE_PROBATION]),
+    }),
+  ];
+}
+
 export function taskArms(
   scopes: ApplicationTaskScopes,
   me: string,
@@ -589,6 +631,7 @@ export function taskArms(
   if (offered) arms.push(offered);
   if (scopes.firstDay) arms.push(firstDayArm(scopes, scopes.firstDay, dates));
   arms.push(...probationEndArms(scopes, me, dates));
+  arms.push(...filledVacancyArms(scopes, me, dates));
   if (scopes.oversee) {
     arms.push(
       armSql(scopes, scopes.oversee, {
