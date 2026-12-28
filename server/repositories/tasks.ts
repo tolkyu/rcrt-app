@@ -336,8 +336,11 @@ const vacancyIs = (condition: SQL) =>
   sql`exists (select 1 from ${vacancy} where ${vacancy.id} = ${application.vacancyId}
     and ${vacancy.deletedAt} is null and ${condition})`;
 
-const openAttemptJoin = sql`join ${polygraph} on ${polygraph.applicationId} = ${application.id}
-  and ${polygraph.status} in ${openPolygraphStatusList}`;
+const openAttemptJoin = sql`join lateral (select ${polygraph.hrUserId},
+    ${polygraph.status}, ${polygraph.scheduledAt} from ${polygraph}
+  where ${polygraph.applicationId} = ${application.id}
+    and ${polygraph.status} in ${openPolygraphStatusList}
+  limit 1) open_attempt on true`;
 
 const latestAttemptJoin = sql`join lateral (select p.status, p.scheduled_at from ${polygraph} p
     where p.application_id = ${application.id} order by p.attempt_no desc limit 1) latest on true`;
@@ -346,7 +349,7 @@ function polygraphArm(
   scopes: ApplicationTaskScopes,
   scope: SQL,
   arm: Pick<Arm, 'kind' | 'joins' | 'where'>,
-  scheduledAt: SQL = sql`${polygraph.scheduledAt}`,
+  scheduledAt: SQL = sql`open_attempt.scheduled_at`,
 ): SQL {
   return armSql(scopes, scope, {
     ...arm,
@@ -364,13 +367,13 @@ function polygraphArms(
   const open = vacancyIs(sql`${vacancy.status} = 'OPEN'`);
   const live = vacancyIs(sql`true`);
   const mine = (status: string) =>
-    sql`${polygraph.hrUserId} = ${me} and ${polygraph.status} = ${sql.raw(`'${status}'`)}`;
+    sql`open_attempt.hr_user_id = ${me} and open_attempt.status = ${sql.raw(`'${status}'`)}`;
   if (scopes.polygraphAssign)
     arms.push(
       polygraphArm(scopes, scopes.polygraphAssign, {
         kind: 'POLYGRAPH_ASSIGN',
         joins: openAttemptJoin,
-        where: sql`${polygraph.status} = 'UNASSIGNED' and ${open}`,
+        where: sql`open_attempt.status = 'UNASSIGNED' and ${open}`,
       }),
     );
   if (scopes.polygraphSchedule)
@@ -391,8 +394,8 @@ function polygraphArms(
       polygraphArm(scopes, scopes.polygraphResult, {
         kind: 'POLYGRAPH_UPLOAD',
         joins: openAttemptJoin,
-        where: sql`${polygraph.hrUserId} = ${me} and (${polygraph.status} = 'RESULT_RETURNED'
-          or (${polygraph.status} = 'SCHEDULED' and ${polygraph.scheduledAt} <= ${instant(dates.now)}))
+        where: sql`open_attempt.hr_user_id = ${me} and (open_attempt.status = 'RESULT_RETURNED'
+          or (open_attempt.status = 'SCHEDULED' and open_attempt.scheduled_at <= ${instant(dates.now)}))
           and ${live}`,
       }),
     );
@@ -401,7 +404,7 @@ function polygraphArms(
       polygraphArm(scopes, scopes.polygraphReview, {
         kind: 'POLYGRAPH_REVIEW',
         joins: openAttemptJoin,
-        where: sql`${polygraph.status} = 'PENDING_REVIEW' and ${live}`,
+        where: sql`open_attempt.status = 'PENDING_REVIEW' and ${live}`,
       }),
       polygraphArm(
         scopes,
@@ -491,25 +494,28 @@ function probationEndArms(
   const scope = sql`(${sql.join(audience, sql` or `)})`;
   const today = sql`${dates.today}::date`;
   const end = sql`${probation.plannedEndDate}`;
-  const running = (condition: SQL) => ({
-    at: kyivStart(end),
-    joins: sql`join ${probation} on ${probation.applicationId} = ${application.id}
-      and ${probation.status} = 'ACTIVE'`,
-    where: sql`${stageIs('PROBATION')} and ${condition} and ${vacancyIs(sql`true`)}`,
-  });
+  const overdueEnd = sql`overdue_probation.planned_end_date`;
   return [
     armSql(scopes, scope, {
       kind: 'PROBATION_ENDING',
-      ...running(
-        sql`${end} between ${today} and ${today} + ${PROBATION_ENDING_DAYS}::integer`,
-      ),
+      at: kyivStart(end),
+      joins: sql`join ${probation} on ${probation.applicationId} = ${application.id}
+        and ${probation.status} = 'ACTIVE'`,
+      where: sql`${stageIs('PROBATION')}
+        and ${end} between ${today} and ${today} + ${PROBATION_ENDING_DAYS}::integer
+        and ${vacancyIs(sql`true`)}`,
       daysLeft: sql`${end} - ${today}`,
     }),
     armSql(scopes, scope, {
       kind: 'PROBATION_OVERDUE',
-      ...running(sql`${end} < ${today}`),
+      at: kyivStart(overdueEnd),
+      joins: sql`join lateral (select ${probation.plannedEndDate} from ${probation}
+        where ${probation.applicationId} = ${application.id}
+          and ${probation.status} = 'ACTIVE' limit 1) overdue_probation on true`,
+      where: sql`${stageIs('PROBATION')} and ${overdueEnd} < ${today}
+        and ${vacancyIs(sql`true`)}`,
       overdue: sql`true`,
-      order: sql`${end}, ${application.id}`,
+      order: sql`${overdueEnd}, ${application.id}`,
     }),
   ];
 }
