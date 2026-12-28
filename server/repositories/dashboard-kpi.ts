@@ -56,6 +56,7 @@ export async function readDashboardKpi(
             join ${application} on ${application.id} = ${entityEvent.applicationId}
             join ${candidate} on ${candidate.id} = ${application.candidateId}
             where ${entityEvent.type} = 'application.stage_changed'
+              and ${entityEvent.payload}->>'from' = 'OFFER'
               and ${entityEvent.payload}->>'to' = 'PROBATION'
               and ${entityEvent.occurredAt} >= ${monthStart}
               and ${entityEvent.occurredAt} < ${monthEnd}

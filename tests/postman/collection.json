@@ -96714,6 +96714,117 @@
       "event": []
     },
     {
+      "name": "Probation",
+      "description": { "content": "", "type": "text/plain" },
+      "item": [
+        {
+          "name": "Fail the probation; `PROBATION` → `PROBATION_FAILED` (PROB-04). Admin, Head HR and the Team Lead of the application up to the end date; after it only Admin with a comment (409 `PROBATION_ENDED` for others) and the end date is recorded. The place is freed; the vacancy status does not change and no routing starts. 400 `unknown_reason`, 400 `COMMENT_REQUIRED` for `OTHER` or after the end; 403 without the grant on this application; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
+          "request": {
+            "name": "Fail the probation; `PROBATION` → `PROBATION_FAILED` (PROB-04). Admin, Head HR and the Team Lead of the application up to the end date; after it only Admin with a comment (409 `PROBATION_ENDED` for others) and the end date is recorded. The place is freed; the vacancy status does not change and no routing starts. 400 `unknown_reason`, 400 `COMMENT_REQUIRED` for `OTHER` or after the end; 403 without the grant on this application; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
+            "description": {},
+            "url": {
+              "path": ["applications", ":applicationId", "probation", "fail"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "<uuid>",
+                  "key": "applicationId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [
+              {
+                "disabled": false,
+                "description": "(Required) ",
+                "key": "X-CSRF-Protection",
+                "value": "<string>"
+              },
+              {
+                "disabled": false,
+                "description": "(Required) Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+                "key": "Idempotency-Key",
+                "value": "<string>"
+              },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "method": "POST",
+            "auth": null,
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": \"<integer>\",\n  \"reasonCode\": \"<string>\",\n  \"comment\": \"<string>\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "event": [],
+          "protocolProfileBehavior": { "disableBodyPruning": true }
+        },
+        {
+          "name": "Pass the probation; `PROBATION` → `PROBATION_PASSED` (PROB-02, PROB-03). Admin, Head HR and the Team Lead of the application; works at every vacancy status. The server reads override from the dates: before day 31 (a 30-day term: before the day after the end) only Admin and Head HR may pass, with a comment; 409 `PROBATION_MIN_30_DAYS` for others, 400 `COMMENT_REQUIRED` without the comment. A late pass keeps the planned end as the end date. 403 without the grant on this application; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
+          "request": {
+            "name": "Pass the probation; `PROBATION` → `PROBATION_PASSED` (PROB-02, PROB-03). Admin, Head HR and the Team Lead of the application; works at every vacancy status. The server reads override from the dates: before day 31 (a 30-day term: before the day after the end) only Admin and Head HR may pass, with a comment; 409 `PROBATION_MIN_30_DAYS` for others, 400 `COMMENT_REQUIRED` without the comment. A late pass keeps the planned end as the end date. 403 without the grant on this application; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
+            "description": {},
+            "url": {
+              "path": ["applications", ":applicationId", "probation", "pass"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "<uuid>",
+                  "key": "applicationId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [
+              {
+                "disabled": false,
+                "description": "(Required) ",
+                "key": "X-CSRF-Protection",
+                "value": "<string>"
+              },
+              {
+                "disabled": false,
+                "description": "(Required) Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+                "key": "Idempotency-Key",
+                "value": "<string>"
+              },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "method": "POST",
+            "auth": null,
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": \"<integer>\",\n  \"comment\": \"<string>\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "event": [],
+          "protocolProfileBehavior": { "disableBodyPruning": true }
+        }
+      ],
+      "event": []
+    },
+    {
       "name": "Calendar",
       "description": { "content": "", "type": "text/plain" },
       "item": [
