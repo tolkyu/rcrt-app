@@ -128,9 +128,11 @@ Clone (VAC-05) = `vacancy.read` on source **and** `vacancy.create` in the vertic
 | `polygraph.message` (ready message to the candidate)                                                            | G   | V        | own   | V≥P | V≥P | —   | —   | D209, ADR-028                                                                    |
 | `offer.read` (offer status/terms)                                                                               | G   | V        | own   | V≥P | V≥P | sub | —   | §2.3                                                                             |
 | `offer.salary.read`                                                                                             | G   | V        | own   | V≥P | V≥P | sub | —   | §2.3 "Offer salary"                                                              |
+| `offer.file.read` (draft terms, decline comment, letter PDF, preview)                                           | G   | —        | —     | V≥P | V≥P | —   | —   | D264, ADR-029                                                                    |
 | `offer.draft`                                                                                                   | G   | —        | —     | V   | V   | —   | —   | OFFER-01                                                                         |
-| `offer.send`                                                                                                    | G   | —        | —     | V   | —   | —   | —   | OFFER-01                                                                         |
+| `offer.send` (letter, mark sent, new version over sent or accepted)                                             | G   | —        | —     | V   | —   | —   | —   | OFFER-01, D263, D267, D268                                                       |
 | `offer.outcome.record`                                                                                          | G   | —        | —     | V   | V   | —   | —   | OFFER-03                                                                         |
+| `offer.file.read` (draft terms, decline comment, letter PDF)                                                    | G   | —        | —     | V≥P | V≥P | —   | —   | Q-253, ADR-029                                                                   |
 | `application.move.probation` (confirm first day)                                                                | G   | —        | —     | V   | V   | —   | —   | PROB-01                                                                          |
 | `probation.length.set` (offer level, before start)                                                              | G   | —        | —     | V   | —   | —   | —   | PROB-02                                                                          |
 | `probation.pass` (guard: ≥ 30 days)                                                                             | G   | — ⚠      | —     | V   | —   | sub | —   | PROB-03                                                                          |
@@ -354,6 +356,7 @@ export type PermissionCode =
   | 'polygraph.message'
   | 'offer.read'
   | 'offer.salary.read'
+  | 'offer.file.read'
   | 'offer.draft'
   | 'offer.send'
   | 'offer.outcome.record'

@@ -42,7 +42,8 @@ const fieldPermissions = new Set<PermissionCode>([
 function baseRead(permission: PermissionCode): PermissionCode {
   if (permission === 'candidate.purge' || permission === 'archive.restore')
     return 'archive.deleted.read';
-  if (permission === 'polygraph.file.read') return permission;
+  if (permission === 'polygraph.file.read' || permission === 'offer.file.read')
+    return permission;
   if (permission.startsWith('bonus.payout_report.'))
     return 'bonus.payout_report.read';
   if (permission.startsWith('bonus.')) return 'bonus.read';
