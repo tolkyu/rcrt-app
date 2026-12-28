@@ -398,22 +398,6 @@ describe('new version [OFFER-04]', () => {
     ]);
   });
 
-  it.each(['SENT', 'ACCEPTED'] as const)(
-    'refuses to replace a %s version',
-    async (state) => {
-      await seedOffer(state);
-      await expect(create(users.headHr)).rejects.toBeInstanceOf(
-        InvalidTransitionError,
-      );
-      await expect(create(users.admin)).rejects.toBeInstanceOf(
-        InvalidTransitionError,
-      );
-      await expect(create(users.hr)).rejects.toBeInstanceOf(ForbiddenError);
-      expect((await offers()).map((row) => row.status)).toEqual([state]);
-      expect(await events()).toEqual([]);
-    },
-  );
-
   it('refuses while a draft exists', async () => {
     await seedOffer('DRAFT');
     await expect(create(users.headHr)).rejects.toBeInstanceOf(

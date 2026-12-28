@@ -13,11 +13,7 @@ import type {
 import { can } from '../authz/can';
 import type { RequestContext } from '../context/request-context';
 import type { OfferFacts, OfferTerms } from '../domain/offer/model';
-import {
-  offerPlan,
-  type OfferCommand,
-  type OfferPlan,
-} from '../domain/offer/plan';
+import type { OfferCommand } from '../domain/offer/plan';
 import { OFFER_PERMISSIONS, versionAction } from '../domain/offer/rules';
 import { salaryOutsideRange } from '../domain/offer/salary';
 import type { OfferWrite } from '../domain/offer/writes';
@@ -30,19 +26,18 @@ import { findUnprintableCharacters } from '../integrations/pdf/font-coverage';
 import {
   expireOffer,
   insertOfferVersion,
-  lockOfferVersions,
+  supersedeOffers,
   updateOfferDraft,
-  type LockedOfferVersion,
   type OfferTermsValues,
 } from '../repositories/offer';
-import { readOfferTerms } from '../repositories/offer-expiry';
 import { findOfferVacancyDefaults } from '../repositories/offer-vacancy';
 import { applicationRefOf } from './application-transition';
+import { assertOfferApplied, type OfferRecord } from './shared/offer-record';
 import {
-  assertOfferApplied,
-  offerRefusalError,
-  recordOfferWrite,
-} from './shared/offer-record';
+  lockLatestOffer,
+  offerChange,
+  plannedWrites,
+} from './shared/offer-write';
 import {
   writeApplicationRecord,
   type ApplicationRecordStep,
@@ -56,11 +51,7 @@ type AppliedWrite =
       readonly terms: OfferTerms;
       readonly fields: readonly string[];
     }
-  | {
-      readonly type: 'expired';
-      readonly offerId: string;
-      readonly versionNo: number;
-    };
+  | Extract<OfferRecord, { type: 'expired' | 'superseded' }>;
 
 const TERM_FIELDS: Record<keyof OfferTerms, string> = {
   amountMinor: 'salary_amount',
@@ -123,50 +114,6 @@ const valuesOf = (terms: OfferTerms): OfferTermsValues => ({
   additionalTerms: terms.additionalTerms,
 });
 
-async function latestFacts(
-  step: ApplicationRecordStep,
-  row: LockedOfferVersion,
-): Promise<OfferFacts> {
-  const terms = await readOfferTerms(step.tx, row.id);
-  if (!terms) throw new InvalidTransitionError('INVALID_TRANSITION');
-  const { id, versionNo, status, letterDate, validThrough, validUntil } = row;
-  return {
-    id,
-    versionNo,
-    status,
-    terms,
-    term:
-      letterDate && validThrough && validUntil
-        ? { letterDate, validThrough, validUntil }
-        : null,
-    sentAt: row.sentAt,
-  };
-}
-
-function plannedWrites(
-  step: ApplicationRecordStep,
-  latest: OfferFacts | null,
-  command: OfferCommand,
-): readonly OfferWrite[] {
-  const planned: OfferPlan = offerPlan(
-    latest ? [latest] : [],
-    command,
-    {
-      stage: step.locked.stage,
-      vacancyStatus: step.vacancy.status,
-      vacancyDeleted: step.vacancy.deleted,
-      verticalHasHeadHr: false,
-    },
-    step.at.clock,
-  );
-  if (planned.ok) return planned.writes;
-  const { code, field } = planned;
-  throw offerRefusalError(
-    code,
-    field && field !== 'terms' ? `body.terms.${field}` : 'body.terms',
-  );
-}
-
 async function applyWrite(
   step: ApplicationRecordStep,
   latest: OfferFacts | null,
@@ -212,6 +159,23 @@ async function applyWrite(
         versionNo: latest!.versionNo,
       };
     }
+    case 'superseded': {
+      const { offerId, cause, comment } = write;
+      assertOfferApplied(
+        (await supersedeOffers(
+          tx,
+          [offerId],
+          { cause, by: step.authors.auth.userId, comment },
+          now,
+        )) === 1,
+      );
+      return {
+        type: 'superseded',
+        offerId,
+        versionNo: latest!.versionNo,
+        wasSent: latest!.sentAt !== null,
+      };
+    }
     default:
       throw new Error(`UNEXPECTED_OFFER_DRAFT_WRITE ${write.type}`);
   }
@@ -226,28 +190,20 @@ async function changeOf(
   const applied: AppliedWrite[] = [];
   for (const write of plannedWrites(step, latest, command))
     applied.push(await applyWrite(step, latest, write));
-  return {
-    to: step.locked.stage,
-    columns: {},
-    changeKind: 'offer_changed' as const,
-    record: async () => {
-      for (const write of applied)
-        await recordOfferWrite(
-          step.tx,
-          step.at,
-          step.locked,
-          write.type === 'expired'
-            ? write
-            : {
-                type: write.type,
-                offerId: write.offerId,
-                versionNo: write.versionNo,
-                salaryOutsideRange: salaryOutsideRange(write.terms, range),
-                fields: write.fields,
-              },
-        );
-    },
-  };
+  return offerChange(
+    step,
+    applied.map((write) =>
+      'terms' in write
+        ? {
+            type: write.type,
+            offerId: write.offerId,
+            versionNo: write.versionNo,
+            salaryOutsideRange: salaryOutsideRange(write.terms, range),
+            fields: write.fields,
+          }
+        : write,
+    ),
+  );
 }
 
 export const createOfferVersion = (
@@ -261,20 +217,17 @@ export const createOfferVersion = (
     permissions: ['offer.draft'],
     body,
     write: async (step) => {
-      const [row] = await lockOfferVersions(step.tx, step.locked.id);
-      const latest = row ? await latestFacts(step, row) : null;
+      const latest = await lockLatestOffer(step);
       const action = versionAction(latest ? [latest] : [], step.now);
-      if (action === 'REPLACE_SENT' || action === 'REPLACE_ACCEPTED') {
-        if (
-          !can(
-            step.authors.auth,
-            OFFER_PERMISSIONS[action],
-            applicationRefOf(step.locked),
-          )
+      if (
+        action &&
+        !can(
+          step.authors.auth,
+          OFFER_PERMISSIONS[action],
+          applicationRefOf(step.locked),
         )
-          throw new ForbiddenError();
-        throw new InvalidTransitionError('INVALID_TRANSITION');
-      }
+      )
+        throw new ForbiddenError();
       const vacancy = await findOfferVacancyDefaults(
         step.tx,
         step.locked.vacancyId,
@@ -289,7 +242,11 @@ export const createOfferVersion = (
       return changeOf(
         step,
         latest,
-        { type: 'createVersion', ...(terms ? { terms } : {}) },
+        {
+          type: 'createVersion',
+          ...(terms ? { terms } : {}),
+          ...(body.comment ? { comment: body.comment } : {}),
+        },
         vacancy,
       );
     },
@@ -306,9 +263,8 @@ export const editOfferDraft = (
     permissions: ['offer.draft'],
     body,
     write: async (step) => {
-      const [row] = await lockOfferVersions(step.tx, step.locked.id);
-      if (!row) throw new InvalidTransitionError('INVALID_TRANSITION');
-      const latest = await latestFacts(step, row);
+      const latest = await lockLatestOffer(step);
+      if (!latest) throw new InvalidTransitionError('INVALID_TRANSITION');
       const vacancy = await findOfferVacancyDefaults(
         step.tx,
         step.locked.vacancyId,
