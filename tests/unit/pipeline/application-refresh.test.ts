@@ -11,6 +11,7 @@ it('invalidates the tasks, the application lists and the application details', (
   refreshApplicationCaches(client, 'candidate', 'vacancy');
   for (const queryKey of [
     queryKeys.tasksMe(),
+    queryKeys.positionsAll(),
     queryKeys.applicationsAll(),
     queryKeys.applicationAll(),
     queryKeys.calendarAll(),

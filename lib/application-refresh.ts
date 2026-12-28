@@ -20,6 +20,7 @@ export function refreshApplicationCaches(
       { queryKey: queryKeys.vacancy(vacancyId), exact: true },
     ]),
     { queryKey: queryKeys.vacanciesAll() },
+    { queryKey: queryKeys.positionsAll() },
     { queryKey: queryKeys.dashboardKpi() },
     { queryKey: queryKeys.globalSearchAll() },
     { queryKey: queryKeys.applicationsAll() },
