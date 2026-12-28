@@ -2,15 +2,14 @@
 
 > Earlier checkpoints: [archive](archive/handoff-log.md). Verify GitHub before continuing.
 
-## Checkpoint - 2026-12-28 (3.5 started, wave 1 in work)
+## Checkpoint - 2026-12-28, 22:40 (part 3.6 closing)
 
-- Claude coordinates; Codex is stopped. Agents: Sonnet, effort medium. Only Claude edits this file.
-- Merged: PR 90 to 161. Part 3.4 (polygraph) is on `main`; parts 3.1b, 3.3 and 3.4 close with the PR of `tolkyu/p34-closing`.
-- Next free decision number: D278. Next free capture number: 428.
-- Demo data for the polygraph: `pnpm db:seed:polygraph` (optional, local only). Demo clicks: closing entry in [PROGRESS](PROGRESS.md).
-- Owner gallery: `D:/orca/recruiting-app/phase-3-gallery/index.html` (copy of `screenshots/phase-3` on `main`).
-
-**Part 3.5 (offer).** [ADR-029](adr/029-offer-phase-3-5.md) accepted (D263 to D275); stories: [phase-3-5](stories/phase-3-5.md). Wave 1 in work on branches `tolkyu/p35-*`: E0, A0, D0, K0, P0. Decisions and ADR: branch `tolkyu/p35-adr`. UI texts approved (D276); letter inputs complete (D277).
+- Claude coordinates; the owner keeps Codex on pause until part 3.6 is closed. Agents: Sonnet, effort medium. Only Claude edits this file.
+- Merged: PR 90 to 173. The last PR of part 3.6 is `tolkyu/p36-s16-final` (tasks, D295, demo people, E2E, captures 449 to 469).
+- Next: merge it on green CI, then the phase 3 report to the owner. Phase 4 starts only after the owner's «go».
+- Next free: decision D296, question Q-275, capture 470.
+- Demo clicks and deployment notes: closing entries in [PROGRESS](PROGRESS.md). Design: [ADR-030](adr/030-probation-phase-3-6.md); stories: [phase-3-6](stories/phase-3-6.md).
+- Checkouts in use: `p36-claude-s16`, `p36-claude-w3`. `p3-s11-pr` holds the shared `node_modules`: never delete it.
 
 **Left over**
 

@@ -32,14 +32,13 @@ Known limits and gaps:
 
 - E2E does not cover: «Завершити з винятком» submit, late confirmation submit, a shorter length, vacancy fill and reopen, Team Lead takeover, history rows.
 - The board lets the user drag to «Випробування» when the vacancy is on hold or cancelled, then shows the general refusal text.
-- A correction date before the application was created shows the general «Вкажіть коректну дату».
 - The demo people start on the day they accepted the offer, so «Виправити дату початку» is not offered to them.
 
 ## 2026-12-28 — Wave 3 CI contract follow-up [PROB-01, PROB-06]
 
 - Offer acceptance on the confirmed first day now expects the HR and Head HR task `PROBATION_FIRST_DAY` instead of an empty task list.
 - Checked: 117 offer-outcome and probation-task integration cases, 38 task unit cases, TypeScript, focused ESLint and formatting.
-- Pending: the Head HR task query still needs a stable plan within the unchanged 40 ms budget; the direct-join candidate and an inconclusive temporary index experiment were not retained.
+- The Head HR task query is within the unchanged 40 ms budget: the vertical is compared on the joined candidate row (PR 173).
 
 ## 2026-12-28 — Probation (3.6), wave 3: screens, tasks, history [PROB-01..07, D282-D293]
 
