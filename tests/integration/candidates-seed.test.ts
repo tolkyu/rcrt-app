@@ -173,11 +173,13 @@ describe('candidate demo seed [STORY-SEED-3, D138]', () => {
       join app.application a on a.id = p.application_id
       where not exists (select 1 from app.entity_event e where e.application_id = p.application_id
           and e.type = 'probation.started' and e.payload->>'probationId' = p.id::text
+          and e.subject_type = 'probation' and e.subject_id = p.id::text
           and e.payload->>'startDate' = p.start_date::text
           and e.payload->>'plannedEndDate' = p.planned_end_date::text)
         or (p.status <> 'ACTIVE') <> exists (select 1 from app.entity_event e
           where e.application_id = p.application_id
             and e.type = 'probation.' || lower(p.status)
+            and e.subject_type = 'probation' and e.subject_id = p.id::text
             and e.occurred_at = p.closed_at
             and e.payload->>'actualEndDate' = p.actual_end_date::text)
         or p.fail_reason_code is distinct from (select e.payload->>'reasonCode'

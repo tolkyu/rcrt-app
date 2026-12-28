@@ -952,8 +952,8 @@ export async function insertSeedCandidates(
           vacancyId: vacancy.id,
           candidateId: id,
           applicationId,
-          subjectType: 'application',
-          subjectId: applicationId,
+          subjectType: 'probation',
+          subjectId: probationId,
         };
         probationRecords.push([
           {
