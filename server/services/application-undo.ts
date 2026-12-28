@@ -96,7 +96,7 @@ export const undoApplicationClose = (
     columns: ({ locked, vacancy, to, now }) => {
       const today = kyivDate(now);
       const declined = locked.tlRejectedAt !== null;
-      const toTeamLead = hasTeamLead(to);
+      const followsTeamLead = hasTeamLead(to) || to === 'OFFER';
       return {
         closedFromStage: null,
         closedAt: null,
@@ -109,7 +109,7 @@ export const undoApplicationClose = (
         ...(declined && locked.closedFromStage === 'SUBMITTED_TO_TL'
           ? { tlDecidedAt: null, tlDecidedBy: null, tlDecidedFor: null }
           : {}),
-        ...(toTeamLead ? { teamLeadId: vacancy.teamLeadId } : {}),
+        ...(followsTeamLead ? { teamLeadId: vacancy.teamLeadId } : {}),
         ...(to === 'SUBMITTED_TO_TL' && locked.tlDecision === 'PENDING'
           ? {
               tlRemindOn: addWorkingDays(today, TL_REMIND_WORKING_DAYS),
