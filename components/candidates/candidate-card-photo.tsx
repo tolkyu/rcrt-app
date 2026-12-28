@@ -1,7 +1,6 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import Image from 'next/image';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Avatar } from '@/components/ui/avatar';
 import { LoadBoundary } from '@/components/ui/load-boundary';
@@ -32,13 +31,14 @@ function PhotoImage({
   const url = minted.data?.url;
   if (!url || url === broken) return null;
   return (
-    <Image
+    <img
       data-testid="candidate-photo"
       src={url}
       alt=""
       width={80}
       height={80}
-      unoptimized
+      loading="lazy"
+      decoding="async"
       referrerPolicy="no-referrer"
       onError={() => setBroken(url)}
       className="absolute inset-0 size-full rounded-full object-cover"

@@ -26,6 +26,14 @@
 | Марко Лук’яненко  | Passed, stage «Офер», PDF                     | `hr@demo` or `head.hr@demo`                       |
 | Поліна Мартиненко | Cancelled: withdrawn with a scheduled session | `recruiter1.gambling@demo` or `hr@demo`           |
 
+## 2026-12-28 Bundle room, step 1 [PERF-04]
+
+- Candidate photo uses a native `img` with the same attributes; `next/image` (about 5 kB) left the card. ESLint rule is off for that one file.
+- On-click code moved to lazy chunks: edit send and reload (`lib/vacancy-edit-run.ts`), create send (`lib/vacancy-form-submit.ts`), board action read and dialogs (`board-action-dialog.tsx`), live-update feed (`lib/realtime-feed.ts`, retry after 30 s if the chunk fails).
+- Vacancy numeric limits moved to `lib/vacancy-limits.ts`, so the form pages do not carry the option lists.
+- Local initial JS (kB gzip): card 178.91, edit 183.69, new 183.67, candidate edit 178.77, candidate new 178.01, vacancies 177.30, board 177.01. No limit changed.
+- Gap: edit and new have about 1.1 kB of room in CI, not the 3 kB target.
+
 ## 2026-12-27 — U3 cancellation text on the board [POLY-02, D244]
 
 - Board: after reject, withdraw or move back (menu and drag) of a future session, the actor gets «Повідомте кандидата» in a dialog, with «Скопіювати» and «Відкрити Telegram». This closes the U1 board gap. All new logic except the small queue hook is in a lazy chunk; no server change. Interviews on the board are unchanged.
