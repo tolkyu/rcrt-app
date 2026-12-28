@@ -1,37 +1,58 @@
 import type { ApplicationDto } from '../../lib/schemas/application';
 import type { UndoProbationInput } from '../../lib/schemas/probation-correct';
 import { writeAudit } from '../audit';
+import type { VerticalId } from '../authz/types';
 import type { RequestContext } from '../context/request-context';
 import { appendEvent } from '../events';
 import { ConflictError } from '../http/errors';
+import { uuidOf } from '../http/params';
 import { findActiveInGroup } from '../repositories/application';
 import { headHrOfVertical } from '../repositories/event-addressees';
-import { lockProbation, reopenProbation } from '../repositories/probation';
+import {
+  findVacancyTeamLeadId,
+  lockProbation,
+  reopenProbation,
+} from '../repositories/probation';
 import { addressees } from './shared/addressees';
 import { writeApplicationRecord } from './shared/application-record-write';
 import { plannedProbationWrite } from './shared/probation-step';
 import { fillIfFull } from './shared/vacancy-fill';
 
-export const undoProbation = (
+export async function undoProbation(
   ctx: RequestContext,
   applicationId: string,
   body: UndoProbationInput,
   rawKey: string,
-): Promise<ApplicationDto> =>
-  writeApplicationRecord(ctx, applicationId, rawKey, {
+): Promise<ApplicationDto> {
+  const id = uuidOf(applicationId);
+  const leadId = id ? await findVacancyTeamLeadId(ctx.db, id) : null;
+  return writeApplicationRecord(ctx, applicationId, rawKey, {
     operation: 'probation.undo',
+    otherUserIds: leadId ? [leadId] : [],
     permissions: ['probation.undo'],
     vacancyLock: 'no key update',
     body,
     write: async (step) => {
       const { tx, at, now, locked, vacancy, subjectRefs } = step;
       const actorId = step.authors.auth.userId;
+      const { teamLeadId } = vacancy;
+      if (teamLeadId && teamLeadId !== leadId)
+        throw new ConflictError('STALE_STATE');
+      const eligible =
+        teamLeadId !== null &&
+        step.authors.isEligibleTeamLead(
+          teamLeadId,
+          locked.verticalId as VerticalId,
+        );
       const current = await lockProbation(tx, locked.id);
       const inGroup = locked.positionId
         ? await findActiveInGroup(tx, locked.candidateId, locked.positionId)
         : null;
       const { comment } = plannedProbationWrite(
-        step,
+        {
+          ...step,
+          vacancy: eligible ? vacancy : { ...vacancy, teamLeadId: null },
+        },
         current,
         { type: 'undo', comment: body.comment },
         { activeInGroup: inGroup !== null },
@@ -39,7 +60,6 @@ export const undoProbation = (
       if (!current || current.status === 'ACTIVE' || !current.actualEndDate)
         throw new Error('UNEXPECTED_PROBATION_WRITE undo');
       const { status: previousStatus, actualEndDate } = current;
-      const { teamLeadId } = vacancy;
       return {
         to: 'PROBATION',
         columns: {
@@ -105,3 +125,4 @@ export const undoProbation = (
       };
     },
   });
+}

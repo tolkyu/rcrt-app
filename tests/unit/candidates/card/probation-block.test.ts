@@ -55,7 +55,10 @@ describe('probation block states [PROB-07]', () => {
       [copy.actions.confirmFirstDay, copy.actions.noShow],
     ],
     [['noShow'], [copy.actions.noShow]],
-    [['correct', 'undo'], []],
+    [
+      ['correct', 'undo'],
+      [copy.actions.correct, copy.actions.undo],
+    ],
     [['pass'], [copy.actions.pass]],
     [
       ['pass', 'fail'],
@@ -63,11 +66,21 @@ describe('probation block states [PROB-07]', () => {
     ],
     [
       ['pass', 'fail', 'correct', 'undo'],
-      [copy.actions.pass, copy.actions.fail],
+      [
+        copy.actions.pass,
+        copy.actions.fail,
+        copy.actions.correct,
+        copy.actions.undo,
+      ],
     ],
     [
       ['confirmFirstDay', 'noShow', 'correct', 'undo'],
-      [copy.actions.confirmFirstDay, copy.actions.noShow],
+      [
+        copy.actions.confirmFirstDay,
+        copy.actions.noShow,
+        copy.actions.correct,
+        copy.actions.undo,
+      ],
     ],
   ] as const)('offers exactly the actions %j', async (names, labels) => {
     mount({ data: view({ actions: names.map(action) }) });

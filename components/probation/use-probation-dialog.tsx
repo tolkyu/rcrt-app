@@ -47,7 +47,15 @@ function ProbationError({
     return t('errors.ended', { date: day(probation.plannedEndDate) });
   if (probation && refusal.code === 'PROBATION_MIN_30_DAYS')
     return t('availableFrom', { date: day(ownPassFrom(probation)) });
-  return <PipelineError failure={refusal.failure} />;
+  if (refusal.code === 'UNDO_WINDOW_EXPIRED') return t('errors.undoExpired');
+  if (refusal.code === 'ACTIVE_APPLICATION_IN_GROUP')
+    return t('errors.undoInGroup');
+  return (
+    <PipelineError
+      failure={refusal.failure}
+      undo={refusal.code === 'VACANCY_HAS_NO_TEAM_LEAD'}
+    />
+  );
 }
 
 export function useProbationDialog(

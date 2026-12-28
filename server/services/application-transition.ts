@@ -240,7 +240,9 @@ export async function applyTransition<
       locked.vacancyId !== refs.vacancyId
     )
       throw new ConflictError('STALE_STATE');
-    if (!locked.canWrite) throw new ForbiddenError();
+    const stale = locked.version !== definition.body.expectedVersion;
+    if (!locked.canWrite)
+      throw stale ? new ConflictError('STALE_STATE') : new ForbiddenError();
     const now = ctx.clock.now();
     const judgedAt = definition.action === 'UNDO_REJECT' ? requested : now;
     const grants =
@@ -279,7 +281,11 @@ export async function applyTransition<
       },
       definition.body.expectedVersion,
     );
-    if (!planned.ok) refuse(planned.code, definition.pastTimePath);
+    if (!planned.ok)
+      refuse(
+        stale && planned.code === 'FORBIDDEN' ? 'STALE_STATE' : planned.code,
+        definition.pastTimePath,
+      );
     const to = planned.to;
     const step: TransitionStep<P> = {
       locked,
