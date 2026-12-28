@@ -128,9 +128,12 @@ export function useBoardActions(
 
   const load = useCallback<OpenBoardAction>(
     async (opening, wanted = () => true) => {
-      const detail = await (
-        await loadOrReload(loadActionDialog)
-      ).readBoardOpening(client, opening, {
+      const actions = await loadOrReload(loadActionDialog).catch(() => null);
+      if (!actions) {
+        if (alive.current && wanted()) toast.error(t('error.loadFailed'));
+        return false;
+      }
+      const detail = await actions.readBoardOpening(client, opening, {
         t,
         tBoard,
         refresh,
