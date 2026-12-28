@@ -264,7 +264,7 @@ describe('read-only stepper [CAND-04-2, HIST-02]', () => {
       application(FIRST, {
         stage: 'PROBATION',
         reachedStage: 'PROBATION',
-        probation: { day: 47, length: 30, daysLeft: -17, phase: 'OVERDUE' },
+        probation: { day: 47, length: 30, daysLeft: 0, phase: 'OVERDUE' },
       }),
     );
     expect(
