@@ -212,7 +212,14 @@ describe('read-only stepper [CAND-04-2, HIST-02]', () => {
           stage,
           reachedStage: stage,
           ...(stage === 'PROBATION'
-            ? { probation: { day: 35, length: 90, daysLeft: 55 } }
+            ? {
+                probation: {
+                  day: 35,
+                  length: 90,
+                  daysLeft: 55,
+                  phase: 'RUNNING',
+                },
+              }
             : {}),
         }),
       );
@@ -238,7 +245,7 @@ describe('read-only stepper [CAND-04-2, HIST-02]', () => {
       application(FIRST, {
         stage: 'PROBATION',
         reachedStage: 'PROBATION',
-        probation: { day: 35, length: 90, daysLeft: 55 },
+        probation: { day: 35, length: 90, daysLeft: 55, phase: 'RUNNING' },
       }),
     );
     expect(screen.getAllByText('День 35 з 90')).toHaveLength(2);
@@ -262,7 +269,7 @@ describe('read-only stepper [CAND-04-2, HIST-02]', () => {
       application(FIRST, {
         stage: 'PROBATION_FAILED',
         reachedStage: 'PROBATION',
-        probation: { day: 35, length: 90, daysLeft: 55 },
+        probation: { day: 35, length: 90, daysLeft: 55, phase: 'RUNNING' },
       }),
     );
     expect(failed.textContent).not.toContain('День');
@@ -337,7 +344,14 @@ describe('read-only stepper [CAND-04-2, HIST-02]', () => {
           stage,
           reachedStage: stage === 'REJECTED' ? 'OFFER' : stage,
           ...(stage === 'PROBATION'
-            ? { probation: { day: 35, length: 90, daysLeft: 55 } }
+            ? {
+                probation: {
+                  day: 35,
+                  length: 90,
+                  daysLeft: 55,
+                  phase: 'RUNNING',
+                },
+              }
             : {}),
         }),
       );

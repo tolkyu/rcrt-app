@@ -48,7 +48,7 @@ const item = vacancyApplicationItemSchema.parse({
     isActive: false,
   },
   lastActivityAt: '2026-12-12T22:30:00.000Z',
-  probation: { day: 20, length: 90, daysLeft: 70 },
+  probation: { day: 20, length: 90, daysLeft: 70, phase: 'RUNNING' },
 });
 const row = (value: VacancyApplicationItem = item) =>
   createElement(

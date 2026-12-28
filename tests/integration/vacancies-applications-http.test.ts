@@ -17,6 +17,7 @@ import type { IdentityVerifier } from '../../server/context/identity';
 import * as schema from '../../server/db/schema';
 import { problemSchema, buildOpenApiDocument } from '../../server/http/openapi';
 import { logger } from '../../server/observability/logger';
+import { insertProbations } from '../../server/repositories/probation';
 import { recountStageCounts } from '../../server/repositories/vacancy-stage-count';
 import { FakeAuthServer, TEST_APP_URL } from '../support/auth-fakes';
 import {
@@ -100,6 +101,16 @@ async function add(
     lastActivityAt: now,
   });
   rows.set(label, id);
+  if (stage === 'PROBATION')
+    await insertProbations(writer, [
+      {
+        id: randomUUID(),
+        applicationId: id,
+        startDate: '2026-11-08',
+        probationDays: 90,
+        createdBy: world.users[owner],
+      },
+    ]);
   return id;
 }
 beforeAll(async () => {

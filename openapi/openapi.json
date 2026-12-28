@@ -928,9 +928,14 @@
             "properties": {
               "day": { "type": "integer", "exclusiveMinimum": 0 },
               "length": { "type": "integer", "exclusiveMinimum": 0 },
-              "daysLeft": { "type": "integer", "minimum": 0 }
+              "daysLeft": { "type": "integer", "minimum": 0 },
+              "phase": {
+                "type": "string",
+                "enum": ["RUNNING", "LAST_DAY", "OVERDUE"]
+              }
             },
-            "required": ["day", "length", "daysLeft"],
+            "required": ["day", "length", "daysLeft", "phase"],
+            "additionalProperties": false,
             "description": "Only at PROBATION."
           },
           "candidateId": { "type": "string", "format": "uuid" },
@@ -1460,6 +1465,20 @@
           }
         },
         "required": ["expectedVersion"],
+        "additionalProperties": false
+      },
+      "ProbationProgress": {
+        "type": "object",
+        "properties": {
+          "day": { "type": "integer", "exclusiveMinimum": 0 },
+          "length": { "type": "integer", "exclusiveMinimum": 0 },
+          "daysLeft": { "type": "integer", "minimum": 0 },
+          "phase": {
+            "type": "string",
+            "enum": ["RUNNING", "LAST_DAY", "OVERDUE"]
+          }
+        },
+        "required": ["day", "length", "daysLeft", "phase"],
         "additionalProperties": false
       },
       "ReassignApplicationOwners": {
@@ -2585,9 +2604,14 @@
             "properties": {
               "day": { "type": "integer", "exclusiveMinimum": 0 },
               "length": { "type": "integer", "exclusiveMinimum": 0 },
-              "daysLeft": { "type": "integer", "minimum": 0 }
+              "daysLeft": { "type": "integer", "minimum": 0 },
+              "phase": {
+                "type": "string",
+                "enum": ["RUNNING", "LAST_DAY", "OVERDUE"]
+              }
             },
-            "required": ["day", "length", "daysLeft"],
+            "required": ["day", "length", "daysLeft", "phase"],
+            "additionalProperties": false,
             "description": "Only at PROBATION."
           }
         },
@@ -4127,9 +4151,14 @@
             "properties": {
               "day": { "type": "integer", "exclusiveMinimum": 0 },
               "length": { "type": "integer", "exclusiveMinimum": 0 },
-              "daysLeft": { "type": "integer", "minimum": 0 }
+              "daysLeft": { "type": "integer", "minimum": 0 },
+              "phase": {
+                "type": "string",
+                "enum": ["RUNNING", "LAST_DAY", "OVERDUE"]
+              }
             },
-            "required": ["day", "length", "daysLeft"],
+            "required": ["day", "length", "daysLeft", "phase"],
+            "additionalProperties": false,
             "description": "Only for an application at PROBATION that the caller may open."
           }
         },
@@ -6310,9 +6339,13 @@
             "properties": {
               "day": { "type": "integer", "exclusiveMinimum": 0 },
               "length": { "type": "integer", "exclusiveMinimum": 0 },
-              "daysLeft": { "type": "integer", "minimum": 0 }
+              "daysLeft": { "type": "integer", "minimum": 0 },
+              "phase": {
+                "type": "string",
+                "enum": ["RUNNING", "LAST_DAY", "OVERDUE"]
+              }
             },
-            "required": ["day", "length", "daysLeft"],
+            "required": ["day", "length", "daysLeft", "phase"],
             "additionalProperties": false,
             "description": "Only for an application at PROBATION."
           }
@@ -16227,6 +16260,9 @@
                               "required": ["action", "to", "onBehalf"],
                               "additionalProperties": false
                             }
+                          },
+                          "probation": {
+                            "$ref": "#/components/schemas/ProbationProgress"
                           }
                         },
                         "required": [
@@ -16571,6 +16607,9 @@
                                     "required": ["action", "to", "onBehalf"],
                                     "additionalProperties": false
                                   }
+                                },
+                                "probation": {
+                                  "$ref": "#/components/schemas/ProbationProgress"
                                 }
                               },
                               "required": [

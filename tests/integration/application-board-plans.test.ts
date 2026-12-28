@@ -114,10 +114,14 @@ for (const size of [10000, 50000]) {
         expect(encoded).not.toMatch(
           /"Node Type": "Seq Scan",[^{}]*"Relation Name": "offer"/u,
         );
+        expect(encoded).not.toMatch(
+          /"Node Type": "Seq Scan",[^{}]*"Relation Name": "probation"/u,
+        );
         for (const index of [
           ...expectedIndexes[mine ? 'RECRUITER' : role],
           'interview_application_idx',
           'offer_application_version_uq',
+          'probation_application_uq',
           'app_user_pkey',
         ])
           expect(encoded).toContain(`"Index Name": "${index}"`);

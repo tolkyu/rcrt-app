@@ -11,6 +11,7 @@ import {
   entityEvent,
   entityEventPii,
   interview,
+  probation,
   vacancy,
 } from '../db/schema';
 import { SCREENING_DATA_EVENT_TYPES } from '../events';
@@ -19,6 +20,7 @@ import { SYSTEM_CLOSE_REASONS } from './application-undo';
 import { cardInterviewColumn } from './candidate-card-interview';
 import { cardOfferColumn } from './offer-read';
 import { cardPolygraphColumn } from './polygraph-read';
+import { probationPeriodColumns } from './probation-period';
 
 export const CARD_APPLICATIONS_MAX = 100;
 
@@ -55,7 +57,7 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
       lastActivityAt: application.lastActivityAt,
       routedFromApplicationId: application.routedFromApplicationId,
       reactivatedFromApplicationId: application.reactivatedFromApplicationId,
-      probationDays: vacancy.probationDays,
+      probation: probationPeriodColumns,
       vacancy: {
         id: vacancy.id,
         publicNo: vacancy.publicNo,
@@ -128,6 +130,7 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
     .from(application)
     .innerJoin(vacancy, eq(vacancy.id, application.vacancyId))
     .innerJoin(owner, eq(owner.id, application.ownerId))
+    .leftJoin(probation, eq(probation.applicationId, application.id))
     .leftJoin(
       teamLead,
       eq(

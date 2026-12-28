@@ -381,6 +381,7 @@ describe('candidate list: role-shaped rows [B-2, D52, D64, N-12]', () => {
           day: 35,
           length: vacancy!.probation_days,
           daysLeft: (vacancy!.probation_days as number) - 35,
+          phase: 'RUNNING',
         },
       }),
     ]);

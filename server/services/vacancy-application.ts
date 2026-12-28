@@ -14,7 +14,7 @@ import {
 import { findVisibleVacancyOrThrow } from '../authz/vacancy-scope';
 import { rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
-import { stageEntryProgress } from '../domain/probation/stage-entry';
+import { runningProbation } from '../domain/probation/period';
 import { NotFoundError, ValidationError } from '../http/errors';
 import { uuidOf } from '../http/params';
 import { findVacancyHead } from '../repositories/vacancy';
@@ -68,7 +68,6 @@ export async function getVacancyStageCounts(
 
 function present(
   ctx: RequestContext,
-  probationDays: number,
   row: VacancyApplicationRow,
 ): VacancyApplicationPage['items'][number] {
   return {
@@ -77,14 +76,7 @@ function present(
     stage: row.stage,
     owner: row.owner,
     lastActivityAt: row.lastActivityAt.toISOString(),
-    ...(row.stage === 'PROBATION'
-      ? {
-          probation: stageEntryProgress(
-            { startedAt: row.stageEnteredAt, lengthDays: probationDays },
-            ctx.clock,
-          ),
-        }
-      : {}),
+    ...runningProbation(row.stage, row.probation, ctx.clock),
   };
 }
 
@@ -112,7 +104,7 @@ export async function listVacancyApplicationPage(
   const page = rows.slice(0, VACANCY_APPLICATION_PAGE_SIZE);
   const last = page.at(-1);
   return {
-    items: page.map((row) => present(ctx, vacancy.probationDays, row)),
+    items: page.map((row) => present(ctx, row)),
     nextCursor:
       rows.length > VACANCY_APPLICATION_PAGE_SIZE && last
         ? sealApplicationCursor(

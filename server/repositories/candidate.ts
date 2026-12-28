@@ -26,7 +26,14 @@ import type {
 } from '../authz/candidate-scope';
 import type { DbExecutor } from '../db';
 import { pgErrorInfo } from '../db/errors';
-import { appUser, application, candidate, vacancy } from '../db/schema';
+import {
+  appUser,
+  application,
+  candidate,
+  probation,
+  vacancy,
+} from '../db/schema';
+import { probationPeriodJson, probationPeriodSchema } from './probation-period';
 import { trigramSchemaOf } from './trigram-schema';
 
 const participantSchema = z.object({
@@ -50,8 +57,7 @@ const rowSchema = z.object({
     z.object({
       id: z.uuid(),
       stage: z.enum(APPLICATION_STAGES),
-      stageEnteredAt: z.coerce.date(),
-      probationDays: z.number().int(),
+      probation: probationPeriodSchema.nullable(),
       vacancy: z.object({
         id: z.uuid(),
         publicNo: z.string().regex(/^[1-9]\d{0,18}$/),
@@ -137,11 +143,12 @@ export function candidateListQuery(input: CandidateListInput): SQL {
     left join lateral (
       select max(${application.lastActivityAt}) as activity,
         coalesce(to_jsonb((array_agg(
-          jsonb_build_object('id', ${application.id}, 'stage', ${application.stage}, 'stageEnteredAt', ${application.stageEnteredAt}, 'probationDays', ${vacancy.probationDays},
+          jsonb_build_object('id', ${application.id}, 'stage', ${application.stage}, 'probation', ${probationPeriodJson},
             'vacancy', jsonb_build_object('id', ${vacancy.id}, 'publicNo', ${vacancy.publicNo}::text, 'title', ${vacancy.title}))
           order by ${application.stageEnteredAt} desc, ${application.id} desc
         ) filter (where ${inArray(application.stage, [...ACTIVE_APPLICATION_STAGES])}))[1:5]), '[]'::jsonb) as chips
       from ${application} join ${vacancy} on ${vacancy.id} = ${application.vacancyId}
+      left join ${probation} on ${probation.applicationId} = ${application.id}
       where ${application.candidateId} = ${candidate.id} and ${scopes.application}
     ) visible on true
     order by ${candidate.lastActivityAt} desc, ${candidate.id} desc

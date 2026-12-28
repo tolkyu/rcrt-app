@@ -23,6 +23,7 @@ import {
   type MachineContext,
 } from '../domain/pipeline/machine';
 import { polygraphState } from '../domain/polygraph/state';
+import { runningProbation } from '../domain/probation/period';
 import { readsScreening } from '../authz/application-screening';
 import { stageOrdinal } from '../authz/types';
 import { NotFoundError, ValidationError } from '../http/errors';
@@ -145,6 +146,7 @@ function present(
       offeredOnBoard(ctx.auth, action, row.stage),
     ),
     actions,
+    ...runningProbation(row.stage, row.probation, ctx.clock),
   };
 }
 

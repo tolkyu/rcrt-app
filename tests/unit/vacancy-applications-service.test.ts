@@ -50,7 +50,6 @@ beforeEach(() => {
   vi.mocked(findVacancyHead).mockResolvedValue({
     id,
     verticalId: 'vertical-gambling',
-    probationDays: 90,
   });
   vi.mocked(listVacancyApplications).mockResolvedValue([]);
 });
@@ -111,7 +110,7 @@ describe('vacancy application service admission and cursor boundaries', () => {
         ({
           id: `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
           stage: 'NEW',
-          stageEnteredAt: new Date('2026-12-12T12:00:00Z'),
+          probation: null,
           lastActivityAt: new Date('2026-12-12T12:00:00.123Z'),
           cursorTime: `2026-12-12T12:00:00.123${String(999 - i).padStart(3, '0')}Z`,
           candidate: { id, number: '1', fullName: 'Fixture' },

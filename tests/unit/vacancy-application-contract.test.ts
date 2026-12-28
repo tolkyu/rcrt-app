@@ -121,7 +121,12 @@ describe('vacancy application contact-free contract', () => {
     ).toBe(false);
   });
   it('accepts probation only on the probation stage', () => {
-    const probation = { day: 2, length: 30, daysLeft: 28 };
+    const probation = {
+      day: 2,
+      length: 30,
+      daysLeft: 28,
+      phase: 'RUNNING',
+    };
     expect(
       vacancyApplicationItemSchema.safeParse({ ...item, probation }).success,
     ).toBe(false);

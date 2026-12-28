@@ -29,6 +29,7 @@ import {
   CANDIDATE_SOURCE_CHANNELS,
 } from '../candidate-options';
 import { uuid } from './uuid';
+import { probationProgressSchema } from './probation-progress';
 import { offerStateSchema } from './offer-state';
 import { polygraphStepperSchema, polygraphReadSchema } from './polygraph-read';
 
@@ -279,12 +280,7 @@ export const candidateCardApplicationSchema = z
       description:
         'This rejected application was passed to the next Team Lead. Only for the owner, the Head Recruiter of the vertical and Admin.',
     }),
-    probation: z
-      .object({
-        day: z.number().int().positive(),
-        length: z.number().int().positive(),
-        daysLeft: z.number().int().min(0),
-      })
+    probation: probationProgressSchema
       .optional()
       .meta({ description: 'Only at PROBATION.' }),
   })

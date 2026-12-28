@@ -443,7 +443,7 @@ describe('candidate card: the DTO per role [B-2, D139, N-12, N-13]', () => {
       stage: 'PROBATION',
       reachedStage: 'PROBATION',
       closedAt: null,
-      probation: { day: 35, length: 90, daysLeft: 55 },
+      probation: { day: 35, length: 90, daysLeft: 55, phase: 'RUNNING' },
     });
     const text = JSON.stringify(raw);
     for (const forbidden of [
@@ -1360,7 +1360,7 @@ describe('candidate card: pre-review cases by direct assertion', () => {
       expect(result.applications).toHaveLength(1);
       expect(result.applications[0]).toMatchObject({
         stage: 'PROBATION',
-        probation: { day: 35, length: 90, daysLeft: 55 },
+        probation: { day: 35, length: 90, daysLeft: 55, phase: 'RUNNING' },
       });
     }
   });

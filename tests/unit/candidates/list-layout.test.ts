@@ -60,7 +60,7 @@ function makeItem(n: number, extra: Partial<CandidateListItem> = {}) {
           number: 'V-0001',
           title: 'Тестова вакансія',
         },
-        probation: { day: 3, length: 30, daysLeft: 27 },
+        probation: { day: 3, length: 30, daysLeft: 27, phase: 'RUNNING' },
       },
       {
         id: uuid(3000 + n),

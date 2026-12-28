@@ -7,6 +7,7 @@ import { BOARD_COUNT_CAP, BOARD_PAGE_SIZE } from '../application-board-options';
 import { blockedActionSchema } from './candidate-card';
 import { offerStateSchema } from './offer-state';
 import { polygraphStepperSchema } from './polygraph-read';
+import { probationProgressSchema } from './probation-progress';
 import { BOARD_ACTIONS } from '../application-actions';
 import {
   INTERVIEW_STATUSES,
@@ -71,6 +72,7 @@ export const boardCardSchema = z.strictObject({
       onBehalf: z.boolean(),
     }),
   ),
+  probation: probationProgressSchema.optional(),
 });
 export const boardColumnSchema = z.strictObject({
   stage: boardStageSchema,

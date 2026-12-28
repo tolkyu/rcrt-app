@@ -26,9 +26,11 @@ import {
   rescheduleRequest,
   polygraph,
   offer,
+  probation,
 } from '../db/schema';
 import type { ApplicationCursorPosition } from '../security/candidate-cursor';
 import { currentTlInterview, utc } from './candidate-card-interview';
+import { probationPeriodJson, probationPeriodSchema } from './probation-period';
 
 const teamLead = alias(appUser, 'board_team_lead');
 
@@ -84,6 +86,7 @@ const rowSchema = z.object({
     })
     .nullable(),
   teamLeadName: z.string().nullable(),
+  probation: probationPeriodSchema.nullable(),
   permissions: z.array(z.enum(BOARD_WRITE_PERMISSIONS)),
 });
 export const boardRowsSchema = z.array(
@@ -176,6 +179,7 @@ export function boardStatement(args: BoardRead): SQL {
           'readsDrafts', case when latest_offer.status is null or latest_offer.status = 'DRAFT' then coalesce(${args.offerFileRead}, false) else false end
         ) end,
         'teamLeadName', (select ${teamLead.fullName} from ${appUser} board_team_lead where ${teamLead.id} = case when ${application.stage} = 'IN_WORK' then ${vacancy.teamLeadId} when ${application.stage} = 'SUBMITTED_TO_TL' and ${application.tlDecision} = 'PENDING' then ${application.teamLeadId} end),
+        'probation', ${probationPeriodJson},
         'permissions', to_jsonb(array_remove(array[${sql.join(writes, sql`, `)}]::text[], null))
       ) as row
       from (select * from (${page}) pages order by sort_at desc, id desc limit ${BOARD_PAGE_SIZE + 1}) picked
@@ -183,6 +187,7 @@ export function boardStatement(args: BoardRead): SQL {
       join ${candidate} on ${candidate.id} = ${application.candidateId}
       join ${vacancy} on ${vacancy.id} = ${application.vacancyId}
       join ${appUser} on ${appUser.id} = ${application.ownerId}
+      left join ${probation} on columns.stage = 'PROBATION' and ${probation.applicationId} = ${application.id}
       left join lateral (
         select ${polygraph.status}, ${polygraph.scheduledAt}
         from ${polygraph}

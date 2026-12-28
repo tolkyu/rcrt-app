@@ -235,6 +235,17 @@ describe('vacancy application list plan at PERF-01 volume [STORY-VAC-04-3, PERF-
         );
         expect(walk?.['Node Type']).toBe('Index Scan');
         expect(walk?.['Actual Rows']).toBe(26);
+        const probationRead = nodes.filter(
+          (node) =>
+            node['Relation Name'] === 'probation' ||
+            node['Index Name'] === 'probation_application_uq',
+        );
+        expect(probationRead.map((node) => node['Index Name'])).toContain(
+          'probation_application_uq',
+        );
+        expect(probationRead.map((node) => node['Node Type'])).not.toContain(
+          'Seq Scan',
+        );
         const limit = nodes.find((node) => node['Node Type'] === 'Limit');
         expect(limit?.Plans?.map((node) => node['Node Type'])).not.toContain(
           'Sort',

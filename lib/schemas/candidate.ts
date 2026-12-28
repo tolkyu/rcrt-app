@@ -7,6 +7,7 @@ import {
 } from '../candidate-options';
 import { hasNoNul } from '../vacancy-filters';
 import { uuid } from './uuid';
+import { probationProgressSchema } from './probation-progress';
 
 export const CANDIDATE_PAGE_SIZE = 50;
 const TAG_MAX = 30;
@@ -95,12 +96,6 @@ const participant = z.object({
   isActive: z.boolean(),
 });
 
-const probation = z.object({
-  day: z.number().int().positive(),
-  length: z.number().int().positive(),
-  daysLeft: z.number().int().min(0),
-});
-
 export const candidateApplicationChipSchema = z
   .object({
     id: z.uuid(),
@@ -110,7 +105,7 @@ export const candidateApplicationChipSchema = z
       number: z.string().regex(/^V-\d{4,19}$/),
       title: z.string(),
     }),
-    probation: probation.optional().meta({
+    probation: probationProgressSchema.optional().meta({
       description:
         'Only for an application at PROBATION that the caller may open.',
     }),

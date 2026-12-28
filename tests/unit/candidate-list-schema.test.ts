@@ -7,8 +7,6 @@ import {
   openCandidateCursor,
   sealCandidateCursor,
 } from '@/server/security/candidate-cursor';
-import { fixedClock } from '@/server/domain/clock';
-import { stageEntryProgress } from '@/server/domain/probation/stage-entry';
 
 const ID = '3f2c1d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
 const SECRET = 'unit-test-cursor-secret-0123456789abcdef';
@@ -143,22 +141,5 @@ describe('candidate search body [ADR-021 B-6, N-4]', () => {
     {},
   ])('refuses %j', (body) => {
     expect(candidateSearchBodySchema.safeParse(body).success).toBe(false);
-  });
-});
-
-describe('probation marker [D64, ADR-021 decision 9]', () => {
-  const clock = fixedClock(new Date('2026-11-16T08:00:00.000Z'));
-
-  it.each([
-    ['2026-10-13T07:00:00.000Z', 90, { day: 35, length: 90, daysLeft: 55 }],
-    ['2026-11-16T06:00:00.000Z', 90, { day: 1, length: 90, daysLeft: 89 }],
-    ['2026-08-18T08:00:00.000Z', 90, { day: 91, length: 90, daysLeft: 0 }],
-    // 22:30 UTC on 15.11 is already 16.11 in Kyiv
-    ['2026-11-15T22:30:00.000Z', 30, { day: 1, length: 30, daysLeft: 29 }],
-    ['2026-11-15T21:30:00.000Z', 30, { day: 2, length: 30, daysLeft: 28 }],
-  ])('counts Kyiv calendar days from %s', (startedAt, lengthDays, expected) => {
-    expect(
-      stageEntryProgress({ startedAt: new Date(startedAt), lengthDays }, clock),
-    ).toEqual(expected);
   });
 });

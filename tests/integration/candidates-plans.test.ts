@@ -754,6 +754,8 @@ describe('C1 read API statements at PERF-01 volume [ADR-021 gate, PERF-02]', () 
     const { ms, text } = await run(statement(role));
     if (role !== 'Admin' && !role.includes('two verticals'))
       expect(text).not.toContain('Seq Scan on candidate');
+    expect(text).toContain('probation_application_uq');
+    expect(text).not.toContain('Seq Scan on probation');
     expect(ms).toBeLessThan(150);
   });
 
@@ -1011,6 +1013,12 @@ describe('C1-API-2 card and history at PERF-01 volume [ADR-021 gate: card < 100 
         /Index (?:Only )?Scan using application_\w+_idx|Bitmap Index Scan on application_\w+_idx/,
       );
       expect(statements.events.text).toContain('entity_event_candidate_idx');
+      expect(statements.applications.text).toContain(
+        'probation_application_uq',
+      );
+      expect(statements.applications.text).not.toContain(
+        'Seq Scan on probation',
+      );
       for (const [name, { text, ms }] of Object.entries(statements)) {
         expect(text, name).not.toMatch(
           /Seq Scan on (?:candidate|application|entity_event|vacancy)(?!\w)/,

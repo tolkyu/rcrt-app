@@ -1,4 +1,6 @@
 import { kyivDate } from '../../../lib/kyiv-date';
+import type { PROBATION_PHASES } from '../../../lib/probation-options';
+import type { Stage } from '../../authz/types';
 import type { Clock } from '../clock';
 import {
   addCalendarDays,
@@ -9,7 +11,7 @@ import {
 const OWN_PASS_AFTER_DAYS = 30;
 
 export type ProbationStatus = 'ACTIVE' | 'PASSED' | 'FAILED';
-export type ProbationPhase = 'RUNNING' | 'LAST_DAY' | 'OVERDUE';
+export type ProbationPhase = (typeof PROBATION_PHASES)[number];
 
 export interface ProbationPeriod {
   readonly startDate: KyivDate;
@@ -46,6 +48,16 @@ export function probationProgress(
     daysLeft: Math.max(left, 0),
     phase: left > 0 ? 'RUNNING' : left === 0 ? 'LAST_DAY' : 'OVERDUE',
   };
+}
+
+export function runningProbation(
+  stage: Stage,
+  period: ProbationPeriod | null,
+  clock: Clock,
+) {
+  return stage === 'PROBATION' && period
+    ? { probation: probationProgress(period, clock) }
+    : {};
 }
 
 export function ownPassFrom(period: ProbationPeriod): KyivDate {
