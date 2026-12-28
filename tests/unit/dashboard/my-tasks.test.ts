@@ -199,6 +199,19 @@ describe('My tasks block [STORY-UI-01-3, D196]', () => {
     expect(screen.queryByText(t.overdue)).toBeNull();
   });
 
+  it('shows the accepted offer elsewhere as a link without date or buttons [ROUTE-11, D188]', async () => {
+    serve([{ ...base(1), kind: 'OFFER_ACCEPTED_ELSEWHERE' }]);
+    show();
+    const [row] = await screen.findAllByRole('listitem');
+    expect(row!.textContent).toBe(
+      'Офер прийнято: перевірте іншу кандидатуруКандидат 1 · Медіабаєр — Facebook',
+    );
+    expect(screen.getByRole('link').getAttribute('href')).toBe(
+      '/candidates/11111111-0000-4000-8000-000000000001?app=00000000-0000-4000-8000-000000000001',
+    );
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
   it('names the after-failure task [UI-01, D252]', async () => {
     serve([{ ...base(1), kind: 'POLYGRAPH_AFTER_FAIL' }]);
     show();

@@ -33,6 +33,11 @@ export const taskItemSchema = z
     z.strictObject({ ...base, ...at, kind: z.literal('MENTION') }),
     z.strictObject({
       ...base,
+      ...at,
+      kind: z.literal('OFFER_ACCEPTED_ELSEWHERE'),
+    }),
+    z.strictObject({
+      ...base,
       at: z.iso.datetime().nullable(),
       kind: z.literal('HAND_OVER'),
       meetMissing: z.boolean(),

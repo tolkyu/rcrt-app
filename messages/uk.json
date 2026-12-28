@@ -182,7 +182,8 @@
         "POLYGRAPH_UPLOAD": "Завантажте висновок поліграфа",
         "POLYGRAPH_RESCHEDULE": "Перепризначте поліграф",
         "POLYGRAPH_REVIEW": "Перевірте результат поліграфа",
-        "POLYGRAPH_AFTER_FAIL": "Поліграф: відмовте або призначте ще раз"
+        "POLYGRAPH_AFTER_FAIL": "Поліграф: відмовте або призначте ще раз",
+        "OFFER_ACCEPTED_ELSEWHERE": "Офер прийнято: перевірте іншу кандидатуру"
       },
       "silentNamed": "Тімлід {name} не відповів",
       "recorded": "{outcome, select, ACCEPTED {Прийнято} other {Відхилено}} · {actor}",

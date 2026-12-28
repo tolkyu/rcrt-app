@@ -17,6 +17,7 @@ import {
   entityEvent,
   entityEventPii,
   interview,
+  offer,
   polygraph,
   rescheduleRequest,
   vacancy,
@@ -57,6 +58,7 @@ const taskRowSchema = z.object({
     'POLYGRAPH_RESCHEDULE',
     'POLYGRAPH_REVIEW',
     'POLYGRAPH_AFTER_FAIL',
+    'OFFER_ACCEPTED_ELSEWHERE',
   ]),
   application_id: z.uuid(),
   candidate_id: z.uuid(),
@@ -150,6 +152,12 @@ const latestTimingJoin = sql`join lateral (select ${entityEvent.actorId} as acto
         and ${entityEvent.actorId} = ${application.teamLeadId}))
   order by ${entityEvent.occurredAt} desc, ${entityEvent.id} desc limit 1) timing on true`;
 
+const hasAcceptedSibling = sql`exists (select 1 from ${application} sibling
+  join ${offer} on ${offer.applicationId} = sibling.id and ${offer.status} = 'ACCEPTED'
+  join ${vacancy} on ${vacancy.id} = sibling.vacancy_id and ${vacancy.deletedAt} is null
+  where sibling.candidate_id = ${application.candidateId} and sibling.id <> ${application.id}
+    and sibling.stage = 'OFFER' and sibling.deleted_at is null)`;
+
 function ownerArms(
   scopes: ApplicationTaskScopes,
   manage: SQL,
@@ -195,6 +203,12 @@ function ownerArms(
         sql`${interview.status} in ('NO_SHOW_CANDIDATE', 'NO_SHOW_TL')`,
       ),
       where: sql`${stageIs('TL_INTERVIEW')} and ${isLatestTlInterview}`,
+    }),
+    armSql(scopes, own, {
+      kind: 'OFFER_ACCEPTED_ELSEWHERE',
+      at: sql`${application.stageEnteredAt}`,
+      where: sql`${application.closedAt} is null and ${vacancyIs(sql`true`)}
+        and ${hasAcceptedSibling}`,
     }),
   ];
 }

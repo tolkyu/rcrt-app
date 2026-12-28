@@ -65,6 +65,7 @@ export function toTaskItem(row: TaskRow): TaskItem {
     case 'START_SCREENING':
     case 'CHOOSE_NEXT_TL':
     case 'MENTION':
+    case 'OFFER_ACCEPTED_ELSEWHERE':
     case 'POLYGRAPH_ASSIGN':
     case 'POLYGRAPH_SCHEDULE':
     case 'POLYGRAPH_UPLOAD':
