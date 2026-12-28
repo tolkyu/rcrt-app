@@ -25,7 +25,12 @@ test.beforeEach(() => {
   test.setTimeout(180_000);
 });
 test.afterEach(async () => {
-  for (const item of seeded.splice(0)) await cleanupProbation(item);
+  const failures: unknown[] = [];
+  for (const item of seeded.splice(0))
+    await cleanupProbation(item).catch((error: unknown) =>
+      failures.push(error),
+    );
+  expect(failures).toEqual([]);
 });
 
 async function onProbation(info: TestInfo, label: string, daysAgo: number) {
@@ -89,7 +94,7 @@ test.describe('Team Lead', () => {
         if (!(await found.isVisible()))
           await button(page, tasks.showMore).click({ timeout: 1_000 });
         await expect(found).toBeVisible({ timeout: 1_000 });
-      }).toPass();
+      }).toPass({ timeout: 30_000 });
       return found;
     };
     await expect(

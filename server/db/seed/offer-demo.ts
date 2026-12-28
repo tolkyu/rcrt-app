@@ -489,11 +489,13 @@ export async function seedDemoOffer(
     const files = storage && (await reachableStorage(storage, OFFER_BUCKET));
     const startDateOf = (demo: OfferDemo) =>
       kyivDate(
-        new Date(
-          demo.probation
-            ? chainStart(demo, anchor)
-            : anchor.getTime() + 14 * DAY,
-        ),
+        demo.probation
+          ? stepTime(
+              demo,
+              demo.steps.findIndex(({ type }) => type === 'accept'),
+              anchor,
+            )
+          : new Date(anchor.getTime() + 14 * DAY),
       );
     const pending: string[] = [];
     for (const demo of DEMO_OFFER_CANDIDATES) {
