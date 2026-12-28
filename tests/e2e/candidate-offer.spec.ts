@@ -87,6 +87,22 @@ test.describe('HR offer draft [OFFER-01, OFFER-04]', () => {
       create.getByRole('textbox', { name: t.fields.probationDays }),
     ).not.toBeEditable();
     await checkAccessibility(page, info);
+    if (info.project.name.includes('mobile')) {
+      await create
+        .getByRole('textbox', { name: t.fields.additionalTerms })
+        .focus();
+      expect(
+        await create.evaluate(
+          (element) => element.scrollHeight - element.clientHeight,
+        ),
+      ).toBeLessThanOrEqual(1);
+      await expect(
+        create.getByRole('heading', { name: t.actions.CREATE }),
+      ).toBeInViewport({ ratio: 1 });
+      await expect(create.getByRole('button', { name: submit })).toBeInViewport(
+        { ratio: 1 },
+      );
+    }
     await create.getByRole('button', { name: submit }).click();
     await expect(create).toHaveCount(0);
     await expect(panel(page).getByRole('status')).toHaveText(t.states.DRAFT);
