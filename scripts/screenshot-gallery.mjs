@@ -2843,6 +2843,23 @@ const groups3 = [
     ],
   },
   {
+    screen: 'Дошка: текст про скасування поліграфа',
+    role: 'Рекрутер і Керівник HR',
+    roles: ['Рекрутер', 'Керівник HR'],
+    states: [
+      {
+        file: '417-recruiter-board-polygraph-cancelled',
+        dir: 'phase-3',
+        heading: 'Текст для кандидата після самовідводу',
+      },
+      {
+        file: '417-head-hr-board-polygraph-cancelled',
+        dir: 'phase-3',
+        heading: 'Текст для кандидата після повернення назад',
+      },
+    ],
+  },
+  {
     screen: 'Історія кандидата: поліграф',
     role: 'Керівник HR і Рекрутер',
     roles: ['Керівник HR', 'Рекрутер'],

@@ -39,6 +39,10 @@ export default tseslint.config(
     },
   },
   {
+    files: ['components/candidates/candidate-card-photo.tsx'],
+    rules: { '@next/next/no-img-element': 'off' },
+  },
+  {
     files: ['**/*.{ts,tsx}'],
     plugins: {
       react,

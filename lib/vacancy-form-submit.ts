@@ -1,5 +1,5 @@
-/** Everything the form needs only after the user acts (validate, send, react to the answer); loaded on mount, outside the page's initial JavaScript (PERF-04). */
 import type { QueryClient } from '@tanstack/react-query';
+import type { RefObject } from 'react';
 import type { useTranslations } from 'next-intl';
 import type {
   FieldErrors,
@@ -7,6 +7,7 @@ import type {
   UseFormReturn,
   UseFormSetError,
 } from 'react-hook-form';
+import type { LeaveGuardHandle } from '@/components/ui/use-leave-guard';
 import { apiRequest } from '@/lib/api-client';
 import { activePositionsQuery } from '@/lib/queries/positions';
 import {
@@ -37,7 +38,7 @@ import { planFailure, type FailureEffect } from '@/lib/vacancy-form-failure';
 import { parseVacancyForm } from '@/lib/vacancy-form-parse';
 import {
   applyCreatedVacancy,
-  type createAttemptKeys,
+  createAttemptKeys,
 } from '@/lib/vacancy-create-result';
 import {
   noteVacancyWriteFailure,
@@ -47,7 +48,6 @@ import { normalizeSalaryText } from '@/lib/vacancy-salary';
 
 export { parseVacancyForm };
 export { filterOptions } from '@/components/ui/combobox-shared';
-/** The lazy submit chunk is the surface the create and edit hooks and `vacancy-edit-submit` (`export *`) read. */
 export {
   applyCreatedVacancy,
   createAttemptKeys,
@@ -55,7 +55,6 @@ export {
 export { serverTextLength } from '@/lib/text-length';
 export { normalizeSalaryText };
 
-/** List the user lands on after saving a draft: «Чернетки» of the draft's own vertical with the new draft selected (D83 would otherwise hide it). */
 export const vacancyDraftLandingHref = (
   verticalId: string,
   vacancyId: string,
@@ -82,7 +81,6 @@ export type CreateOutcome =
   | { readonly status: 'failed'; readonly effect: FinalFailure }
   | { readonly status: 'cancelled' };
 
-/** The caches are updated here, before the page may have gone away: a created vacancy must reach the lists even if the form unmounted meanwhile. */
 export async function submitCreate(
   queryClient: QueryClient,
   attempts: ReturnType<typeof createAttemptKeys>,
@@ -117,7 +115,6 @@ export interface PositionsSeed {
   readonly loadedAt: number;
 }
 
-/** The server-loaded list of the preset vertical enters the cache with its own age, so staleness counts from the page load, not from the first search. */
 export function fetchActivePositions(
   queryClient: QueryClient,
   verticalId: string,
@@ -134,10 +131,8 @@ export function fetchActivePositions(
   return queryClient.fetchQuery(activePositionsQuery(verticalId));
 }
 
-/** The server's 409 proves the author holds the maximum, so the cached count follows and the draft button explains itself; a refetch corrects it once drafts are removed. */
 export async function applyDraftLimitHit(queryClient: QueryClient) {
   const queryKey = queryKeys.vacancyDraftCount();
-  // A count request still in flight would land after the write and undo it.
   await queryClient.cancelQueries({ queryKey });
   queryClient.setQueryData(queryKey, { count: VACANCY_DRAFT_LIMIT });
 }
@@ -163,11 +158,9 @@ export const teamLeadOptions = (
         : t('teamLead.optionPriority', { vertical, priority: lead.priority }),
   }));
 
-/** After the server refused a Team Lead the cached list is stale: the person may have been deactivated or moved. */
 export const refreshAssignableTeamLeads = (queryClient: QueryClient) =>
   queryClient.invalidateQueries({ queryKey: teamLeadKeys.all });
 
-/** A refused position or Team Lead means the cached picker lists are out of date. */
 export function refreshAfterFieldErrors(
   queryClient: QueryClient,
   errors: VacancyFormErrors,
@@ -201,7 +194,6 @@ const toFieldErrors = (
     ]),
   );
 
-/** The result shape react-hook-form expects from a resolver; the error message carries the field code. */
 export function resolveVacancyForm(
   values: VacancyFormValues,
   mode: VacancyFormMode,
@@ -213,7 +205,6 @@ export function resolveVacancyForm(
     : { values: {}, errors: toFieldErrors(result.errors) };
 }
 
-/** The title follows the position only while it is empty or still the auto-filled text; a title the user typed is never overwritten. Returns the auto-filled title now in the field. */
 export function applyPosition(
   {
     getValues,
@@ -246,7 +237,6 @@ export function applyPosition(
 
 type Translate = ReturnType<typeof useTranslations<'vacancyForm'>>;
 
-/** The toast of a failed create; `retry` is offered only where the same body may be sent again. */
 export function showFailureToast(
   t: Translate,
   effect: Extract<FinalFailure, { readonly type: 'toast' }>,
@@ -260,7 +250,6 @@ export function showFailureToast(
   });
 }
 
-/** Announces the saved vacancy and returns where the form goes next: the card after a publish, the author's «Чернетки» after a draft. */
 export function announceCreated(
   t: Translate,
   body: CreateVacancyBody,
@@ -280,7 +269,6 @@ export function announceCreated(
     : vacancyDraftLandingHref(created.vertical.id, created.id);
 }
 
-/** The inline alerts need their own chunk; when it is missing the same message goes out as a toast, so a refusal never goes unseen. */
 export const showAlertToast = (
   t: Translate,
   tVacancies: ReturnType<typeof useTranslations<'vacancies'>>,
@@ -332,11 +320,64 @@ export function showCreateFailure(
     if (effect.alert === 'verticalUnavailable') router.refresh();
   } else {
     showFailureToast(t, effect, retry);
-    // The role was lost mid-session: the page re-reads the grants and the refused field goes away (ux §4.2).
     if (effect.title === 'forbidden') router.refresh();
   }
 }
 
-/** The list the form's back link and «Скасувати» return to: the one the user came from. */
 export const rememberedListHref = () =>
   vacancyListHref(savedVacancyListSearch());
+
+export interface CreateSession {
+  readonly queryClient: QueryClient;
+  readonly t: Translate;
+  readonly tVacancies: Parameters<typeof showCreateFailure>[0]['tVacancies'];
+  readonly setError: UseFormSetError<VacancyFormValues>;
+  readonly invalidFields: (invalid: readonly string[]) => void;
+  readonly showAlert: Parameters<typeof showCreateFailure>[0]['showAlert'];
+  readonly clearAlert: () => void;
+  readonly router: { refresh(): void; replace(href: string): void };
+  readonly guard: RefObject<LeaveGuardHandle | null>;
+  readonly attempts: RefObject<ReturnType<typeof createAttemptKeys> | null>;
+  readonly setPendingMode: (mode: VacancyFormMode) => void;
+  readonly unlock: () => void;
+}
+
+export async function sendCreate(
+  session: CreateSession,
+  body: CreateVacancyBody,
+  canContinue: () => boolean,
+  ownsAttempt: () => boolean,
+  resubmit: () => void,
+) {
+  const { queryClient, unlock } = session;
+  if (!canContinue()) {
+    if (ownsAttempt()) unlock();
+    return;
+  }
+  session.clearAlert();
+  session.setPendingMode(body.mode);
+  session.attempts.current ??= createAttemptKeys();
+  const outcome = await submitCreate(
+    queryClient,
+    session.attempts.current,
+    body,
+    canContinue,
+  );
+  if (!ownsAttempt()) return;
+  if (outcome.status === 'cancelled') {
+    unlock();
+    return;
+  }
+  if (outcome.status === 'failed') {
+    unlock();
+    if (canContinue()) showCreateFailure(session, outcome.effect, resubmit);
+    return;
+  }
+  if (!canContinue()) {
+    unlock();
+    return;
+  }
+  const href = announceCreated(session.t, body, outcome.created);
+  session.guard.current?.release();
+  session.router.replace(href);
+}

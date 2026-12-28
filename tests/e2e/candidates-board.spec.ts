@@ -1026,3 +1026,195 @@ test.describe('Head Recruiter board at the offer [PIPE-06, D241]', () => {
     });
   });
 });
+
+const CANCEL_AT = '2030-03-01T12:30:00.000Z';
+const CANCEL_TEXT =
+  'Добрий день! Поліграф 01.03.2030 о 14:30 (за Києвом) скасовано.';
+
+async function atScheduledPolygraph(info: TestInfo, label: string) {
+  const item = await seed(info, label);
+  await advance(RECRUITER, item.applicationId, 'SUBMITTED_TO_TL');
+  await placeLate(item.applicationId, 'POLYGRAPH');
+  const handle = `e2e_${item.candidateId.replaceAll('-', '').slice(-12)}`;
+  await withOwner(async (sql) => {
+    await sql`
+      insert into app.polygraph (application_id, attempt_no, status, hr_user_id,
+        scheduled_at, city, address)
+      select ${item.applicationId}, 1, 'SCHEDULED', id,
+        ${CANCEL_AT}::timestamptz, 'Київ', 'вул. Демонстраційна, 14'
+      from app.app_user where email = 'hr@demo'`;
+    await sql`
+      update app.candidate
+      set telegram = ${`@${handle}`}, telegram_normalized = ${handle}
+      where id = ${item.candidateId}`;
+  });
+  return { ...item, handle };
+}
+
+async function openPolygraphColumn(page: Page) {
+  await openHydrated(page, `${BOARD}&stage=POLYGRAPH`);
+  await expect(
+    page.locator('[data-board-column="POLYGRAPH"]').first(),
+  ).toBeAttached();
+}
+
+const cancellationNotice = (page: Page) =>
+  page.getByRole('dialog', {
+    name: messages.applications.pipeline.cancellation.title,
+  });
+
+async function expectCancellation(
+  page: Page,
+  info: TestInfo,
+  handle: string,
+  role: string,
+  theme: string,
+) {
+  const notice = cancellationNotice(page);
+  await expect(notice).toContainText(CANCEL_TEXT);
+  await expect(
+    notice.getByRole('button', {
+      name: messages.applications.pipeline.message.copy,
+    }),
+  ).toBeVisible();
+  await expect(
+    notice.getByRole('link', {
+      name: messages.applications.pipeline.message.openTelegram,
+    }),
+  ).toHaveAttribute('href', `https://t.me/${handle}`);
+  await checkAccessibility(page, info);
+  await expectNoWallClock(page);
+  await captureScreen(
+    page,
+    info,
+    `417-${role}-board-polygraph-cancelled-${viewportOf(info)}-${theme}.png`,
+    'phase-3',
+    { deviceViewport: true },
+  );
+  await notice
+    .getByRole('button', { name: messages.common.close })
+    .first()
+    .click();
+  await expect(notice).toBeHidden();
+}
+
+async function confirmMoveBack(page: Page) {
+  const dialog = dialogOf(page);
+  await dialog.getByRole('textbox').fill('Потрібна ще одна співбесіда');
+  await dialog
+    .getByRole('button', {
+      name: copy.menu.moveBackTo.replace('{stage}', stages.TL_INTERVIEW),
+      exact: true,
+    })
+    .click();
+}
+
+test.describe('cancellation text for the recruiter on the board [POLY-02, D244, SHOT-01..03]', () => {
+  test.use({ storageState: sessionFile(RECRUITER) });
+
+  test('offers the text after a withdrawal from the menu', async ({
+    page,
+  }, info) => {
+    await freezeGalleryClock(page, { wallClock: true });
+    await forEachTheme(page, async (theme) => {
+      const item = await atScheduledPolygraph(info, `самовідвід ${theme}`);
+      await openPolygraphColumn(page);
+      await cardOf(page, item).scrollIntoViewIfNeeded();
+      await chooseMenu(page, item, messages.candidates.close.withdraw);
+      await dialogOf(page)
+        .getByRole('button', {
+          name: messages.candidates.close.withdrawConfirm,
+          exact: true,
+        })
+        .click();
+      await expectCancellation(page, info, item.handle, 'recruiter', theme);
+      await expect(cardOf(page, item)).toHaveCount(0);
+      await expect(page.locator(':focus')).toHaveCount(1);
+    });
+  });
+});
+
+test.describe('cancellation text for the head of HR on the board [POLY-02, D244, SHOT-01..03]', () => {
+  test.use({ storageState: sessionFile('head.hr@demo') });
+
+  test('keeps the text after the move back removed the card', async ({
+    page,
+  }, info) => {
+    await freezeGalleryClock(page, { wallClock: true });
+    await forEachTheme(page, async (theme) => {
+      const item = await atScheduledPolygraph(info, `повернення ${theme}`);
+      await openPolygraphColumn(page);
+      await cardOf(page, item).scrollIntoViewIfNeeded();
+      await chooseMenu(page, item, stages.TL_INTERVIEW);
+      await confirmMoveBack(page);
+      await expect(cardOf(page, item)).toHaveCount(0);
+      await expectCancellation(page, info, item.handle, 'head-hr', theme);
+    });
+  });
+});
+
+test.describe('cancellation text after a late read on the board [POLY-02, D244]', () => {
+  test.use({ storageState: sessionFile(RECRUITER) });
+
+  test('keeps the success toast off a text that arrives after the write', async ({
+    page,
+  }, info) => {
+    await freezeGalleryClock(page, { wallClock: true });
+    const item = await atScheduledPolygraph(info, 'пізнє читання');
+    await openPolygraphColumn(page);
+    let markRead = () => {};
+    const read = new Promise<void>((resolve) => (markRead = resolve));
+    let markWritten = () => {};
+    const written = new Promise<void>((resolve) => (markWritten = resolve));
+    await page.route('**/polygraph?includePlanning=true', async (route) => {
+      const response = await route.fetch();
+      markRead();
+      await written;
+      await route.fulfill({ response });
+    });
+    await cardOf(page, item).scrollIntoViewIfNeeded();
+    await chooseMenu(page, item, messages.candidates.close.withdraw);
+    await read;
+    await dialogOf(page)
+      .getByRole('button', {
+        name: messages.candidates.close.withdrawConfirm,
+        exact: true,
+      })
+      .click();
+    const success = toast(page, messages.candidates.close.withdrawn);
+    await expect(success).toBeVisible();
+    markWritten();
+    await expect(cancellationNotice(page)).toContainText(CANCEL_TEXT);
+    await expect(success).toHaveCount(1);
+    expect(await success.isVisible()).toBe(false);
+  });
+});
+
+test.describe('cancellation text after a drag on the board [POLY-02, D244]', () => {
+  test.use({ storageState: sessionFile('admin@demo') });
+
+  test('offers the text after a drag back', async ({ page }, info) => {
+    desktopOnly(info);
+    await freezeGalleryClock(page, { wallClock: true });
+    const item = await atScheduledPolygraph(info, 'перетяг назад');
+    await openPolygraphColumn(page);
+    await cardOf(page, item).scrollIntoViewIfNeeded();
+    await armDrag(page, item);
+    await dragOver(page, item, 'TL_INTERVIEW');
+    await page.mouse.up();
+    await confirmMoveBack(page);
+    const notice = cancellationNotice(page);
+    await expect(notice).toContainText(CANCEL_TEXT);
+    await notice
+      .getByRole('button', { name: messages.common.close })
+      .first()
+      .click();
+    await expect(notice).toBeHidden();
+    await expect(linkOf(page, item)).toBeFocused();
+    await expect(
+      columnOf(page, 'TL_INTERVIEW').locator(
+        `[data-board-card="${item.applicationId}"]`,
+      ),
+    ).toHaveCount(1);
+  });
+});

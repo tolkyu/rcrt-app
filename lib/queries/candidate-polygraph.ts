@@ -46,6 +46,21 @@ export const candidatePolygraphAssigneesQuery = (
       ),
   });
 
+export const requestPolygraphPlanning = (
+  applicationId: string,
+  signal?: AbortSignal,
+) =>
+  apiRequest(
+    `/applications/${encodeURIComponent(applicationId)}/polygraph?includePlanning=true`,
+    {
+      schema: async () =>
+        (await import('@/lib/schemas/polygraph-read'))
+          .polygraphPlanningReadSchema,
+      ...(signal ? { signal } : {}),
+      background: true,
+    },
+  );
+
 export const candidatePolygraphPlanningQuery = (
   candidateId: string,
   applicationId: string,
@@ -57,17 +72,7 @@ export const candidatePolygraphPlanningQuery = (
     ],
     retry: retryServerErrors,
     staleTime: 0,
-    queryFn: ({ signal }) =>
-      apiRequest(
-        `/applications/${encodeURIComponent(applicationId)}/polygraph?includePlanning=true`,
-        {
-          schema: async () =>
-            (await import('@/lib/schemas/polygraph-read'))
-              .polygraphPlanningReadSchema,
-          signal,
-          background: true,
-        },
-      ),
+    queryFn: ({ signal }) => requestPolygraphPlanning(applicationId, signal),
   });
 
 export const polygraphPlacesQuery = () =>

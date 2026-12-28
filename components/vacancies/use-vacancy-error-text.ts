@@ -3,17 +3,14 @@ import type { FieldError } from 'react-hook-form';
 import type { VacancyFormErrorCode } from '@/lib/vacancy-form';
 import {
   VACANCY_HEADCOUNT_MAX,
-  VACANCY_TITLE_MAX,
-  VACANCY_TITLE_MIN,
-} from '@/lib/vacancy-limits';
-import {
   VACANCY_LOCATION_MAX,
   VACANCY_PROBATION_MAX,
   VACANCY_PROBATION_MIN,
-} from '@/lib/vacancy-options';
+  VACANCY_TITLE_MAX,
+  VACANCY_TITLE_MIN,
+} from '@/lib/vacancy-limits';
 
 const TITLE_BOUNDS = { min: VACANCY_TITLE_MIN, max: VACANCY_TITLE_MAX };
-/** ICU arguments of the messages that quote a limit, so the copy never hard-codes a number. */
 const BOUNDS: Partial<Record<VacancyFormErrorCode, Record<string, number>>> = {
   titleShort: TITLE_BOUNDS,
   titleLong: TITLE_BOUNDS,
@@ -22,7 +19,6 @@ const BOUNDS: Partial<Record<VacancyFormErrorCode, Record<string, number>>> = {
   probationRange: { min: VACANCY_PROBATION_MIN, max: VACANCY_PROBATION_MAX },
 };
 
-/** Field error (its message carries the code) → Ukrainian text; the draft-specific codes share the list's copy. */
 export function useVacancyErrorText() {
   const t = useTranslations('vacancyForm');
   const tVacancies = useTranslations('vacancies');

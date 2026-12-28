@@ -44,7 +44,7 @@ vi.mock('@/lib/toast', () => ({ toast }));
 
 beforeAll(() =>
   Promise.all([
-    import('@/lib/vacancy-edit-submit'),
+    import('@/lib/vacancy-edit-run'),
     import('@/lib/vacancy-form-submit'),
     import('@/components/vacancies/edit-form-feedback'),
   ]),
