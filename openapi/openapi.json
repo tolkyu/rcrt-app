@@ -590,6 +590,110 @@
         "required": ["expectedVersion", "city", "address", "scheduledAt"],
         "additionalProperties": false
       },
+      "ProbationView": {
+        "type": "object",
+        "properties": {
+          "applicationVersion": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Send it back as `expectedVersion` with an action."
+          },
+          "plannedFirstDay": {
+            "type": ["string", "null"],
+            "format": "date",
+            "description": "Start date of the accepted offer."
+          },
+          "probation": {
+            "type": ["object", "null"],
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": ["ACTIVE", "PASSED", "FAILED"]
+              },
+              "startDate": { "type": "string", "format": "date" },
+              "days": { "type": "integer", "exclusiveMinimum": 0 },
+              "plannedEndDate": { "type": "string", "format": "date" },
+              "actualEndDate": { "type": ["string", "null"], "format": "date" },
+              "progress": { "$ref": "#/components/schemas/ProbationProgress" }
+            },
+            "required": [
+              "status",
+              "startDate",
+              "days",
+              "plannedEndDate",
+              "actualEndDate",
+              "progress"
+            ],
+            "additionalProperties": false
+          },
+          "reason": {
+            "type": ["object", "null"],
+            "properties": {
+              "code": { "type": "string" },
+              "label": { "type": "string" }
+            },
+            "required": ["code", "label"],
+            "additionalProperties": false,
+            "description": "Why the probation failed or never started."
+          },
+          "comment": {
+            "type": ["string", "null"],
+            "description": "Comment of the latest probation event."
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "enum": [
+                    "confirmFirstDay",
+                    "noShow",
+                    "pass",
+                    "fail",
+                    "correct",
+                    "undo"
+                  ]
+                },
+                "disabledFrom": {
+                  "type": ["string", "null"],
+                  "format": "date",
+                  "description": "The action is shown but opens on this date."
+                },
+                "commentRequired": { "type": "boolean" }
+              },
+              "required": ["action", "disabledFrom", "commentRequired"],
+              "additionalProperties": false
+            }
+          },
+          "placesTaken": { "type": "boolean" }
+        },
+        "required": [
+          "applicationVersion",
+          "plannedFirstDay",
+          "probation",
+          "reason",
+          "comment",
+          "actions",
+          "placesTaken"
+        ],
+        "additionalProperties": false
+      },
+      "ProbationProgress": {
+        "type": ["object", "null"],
+        "properties": {
+          "day": { "type": "integer", "exclusiveMinimum": 0 },
+          "length": { "type": "integer", "exclusiveMinimum": 0 },
+          "daysLeft": { "type": "integer", "minimum": 0 },
+          "phase": {
+            "type": "string",
+            "enum": ["RUNNING", "LAST_DAY", "OVERDUE"]
+          }
+        },
+        "required": ["day", "length", "daysLeft", "phase"],
+        "additionalProperties": false
+      },
       "RejectApplication": {
         "type": "object",
         "properties": {
@@ -1465,20 +1569,6 @@
           }
         },
         "required": ["expectedVersion"],
-        "additionalProperties": false
-      },
-      "ProbationProgress": {
-        "type": "object",
-        "properties": {
-          "day": { "type": "integer", "exclusiveMinimum": 0 },
-          "length": { "type": "integer", "exclusiveMinimum": 0 },
-          "daysLeft": { "type": "integer", "minimum": 0 },
-          "phase": {
-            "type": "string",
-            "enum": ["RUNNING", "LAST_DAY", "OVERDUE"]
-          }
-        },
-        "required": ["day", "length", "daysLeft", "phase"],
         "additionalProperties": false
       },
       "ReassignApplicationOwners": {
@@ -13201,6 +13291,63 @@
           },
           "429": {
             "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/{applicationId}/probation": {
+      "get": {
+        "operationId": "getApplicationProbation",
+        "summary": "Read the probation block of an application (PROB-01..09, ADR-030 §7): planned first day, dates, progress, reason, latest probation comment and the actions of the caller on this application. Never cached; no salary. 404 for an application the caller cannot read",
+        "tags": ["Probation"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "applicationId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ProbationView" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }

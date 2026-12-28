@@ -1,5 +1,8 @@
 import { kyivDate } from '../../../lib/kyiv-date';
-import type { PROBATION_PHASES } from '../../../lib/probation-options';
+import type {
+  PROBATION_PHASES,
+  PROBATION_STATUSES,
+} from '../../../lib/probation-options';
 import type { Stage } from '../../authz/types';
 import type { Clock } from '../clock';
 import {
@@ -10,7 +13,7 @@ import {
 
 const OWN_PASS_AFTER_DAYS = 30;
 
-export type ProbationStatus = 'ACTIVE' | 'PASSED' | 'FAILED';
+export type ProbationStatus = (typeof PROBATION_STATUSES)[number];
 export type ProbationPhase = (typeof PROBATION_PHASES)[number];
 
 export interface ProbationPeriod {

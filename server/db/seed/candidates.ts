@@ -9,6 +9,12 @@ import {
 } from '../../../lib/env';
 import { fixedClockNow } from '../../../lib/fixed-clock';
 import { kyivDate } from '../../../lib/kyiv-date';
+import { fixedClock } from '../../domain/clock';
+import {
+  failOutcome,
+  passOutcome,
+  plannedEndDate,
+} from '../../domain/probation/period';
 import { insertProbations } from '../../repositories/probation';
 import { recountStageCounts } from '../../repositories/vacancy-stage-count';
 import * as schema from '../schema';
@@ -909,6 +915,7 @@ export async function insertSeedCandidates(
       if (pipeline.interviews.length)
         await tx.insert(schema.interview).values(pipeline.interviews);
       const started = path.find((step) => step.stage === 'PROBATION');
+      const probationRecords: Parameters<typeof record>[] = [];
       if (started) {
         const status =
           end === 'PROBATION_PASSED'
@@ -917,11 +924,18 @@ export async function insertSeedCandidates(
               ? 'FAILED'
               : 'ACTIVE';
         const finished = status !== 'ACTIVE';
+        const probationId = demoId(`probation:${c.key}:${n}`);
+        const startDate = kyivDate(started.at);
+        const period = {
+          startDate,
+          days: vacancy.probationDays,
+          plannedEndDate: plannedEndDate(startDate, vacancy.probationDays),
+        };
         await insertProbations(tx, [
           {
-            id: demoId(`probation:${c.key}:${n}`),
+            id: probationId,
             applicationId,
-            startDate: kyivDate(started.at),
+            startDate,
             probationDays: vacancy.probationDays,
             status,
             actualEndDate: finished ? kyivDate(a.to) : null,
@@ -933,6 +947,70 @@ export async function insertSeedCandidates(
             updatedAt: a.to,
           },
         ]);
+        const event = {
+          verticalId: vacancy.verticalId,
+          vacancyId: vacancy.id,
+          candidateId: id,
+          applicationId,
+          subjectType: 'application',
+          subjectId: applicationId,
+        };
+        probationRecords.push([
+          {
+            ...event,
+            occurredAt: started.at,
+            actor: stageActor('PROBATION', c.owner, leadEmail, a),
+            type: 'probation.started',
+            payload: {
+              probationId,
+              startDate,
+              days: period.days,
+              plannedEndDate: period.plannedEndDate,
+              ownerId,
+              sourcerId: ownerId,
+            },
+          },
+        ]);
+        if (finished) {
+          const clock = fixedClock(a.to);
+          const closedPayload = {
+            probationId,
+            startDate,
+            plannedEndDate: period.plannedEndDate,
+            ownerId,
+          };
+          const closedEvent = { ...event, occurredAt: a.to, actor: closer };
+          if (status === 'PASSED') {
+            const { actualEndDate, early } = passOutcome(period, clock);
+            probationRecords.push([
+              {
+                ...closedEvent,
+                type: 'probation.passed',
+                payload: {
+                  ...closedPayload,
+                  actualEndDate,
+                  early,
+                  override: false,
+                },
+              },
+            ]);
+          } else {
+            const { actualEndDate, daysWorked } = failOutcome(period, clock);
+            probationRecords.push([
+              {
+                ...closedEvent,
+                type: 'probation.failed',
+                payload: {
+                  ...closedPayload,
+                  actualEndDate,
+                  reasonCode: a.reason,
+                  daysWorked,
+                },
+              },
+              a.comment ? { comment: a.comment } : undefined,
+            ]);
+          }
+        }
       }
       const common = {
         verticalId: vacancy.verticalId,
@@ -967,12 +1045,18 @@ export async function insertSeedCandidates(
               payload: {
                 from: previous.stage,
                 to: step.stage,
-                ...(step.stage === 'REJECTED' ? { reasonCode: a.reason } : {}),
+                ...(step.stage === 'REJECTED' ||
+                step.stage === 'PROBATION_FAILED'
+                  ? { reasonCode: a.reason }
+                  : {}),
               },
             },
-            last && a.comment ? { comment: a.comment } : undefined,
+            last && a.comment && step.stage !== 'PROBATION_FAILED'
+              ? { comment: a.comment }
+              : undefined,
           );
       }
+      for (const entry of probationRecords) await record(...entry);
     }
 
     if (c.transfer) {

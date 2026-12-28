@@ -162,10 +162,28 @@ describe('candidate demo seed [STORY-SEED-3, D138]', () => {
 
   it('gives a failed probation a reason text, kept out of the payload', async () => {
     const rows = await db.admin`select p.data from app.entity_event e
-      left join app.entity_event_pii p on p.event_id = e.id where e.payload->>'to' = 'PROBATION_FAILED'`;
+      left join app.entity_event_pii p on p.event_id = e.id where e.type = 'probation.failed'`;
     expect(rows.length).toBeGreaterThan(0);
     for (const { data } of rows)
       expect(data).toEqual({ comment: expect.stringMatching(/\S{3,}/) });
+  });
+
+  it('records the probation events of every seeded probation [ADR-030 §4.3]', async () => {
+    const wrong = await db.admin`select p.id from app.probation p
+      join app.application a on a.id = p.application_id
+      where not exists (select 1 from app.entity_event e where e.application_id = p.application_id
+          and e.type = 'probation.started' and e.payload->>'probationId' = p.id::text
+          and e.payload->>'startDate' = p.start_date::text
+          and e.payload->>'plannedEndDate' = p.planned_end_date::text)
+        or (p.status <> 'ACTIVE') <> exists (select 1 from app.entity_event e
+          where e.application_id = p.application_id
+            and e.type = 'probation.' || lower(p.status)
+            and e.occurred_at = p.closed_at
+            and e.payload->>'actualEndDate' = p.actual_end_date::text)
+        or p.fail_reason_code is distinct from (select e.payload->>'reasonCode'
+          from app.entity_event e where e.application_id = p.application_id
+            and e.type = 'application.stage_changed' and e.payload->>'to' = 'PROBATION_FAILED')`;
+    expect(wrong).toEqual([]);
   });
 
   it('builds fixtures XP (day 35 of 90), XN, XA and XD', async () => {
@@ -216,6 +234,9 @@ describe('candidate demo seed [STORY-SEED-3, D138]', () => {
       'candidate.deleted',
       'candidate.vertical_transferred',
       'comment.added',
+      'probation.failed',
+      'probation.passed',
+      'probation.started',
     ]);
     const bad = await db.admin`
       with chain as (
@@ -224,7 +245,7 @@ describe('candidate demo seed [STORY-SEED-3, D138]', () => {
           case when a.source_type = 'ROUTED' then 'SUBMITTED_TO_TL' else 'NEW' end as initial,
           a.stage, a.closed_reason_code
         from app.application a join app.entity_event e on e.application_id = a.id
-          and e.type <> 'comment.added'
+          and e.type <> 'comment.added' and e.type not like 'probation.%'
         window w as (partition by e.application_id order by e.id)
       )
       select id from chain c
