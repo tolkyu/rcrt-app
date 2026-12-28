@@ -451,7 +451,6 @@ test.describe('Head Recruiter at the offer [PIPE-06, D241]', () => {
   });
 
   test('captures the card at the offer', async ({ page }, info) => {
-    test.setTimeout(60_000);
     const name = await seedAt(info, 'картка на офері', 'OFFER');
     await freezeGalleryClock(page, { wallClock: true });
     await openCard(page, seeded!, name);
