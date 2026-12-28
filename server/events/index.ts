@@ -9,6 +9,10 @@ import {
   INTERVIEW_KINDS,
   INTERVIEW_RESULTS,
 } from '../../lib/interview-options';
+import {
+  OFFER_PROBATION_DAYS_MAX,
+  OFFER_PROBATION_DAYS_MIN,
+} from '../../lib/offer-options';
 import { USER_PROFILE_FIELDS } from '../../lib/user-constants';
 import {
   VACANCY_PRIORITIES,
@@ -78,6 +82,11 @@ export const STAGE_CHANGE_VIA = [
   'TL_INTERVIEW_PASS',
   'TL_INTERVIEW_REJECT',
   'POLYGRAPH_REVIEW',
+  'CONFIRM_FIRST_DAY',
+  'FIRST_DAY_NO_SHOW',
+  'PROBATION_PASS',
+  'PROBATION_FAIL',
+  'PROBATION_UNDO',
 ] as const;
 
 const screeningInterview = z
@@ -124,6 +133,53 @@ const OFFER_EVENT_PAYLOADS = {
   'offer.declined': addressedOffer,
   'offer.expired': addressedOffer,
   'offer.superseded': addressedOffer,
+} as const satisfies Record<string, z.ZodType<Record<string, unknown>>>;
+
+const reasonCode = z
+  .string()
+  .regex(/^[A-Z][A-Z0-9_]*$/)
+  .max(60);
+
+const date = z.iso.date();
+const probationRef = z.object({ probationId: id, ...addressed });
+const probationClosed = probationRef.extend({
+  startDate: date,
+  actualEndDate: date,
+  plannedEndDate: date,
+  ownerId: id,
+});
+const PROBATION_EVENT_PAYLOADS = {
+  'probation.started': probationRef
+    .extend({
+      offerId: id,
+      offerVersionNo: z.int().positive(),
+      startDate: date,
+      days: z.int().min(OFFER_PROBATION_DAYS_MIN).max(OFFER_PROBATION_DAYS_MAX),
+      plannedEndDate: date,
+      ownerId: id,
+      sourcerId: id,
+    })
+    .strict(),
+  'probation.passed': probationClosed
+    .extend({ early: z.boolean(), override: z.boolean() })
+    .strict(),
+  'probation.failed': probationClosed
+    .extend({ reasonCode, daysWorked: z.int().positive() })
+    .strict(),
+  'probation.corrected': probationRef
+    .extend({
+      previousStartDate: date,
+      startDate: date,
+      previousPlannedEndDate: date,
+      plannedEndDate: date,
+    })
+    .strict(),
+  'probation.reopened': probationRef
+    .extend({
+      previousStatus: z.enum(['PASSED', 'FAILED']),
+      previousActualEndDate: date,
+    })
+    .strict(),
 } as const satisfies Record<string, z.ZodType<Record<string, unknown>>>;
 
 const PIPELINE_EVENT_PAYLOADS = {
@@ -270,7 +326,7 @@ export const EVENT_PAYLOADS = {
     .object({ fields: z.array(z.enum(VACANCY_EDIT_FIELDS)).min(1) })
     .strict(),
   'vacancy.status_changed': z
-    .object({ from: vacancyStatus, to: vacancyStatus })
+    .object({ from: vacancyStatus, to: vacancyStatus, ...addressed })
     .strict(),
   'vacancy.urgency_changed': z
     .object({ from: vacancyPriority, to: vacancyPriority })
@@ -302,11 +358,7 @@ export const EVENT_PAYLOADS = {
     .object({
       from: z.enum(APPLICATION_STAGES),
       to: z.enum(APPLICATION_STAGES),
-      reasonCode: z
-        .string()
-        .regex(/^[A-Z][A-Z0-9_]*$/)
-        .max(60)
-        .optional(),
+      reasonCode: reasonCode.optional(),
       via: z.enum(STAGE_CHANGE_VIA).optional(),
       teamLeadId: id.optional(),
       onBehalf: z.boolean().optional(),
@@ -345,6 +397,7 @@ export const EVENT_PAYLOADS = {
   ...PIPELINE_EVENT_PAYLOADS,
   ...POLYGRAPH_EVENT_PAYLOADS,
   ...OFFER_EVENT_PAYLOADS,
+  ...PROBATION_EVENT_PAYLOADS,
   'comment.added': z.object({ commentId: id, ...addressed }).strict(),
   'comment.edited': z.object({ commentId: id, ...addressed }).strict(),
   'comment.deleted': z.object({ commentId: id }).strict(),
@@ -369,7 +422,7 @@ export type EventType = keyof typeof EVENT_PAYLOADS;
 export const EVENT_TYPES = Object.keys(EVENT_PAYLOADS) as EventType[];
 
 const json = z.json();
-const retakePii = z.strictObject({ comment: z.string().min(1) });
+const commentPii = z.strictObject({ comment: z.string().min(1) });
 
 const envelopeSchema = z
   .object({
@@ -407,7 +460,7 @@ export async function appendEvent<T extends EventType>(
     const allowedPii =
       data.pii === null ||
       (data.type === 'polygraph.retake_requested' &&
-        retakePii.safeParse(data.pii).success);
+        commentPii.safeParse(data.pii).success);
     if (!allowedPii || data.sensitivity !== 'GENERAL')
       throw new Error(`${data.type} holds no PII and is GENERAL`);
   }
@@ -416,6 +469,12 @@ export async function appendEvent<T extends EventType>(
     (data.pii !== null || data.sensitivity !== 'GENERAL')
   )
     throw new Error(`${data.type} holds no PII and is GENERAL`);
+  if (
+    data.type in PROBATION_EVENT_PAYLOADS &&
+    ((data.pii !== null && !commentPii.safeParse(data.pii).success) ||
+      data.sensitivity !== 'GENERAL')
+  )
+    throw new Error(`${data.type} holds only a comment and is GENERAL`);
   const payload = EVENT_PAYLOADS[data.type].parse(data.payload);
   const pii =
     data.type === 'vacancy.updated' && data.pii !== null

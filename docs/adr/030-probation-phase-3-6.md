@@ -541,3 +541,13 @@ Q-271 blocks the reopen part of S6; Q-272 and Q-273 block S13 and S15 texts only
 - One more table and three permission codes; no job, no paid service, no message to anyone.
 - `vacancy.status` gains a system writer; every writer that changes places must call `fillIfFull`.
 - Phase 4 gets complete events; Phase 5 adds the bell on the same conditions as §8.
+
+## 14. Errata (slice S2a)
+
+| Topic                       | As built                                                                                                                          |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Probation event payloads    | All five take optional `recipientUserIds` (§4.3 recipients).                                                                      |
+| `NOTHING_CHANGED` (no §4.1) | 400 on `body.startDate`.                                                                                                          |
+| Missing reason              | Plain `reasonCode` schema error (400 `VALIDATION_FAILED`); no own code.                                                           |
+| Audit actions               | `probation.*` are not in `AUDIT_ACTION_GROUPS` until Q-273 gives labels: «Журнал дій» shows «Інша дія» and cannot filter by them. |
+| `vacancy.status_changed`    | S6 must not return `recipientUserIds` from the vacancy history service.                                                           |
