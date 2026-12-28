@@ -337,6 +337,13 @@
       "when": 1798461299761,
       "tag": "0049_probation",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798489956103,
+      "tag": "0050_application_closed_stage_guard",
+      "breakpoints": true
     }
   ]
 }

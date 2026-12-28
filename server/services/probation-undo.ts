@@ -3,6 +3,7 @@ import type { UndoProbationInput } from '../../lib/schemas/probation-correct';
 import { writeAudit } from '../audit';
 import type { VerticalId } from '../authz/types';
 import type { RequestContext } from '../context/request-context';
+import { PROBATION_TRANSITIONS } from '../domain/pipeline/transitions';
 import { appendEvent } from '../events';
 import { ConflictError } from '../http/errors';
 import { uuidOf } from '../http/params';
@@ -61,7 +62,7 @@ export async function undoProbation(
         throw new Error('UNEXPECTED_PROBATION_WRITE undo');
       const { status: previousStatus, actualEndDate } = current;
       return {
-        to: 'PROBATION',
+        to: PROBATION_TRANSITIONS.undo.to,
         columns: {
           teamLeadId,
           closedAt: null,
@@ -102,7 +103,7 @@ export async function undoProbation(
             ...subjectRefs,
             payload: {
               from: locked.stage,
-              to: 'PROBATION',
+              to: PROBATION_TRANSITIONS.undo.to,
               via: 'PROBATION_UNDO',
             },
           });
@@ -117,7 +118,11 @@ export async function undoProbation(
               status: previousStatus,
               actualEndDate,
             },
-            after: { stage: 'PROBATION', version, status: 'ACTIVE' },
+            after: {
+              stage: PROBATION_TRANSITIONS.undo.to,
+              version,
+              status: 'ACTIVE',
+            },
           });
           if (previousStatus === 'FAILED')
             await fillIfFull(tx, at, locked.vacancyId);
