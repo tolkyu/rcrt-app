@@ -1,5 +1,8 @@
 import type { VacancyDetail } from '../../lib/schemas/vacancy';
-import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
+import {
+  ACTIVE_APPLICATION_STAGES,
+  TEAM_LEAD_MOVABLE_STAGES,
+} from '../../lib/candidate-options';
 import {
   setVacancyTeamLeadSchema,
   type SetVacancyTeamLeadInput,
@@ -7,7 +10,10 @@ import {
 import { writeAudit } from '../audit';
 import { hasAnyGrant, requirePermission } from '../authz/can';
 import type { VerticalId } from '../authz/types';
-import { hasGrantCovering, isTeamEditable } from '../authz/vacancy-assignment';
+import {
+  hasGrantCovering,
+  isTeamLeadChangeable,
+} from '../authz/vacancy-assignment';
 import type { RequestContext } from '../context/request-context';
 import { appendEvent, emitChange, emitVacancyChange } from '../events';
 import {
@@ -54,7 +60,12 @@ export async function setVacancyTeamLead(
       throw new ForbiddenError();
     const row = await lockVacancyForTeamLead(tx, id);
     if (!row || row.deletedAt) throw new NotFoundError();
-    if (!isTeamEditable(row.status)) throw new ConflictError('VACANCY_CLOSED');
+    const applications = await lockVacancyTeamLeadApplications(tx, id);
+    const hasProbation = applications.some(
+      ({ stage }) => stage === 'PROBATION',
+    );
+    if (!isTeamLeadChangeable(row.status, hasProbation))
+      throw new ConflictError('VACANCY_CLOSED');
     const freshCtx = { ...ctx, auth: authors.auth };
     if (row.teamLeadId === body.teamLeadId)
       return readVacancy(freshCtx, tx, id);
@@ -68,13 +79,17 @@ export async function setVacancyTeamLead(
     if (row.version !== body.expectedVersion)
       throw new ConflictError('STALE_STATE');
 
-    const applications = await lockVacancyTeamLeadApplications(tx, id);
     const active = applications.filter(({ stage }) =>
       ACTIVE_APPLICATION_STAGES.some((value) => value === stage),
     );
     if (body.teamLeadId === null && active.length > 0)
       throw new ConflictError('TEAM_LEAD_REMOVE_BLOCKED');
-    if (active.some(({ stage }) => stage !== 'NEW' && stage !== 'IN_WORK'))
+    if (
+      active.some(
+        ({ stage }) =>
+          !TEAM_LEAD_MOVABLE_STAGES.some((value) => value === stage),
+      )
+    )
       throw new ConflictError('TEAM_LEAD_CHANGE_BLOCKED');
     const now = ctx.clock.now();
 

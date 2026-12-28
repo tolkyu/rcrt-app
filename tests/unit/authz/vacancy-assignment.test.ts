@@ -9,6 +9,7 @@ import {
   hasGrantCovering,
   hasOwnGrant,
   isTeamEditable,
+  isTeamLeadChangeable,
   selfAssignVerticals,
 } from '@/server/authz/vacancy-assignment';
 import {
@@ -109,8 +110,39 @@ describe('canAssignRecruiters and canSetTeamLead [D130-1, D130-3]', () => {
     const auth = roleContext(role);
     const expected = MANAGERS.includes(role);
     expect(canAssignRecruiters(auth, open)).toBe(expected);
-    expect(canSetTeamLead(auth, { ...open, teamLead: null })).toBe(expected);
+    expect(
+      canSetTeamLead(auth, { ...open, teamLead: null, hasProbation: false }),
+    ).toBe(expected);
   });
+
+  it.each(ROLE_COLUMNS)('%s on closed vacancies with probation', (role) => {
+    const auth = roleContext(role);
+    for (const status of ['FILLED', 'CANCELLED'] as const) {
+      const facts = { verticalId: GAMBLING, status, teamLead: { id: OTHER } };
+      expect(canSetTeamLead(auth, { ...facts, hasProbation: true })).toBe(
+        MANAGERS.includes(role),
+      );
+      expect(canSetTeamLead(auth, { ...facts, hasProbation: false })).toBe(
+        false,
+      );
+    }
+  });
+
+  it.each([
+    ['DRAFT', false, false],
+    ['DRAFT', true, false],
+    ['OPEN', false, true],
+    ['ON_HOLD', false, true],
+    ['FILLED', false, false],
+    ['FILLED', true, true],
+    ['CANCELLED', false, false],
+    ['CANCELLED', true, true],
+  ] as const)(
+    'isTeamLeadChangeable(%s, probation %s) is %s',
+    (status, hasProbation, expected) => {
+      expect(isTeamLeadChangeable(status, hasProbation)).toBe(expected);
+    },
+  );
 
   it.each([
     ['DRAFT', false],
@@ -122,14 +154,24 @@ describe('canAssignRecruiters and canSetTeamLead [D130-1, D130-3]', () => {
     const auth = roleContext('HEAD_RECRUITER');
     const vacancy = { verticalId: GAMBLING, status };
     expect(canAssignRecruiters(auth, vacancy)).toBe(expected);
-    expect(canSetTeamLead(auth, { ...vacancy, teamLead: null })).toBe(expected);
+    expect(
+      canSetTeamLead(auth, {
+        ...vacancy,
+        teamLead: null,
+        hasProbation: false,
+      }),
+    ).toBe(expected);
   });
 
   it('a set Team Lead can be changed by the covering manager [D189]', () => {
     const auth = roleContext('HEAD_RECRUITER');
-    expect(canSetTeamLead(auth, { ...open, teamLead: { id: OTHER } })).toBe(
-      true,
-    );
+    expect(
+      canSetTeamLead(auth, {
+        ...open,
+        teamLead: { id: OTHER },
+        hasProbation: false,
+      }),
+    ).toBe(true);
     expect(canAssignRecruiters(auth, open)).toBe(true);
   });
 
@@ -137,7 +179,9 @@ describe('canAssignRecruiters and canSetTeamLead [D130-1, D130-3]', () => {
     const crypto = { verticalId: CRYPTO, status: 'OPEN' } as const;
     const head = roleContext('HEAD_RECRUITER');
     expect(canAssignRecruiters(head, crypto)).toBe(false);
-    expect(canSetTeamLead(head, { ...crypto, teamLead: null })).toBe(false);
+    expect(
+      canSetTeamLead(head, { ...crypto, teamLead: null, hasProbation: false }),
+    ).toBe(false);
     expect(canAssignRecruiters(roleContext('ADMIN', 'aal1'), open)).toBe(false);
   });
 });
@@ -255,6 +299,7 @@ describe('only GLOBAL and VERTICAL grants cover, by scope kind and not by role n
         canSetTeamLead(holding('vacancy.team_lead.set', { kind }), {
           ...open,
           teamLead: null,
+          hasProbation: false,
         }),
       ).toBe(true);
     },
@@ -289,6 +334,7 @@ describe('only GLOBAL and VERTICAL grants cover, by scope kind and not by role n
         canSetTeamLead(holding('vacancy.team_lead.set', scope, verticalIds), {
           ...open,
           teamLead: null,
+          hasProbation: false,
         }),
       ).toBe(false);
     },

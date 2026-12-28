@@ -10,7 +10,12 @@ const ADMIN = { role: 'ADMIN', verticalId: null } as const;
 const recruiter = { role: 'RECRUITER', verticalId: GAMBLING } as const;
 const head = { role: 'HEAD_RECRUITER', verticalId: GAMBLING } as const;
 const lead = { role: 'TEAM_LEAD', verticalId: GAMBLING } as const;
-const open = { verticalId: GAMBLING, status: 'OPEN', teamLead: null } as const;
+const open = {
+  verticalId: GAMBLING,
+  status: 'OPEN',
+  teamLead: null,
+  hasProbation: false,
+} as const;
 
 describe('needsMfa [D63, STORY-VAC-02-1, VAC-03-1, VAC-03-2]', () => {
   it('an Admin who is also a Recruiter lacks the Admin controls at aal1', () => {

@@ -5,6 +5,7 @@ import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { DbExecutor } from '../../server/db';
 import * as schema from '../../server/db/schema';
+import type { AuthDependencies } from '../../server/services/auth/deps';
 import { createApplication } from '../../server/services/application-create';
 import { withdrawApplication } from '../../server/services/application-close';
 import { reassignApplicationOwners } from '../../server/services/application-reassign';
@@ -13,6 +14,7 @@ import {
   submitToTeamLead,
 } from '../../server/services/application-transition-screening';
 import { mergeCandidates } from '../../server/services/candidate-merge';
+import { deactivateUser } from '../../server/services/user-activation';
 import { setVacancyTeamLead } from '../../server/services/vacancy-team-lead-set';
 import {
   addUser,
@@ -544,5 +546,109 @@ describe('Team Lead locks [D189, ADR024 5.2]', () => {
     expect(
       audits.filter(({ action }) => action === 'application.team_lead_changed'),
     ).toMatchObject([{ candidateId: w.winnerId }]);
+  });
+});
+
+describe('Deactivation against a Team Lead change with probation [D286]', () => {
+  const unusedDeps = {} as unknown as AuthDependencies;
+  async function probationFixture() {
+    const w = await fixture();
+    const oldLead = await addUser(db, { roles: rolesOf(world).teamLead });
+    const admin = await addUser(db, { roles: rolesOf(world).admin });
+    const vacancyId = await world.addVacancy({
+      title: `Випробування ${randomUUID()}`,
+      team_lead_id: oldLead,
+      status: 'FILLED',
+      closed_at: NOW,
+    });
+    await db.insert(schema.application).values({
+      candidateId: w.loserId,
+      vacancyId,
+      verticalId: world.verticals.v1,
+      positionId: world.positions.p1,
+      teamLeadId: oldLead,
+      stage: 'PROBATION',
+      maxStageReached: 8,
+      ownerId: w.who,
+      sourcerId: w.who,
+      sourceType: 'DIRECT',
+      stageEnteredAt: NOW,
+      lastActivityAt: NOW,
+    });
+    return { ...w, vacancyId, oldLead, admin };
+  }
+  type Takeover = Awaited<ReturnType<typeof probationFixture>>;
+  const deactivate = (w: Takeover, userId: string, executor: DbExecutor = db) =>
+    deactivateUser(
+      unusedDeps,
+      contextFor(executor, w.admin, rolesOf(world).admin),
+      userId,
+      { expectedVersion: 1 },
+    );
+  const activeLead = async (w: Takeover) => {
+    const [row] = await db
+      .select({
+        teamLeadId: schema.vacancy.teamLeadId,
+        isActive: schema.appUser.isActive,
+      })
+      .from(schema.vacancy)
+      .innerJoin(
+        schema.appUser,
+        eq(schema.appUser.id, schema.vacancy.teamLeadId),
+      )
+      .where(eq(schema.vacancy.id, w.vacancyId));
+    return row;
+  };
+
+  it('deactivating the new lead queues behind the change and is then refused', async () => {
+    const w = await probationFixture();
+    const refusal = await overlap(
+      async (tx) => {
+        await set(w, tx);
+      },
+      async () => {},
+      () => problem(deactivate(w, w.lead)),
+      'for no key update',
+    );
+    expect(refusal).toEqual({ status: 409, code: 'USER_HAS_OPEN_WORK' });
+    expect(await activeLead(w)).toEqual({
+      teamLeadId: w.lead,
+      isActive: true,
+    });
+  });
+
+  it('a change queued behind the deactivation of the new lead is refused', async () => {
+    const w = await probationFixture();
+    const refusal = await overlap(
+      async (tx) => {
+        await deactivate(w, w.lead, tx);
+      },
+      async () => {},
+      () => problem(set(w)),
+      'for share',
+    );
+    expect(refusal).toMatchObject({ status: 400 });
+    expect(await activeLead(w)).toEqual({
+      teamLeadId: w.oldLead,
+      isActive: true,
+    });
+  });
+
+  it('the old lead is refused without waiting while the change is open, then allowed', async () => {
+    const w = await probationFixture();
+    await db.transaction(async (tx) => {
+      await set(w, tx);
+      expect(await problem(deactivate(w, w.oldLead))).toEqual({
+        status: 409,
+        code: 'USER_HAS_OPEN_WORK',
+      });
+    });
+    expect(await deactivate(w, w.oldLead)).toMatchObject({
+      status: 'DEACTIVATED',
+    });
+    expect(await activeLead(w)).toEqual({
+      teamLeadId: w.lead,
+      isActive: true,
+    });
   });
 });

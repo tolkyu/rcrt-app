@@ -87,7 +87,7 @@ export function TeamPanel({
   const stepUpTeamLead = stepUp && !vacancy.canSetTeamLead;
   const counts = vacancy.teamLeadApplications;
   const passed = counts?.passed ?? 0;
-  const active = passed + (counts?.movable ?? 0);
+  const active = passed + (counts?.movable ?? 0) + (counts?.probation ?? 0);
   const shown = expanded ? recruiters : recruiters.slice(0, VISIBLE);
 
   const close = (next: TeamNext | null) => {

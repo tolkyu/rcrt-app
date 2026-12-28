@@ -52,25 +52,28 @@ export async function userHasOpenVacancyWork(
     isTeamLeadAssignment({ role }) && verticalId ? [verticalId] : [],
   );
   const recruiterVerticals = sourcerVerticals(remainingRoles);
+  const open = inArray(vacancy.status, ['OPEN', 'ON_HOLD']);
+  const hasProbation = sql`exists (select 1 from ${application} where ${application.vacancyId} = ${vacancy.id} and ${application.stage} = 'PROBATION' and ${application.deletedAt} is null)`;
   const [row] = await db
     .select({ id: vacancy.id })
     .from(vacancy)
     .where(
       and(
         isNull(vacancy.deletedAt),
-        inArray(vacancy.status, ['OPEN', 'ON_HOLD']),
         or(
           and(
             eq(vacancy.teamLeadId, userId),
             teamLeadVerticals.length
               ? notInArray(vacancy.verticalId, teamLeadVerticals)
-              : sql`true`,
+              : undefined,
+            or(open, hasProbation),
           ),
           and(
+            open,
             sql`exists (select 1 from ${vacancyRecruiter} where ${vacancyRecruiter.vacancyId} = ${vacancy.id} and ${vacancyRecruiter.userId} = ${userId})`,
             recruiterVerticals.length
               ? notInArray(vacancy.verticalId, recruiterVerticals)
-              : sql`true`,
+              : undefined,
           ),
         ),
       ),
