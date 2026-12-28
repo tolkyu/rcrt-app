@@ -24,6 +24,7 @@ import {
 import { seedDemoCandidates } from '../../server/db/seed/candidates';
 import { seedDemoVacancies } from '../../server/db/seed/vacancies';
 import { ACTION_ROWS, outcomeOf } from '../unit/authz/interview-actions';
+import { rewound } from '../support/rewound';
 import { createTemporaryDatabase } from './temporary-database';
 
 const idOf = (email: string) => demoId(`user:${email}`);
@@ -67,7 +68,9 @@ const RANK: Partial<Record<Stage, number>> = {
 
 async function place(stage: Stage, deleted = false) {
   const closed = stage === 'REJECTED';
-  await db.admin`update app.application set stage = ${stage},
+  await rewound(
+    db.admin,
+    (tx) => tx`update app.application set stage = ${stage},
       max_stage_reached = ${RANK[stage]!},
       tl_decision = ${stage === 'IN_WORK' ? null : 'ACCEPTED'},
       closed_at = case when ${closed} then now() end,
@@ -77,7 +80,8 @@ async function place(stage: Stage, deleted = false) {
       deleted_at = case when ${deleted} then now() end,
       deleted_by = ${deleted ? idOf('admin@demo') : null},
       delete_reason = ${deleted ? 'test' : null}
-    where id = ${target}`;
+    where id = ${target}`,
+  );
 }
 
 const matches = async (where: ReturnType<typeof applicationReadWhere>) => {

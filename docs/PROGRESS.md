@@ -1,5 +1,11 @@
 # PROGRESS
 
+## 2026-12-28 — Closed applications are guarded in the database [PIPE-07, PROB-05]
+
+- Migration `0050_application_closed_stage_guard`: a closed application accepts only the undo of a rejection (back to the stage it was closed from) or of a probation result (back to «Випробування»). New `application.stage_changed` events accept only pairs of the transition table; old events stay readable.
+- Known limits: the 7-day window, permissions and close reasons are checked in the services, not in the database; `closed_at`, `closed_by` and `closed_reason_code` of a closed row stay writable.
+- Deploy: `CREATE TRIGGER` blocks writes to `application` for a moment; run it outside working hours or with a short `lock_timeout`.
+
 ## 2026-12-28 — Closing: probation (3.6) [PROB-01..07, SHOT-01..03, D282-D295]
 
 | Part      | In the product                                                                                                     |
