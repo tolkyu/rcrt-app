@@ -13,6 +13,7 @@ import { requirePermission } from '../authz/can';
 import {
   applicationReadWhere,
   applicationWriteWhere,
+  offerFileReadWhere,
   polygraphFileReadWhere,
 } from '../authz/candidate-scope';
 import { rateLimitSecret } from '../config/runtime';
@@ -39,6 +40,7 @@ import {
   releasedActions,
   releasedBlocked,
 } from './shared/pipeline-release';
+import { latestOfferState } from './shared/offer-state';
 
 function cursorContext(
   ctx: RequestContext,
@@ -59,6 +61,14 @@ function cursorContext(
 }
 
 const RECRUITING_SCOPES = new Set(['GLOBAL', 'VERTICAL', 'OWN']);
+
+function presentOfferState(
+  ctx: RequestContext,
+  { status, validUntil, readsDrafts }: NonNullable<BoardRow['offer']>,
+) {
+  if (!status) return readsDrafts ? 'NONE' : 'PREPARING';
+  return latestOfferState(ctx, { status, validUntil, readsDrafts });
+}
 
 function present(
   ctx: RequestContext,
@@ -130,6 +140,7 @@ function present(
       ),
       scheduledAt: row.polygraph.scheduledAt,
     },
+    offerState: row.offer && { state: presentOfferState(ctx, row.offer) },
     blocked: releasedBlocked(state, machine).filter(({ action }) =>
       offeredOnBoard(ctx.auth, action, row.stage),
     ),
@@ -171,6 +182,7 @@ async function list(
     stages,
     read: applicationReadWhere(ctx.auth),
     polygraphFileRead: polygraphFileReadWhere(ctx.auth),
+    offerFileRead: offerFileReadWhere(ctx.auth),
     writes: new Map(
       BOARD_WRITE_PERMISSIONS.map((permission) => [
         permission,

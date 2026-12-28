@@ -30,6 +30,7 @@ export const card = (
   screeningAt: null,
   interview: null,
   polygraph: null,
+  offerState: null,
   blocked: [],
   actions: [],
   ...overrides,

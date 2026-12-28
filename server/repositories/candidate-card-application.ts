@@ -17,6 +17,7 @@ import {
 import { SCREENING_DATA_EVENT_TYPES } from '../events';
 import { groupTakenSql } from './application-routing';
 import { cardInterviewColumn } from './candidate-card-interview';
+import { cardOfferColumn } from './offer-read';
 import { cardPolygraphColumn } from './polygraph-read';
 
 export const CARD_APPLICATIONS_MAX = 100;
@@ -36,6 +37,7 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
     .select({
       id: application.id,
       polygraph: cardPolygraphColumn(scopes.polygraph),
+      offerState: cardOfferColumn(scopes.offerFile),
       candidateId: application.candidateId,
       version: application.version,
       verticalId: application.verticalId,

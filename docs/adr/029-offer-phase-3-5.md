@@ -203,7 +203,7 @@ A new version over an `ACCEPTED` offer needs `OPEN` (D268): `VACANCY_ON_HOLD` on
 | ------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
 | Two first drafts; mark against reject; accept against expiry, decline or new version | one wins, the other 409 `STALE_STATE`                       |
 | Double click                                                                         | one write (idempotency)                                     |
-| Template saved between render and commit                                             | the letter stays; it stores `template_version`              |
+| Template saved between render and commit                                             | 409 `OFFER_TEMPLATE_CHANGED`; nothing is saved              |
 | Expiry job against any write                                                         | the job rechecks status and term under the application lock |
 
 ## 8. Authorization
@@ -300,6 +300,10 @@ Errata (slice A1): the template PUT sends `expectedVersion` (0 creates), not `ve
 Errata (slice B1): `POST …/offer/versions` takes `{expectedVersion, terms?}`; `comment` arrives with B4b. Until then a version over `SENT` or `ACCEPTED` answers 403 without `offer.send`, else 409 `INVALID_TRANSITION`. For the first version the «unchanged» probation length is the vacancy value. Extra 400 field code `too_many_lines` (more than 40 lines in `additionalTerms`). The font check reads the TTF character map in `integrations/pdf/font-coverage.ts`, so a draft write does not load the PDF library; the two draft routes trace the fonts.
 
 `PREPARING` = a non-restricted reader while the latest version is a draft; the draft is not in `versions`. `message` appears for a live `SENT` or formed draft. `cancellation` appears for an actor who may close a sent version; the client takes it before the write.
+
+Errata (slice B2): the letter preview is audited as `offer.salary_viewed` with `source: 'letter_preview'`; the file URL answers the common file URL shape; an Admin who is not a Head HR always sends `signerId`; rendering is limited to 10 per user and minute, the preview to another 10. A formed letter is final: a later change of the candidate name, vacancy title or template does not remove it; only an edit of the draft does. Forming again replaces it.
+
+Errata (slice B7): card and board carry `offerState {state}` (`offer` on the card is already the handover offer). On the board a non-restricted reader gets `PREPARING` also with no version (STORY-HIST-02-2 chip «Готується»). `warnings` go only to readers of `offer.file.read`, while the latest version is a draft or sent. `cancellation` covers a live sent or an accepted version, for an actor who may reject, withdraw, move back or replace it.
 
 | Status | Codes                                                                                                                                                                                                                    |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

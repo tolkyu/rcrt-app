@@ -12,13 +12,14 @@ import {
   listObjectsToRemove,
   markStorageDeleted,
   purgeExpiredPending,
+  purgeUnusedOfferFiles,
   purgeUnusedResultFiles,
 } from '../repositories/file-cleanup';
 import { runJob, type JobOutcome, type JobResult } from './run-job';
 
 export const FILES_CLEANUP_JOB = 'files-cleanup';
 const BATCH = 100;
-const UNUSED_RESULT_FILE_MS = 24 * 60 * 60 * 1000;
+const UNUSED_FILE_MS = 24 * 60 * 60 * 1000;
 const TIME_BUDGET_MS = 45_000;
 
 async function cleanFiles(
@@ -32,11 +33,13 @@ async function cleanFiles(
   );
   let expiredPending = 0;
   let unusedResultFiles = 0;
+  let unusedOfferFiles = 0;
   let removedObjects = 0;
   let failedObjects = 0;
   const stats = () => ({
     expiredPending,
     unusedResultFiles,
+    unusedOfferFiles,
     removedObjects,
     failedObjects,
   });
@@ -57,7 +60,7 @@ async function cleanFiles(
     expiredPending += expired;
     if (expired < BATCH) break;
   }
-  const unusedBefore = new Date(clock.now().getTime() - UNUSED_RESULT_FILE_MS);
+  const unusedBefore = new Date(clock.now().getTime() - UNUSED_FILE_MS);
   for (;;) {
     if (outOfTime()) return timeBudgetFailure();
     const unused = await purgeUnusedResultFiles(
@@ -67,6 +70,17 @@ async function cleanFiles(
       BATCH,
     );
     unusedResultFiles += unused;
+    if (unused < BATCH) break;
+  }
+  for (;;) {
+    if (outOfTime()) return timeBudgetFailure();
+    const unused = await purgeUnusedOfferFiles(
+      db,
+      unusedBefore,
+      clock.now(),
+      BATCH,
+    );
+    unusedOfferFiles += unused;
     if (unused < BATCH) break;
   }
   let afterId: string | null = null;

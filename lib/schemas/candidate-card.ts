@@ -20,6 +20,7 @@ import {
   BARE_HISTORY_TYPES,
   CANDIDATE_HISTORY_PAGE_SIZE,
   HISTORY_FILTERS,
+  OFFER_HISTORY_TYPES,
   POLYGRAPH_HISTORY_TYPES,
   SHOWN_RESCHEDULE_OUTCOMES,
 } from '../candidate-history';
@@ -28,6 +29,7 @@ import {
   CANDIDATE_SOURCE_CHANNELS,
 } from '../candidate-options';
 import { uuid } from './uuid';
+import { offerStateSchema } from './offer-state';
 import { polygraphStepperSchema, polygraphReadSchema } from './polygraph-read';
 
 export const candidateIdParamsSchema = z.object({ candidateId: uuid });
@@ -145,6 +147,7 @@ export const cardInterviewSchema = z
 export const candidateCardApplicationSchema = z
   .object({
     polygraph: polygraphStepperSchema.optional(),
+    offerState: offerStateSchema.optional(),
     id: z.uuid(),
     version: z.number().int().positive().meta({
       description:
@@ -489,6 +492,16 @@ export const candidateHistoryEventSchema = z
         .object({
           attemptNo: z.int().positive(),
           scheduledAt: z.iso.datetime().optional(),
+        })
+        .optional(),
+    }),
+    z.object({
+      ...eventBase,
+      type: z.enum(OFFER_HISTORY_TYPES),
+      data: z
+        .object({
+          versionNo: z.int().positive(),
+          salaryOutsideRange: z.boolean().optional(),
         })
         .optional(),
     }),

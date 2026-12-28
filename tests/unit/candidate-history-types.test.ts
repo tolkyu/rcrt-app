@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   FLAG_EVENT_TYPES,
   HISTORY_EVENT_TYPES,
+  OFFER_HISTORY_TYPES,
   POLYGRAPH_HISTORY_TYPES,
   historyTypes,
 } from '@/lib/candidate-history';
@@ -14,6 +15,7 @@ describe('history filters [STORY-CAND-04-2]', () => {
     expect(historyTypes('all', true)).toEqual([...HISTORY_EVENT_TYPES]);
     expect(historyTypes('stages', true)).toEqual([
       ...POLYGRAPH_HISTORY_TYPES,
+      ...OFFER_HISTORY_TYPES,
       'application.created',
       'application.stage_changed',
       'application.tl_accepted',

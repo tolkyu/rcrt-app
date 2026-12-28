@@ -616,6 +616,7 @@ const mockCard = (
   screeningAt: null,
   interview: null,
   polygraph: null,
+  offerState: null,
   blocked: [],
   actions: [],
   ...extra,

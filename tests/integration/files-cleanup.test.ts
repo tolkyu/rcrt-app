@@ -121,6 +121,7 @@ describe('files-cleanup job [ADR-004, STORY-CAND-01-3, STORY-CAND-01-4]', () => 
       stats: {
         expiredPending: 100,
         unusedResultFiles: 0,
+        unusedOfferFiles: 0,
         removedObjects: 0,
         failedObjects: 0,
       },
@@ -145,6 +146,7 @@ describe('files-cleanup job [ADR-004, STORY-CAND-01-3, STORY-CAND-01-4]', () => 
       stats: {
         expiredPending: 100,
         unusedResultFiles: 0,
+        unusedOfferFiles: 0,
         removedObjects: 0,
         failedObjects: 0,
       },
@@ -177,6 +179,7 @@ describe('files-cleanup job [ADR-004, STORY-CAND-01-3, STORY-CAND-01-4]', () => 
       stats: {
         expiredPending: 1,
         unusedResultFiles: 0,
+        unusedOfferFiles: 0,
         removedObjects: 1,
         failedObjects: 0,
       },
@@ -281,6 +284,7 @@ describe('files-cleanup job [ADR-004, STORY-CAND-01-3, STORY-CAND-01-4]', () => 
       stats: {
         expiredPending: 0,
         unusedResultFiles: 0,
+        unusedOfferFiles: 0,
         removedObjects: 1,
         failedObjects: 0,
       },
@@ -328,6 +332,7 @@ describe('files-cleanup job [ADR-004, STORY-CAND-01-3, STORY-CAND-01-4]', () => 
       stats: {
         expiredPending: 0,
         unusedResultFiles: 0,
+        unusedOfferFiles: 0,
         removedObjects: 0,
         failedObjects: 1,
       },
@@ -426,6 +431,7 @@ describe('files-cleanup job [ADR-004, STORY-CAND-01-3, STORY-CAND-01-4]', () => 
       stats: {
         expiredPending: 0,
         unusedResultFiles: 0,
+        unusedOfferFiles: 0,
         removedObjects: 0,
         failedObjects: 1,
       },

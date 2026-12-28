@@ -3,6 +3,7 @@ import {
   effectiveStatus,
   latestOffer,
   type OfferFacts,
+  type OfferStateFacts,
   type OfferStatus,
 } from './model';
 
@@ -20,7 +21,7 @@ export const listedOffers = (
   offers.filter((offer) => readsDrafts || offer.status !== 'DRAFT');
 
 export function offerViewState(
-  offers: readonly OfferFacts[],
+  offers: readonly (OfferStateFacts & Pick<OfferFacts, 'versionNo'>)[],
   readsDrafts: boolean,
   clock: Clock,
 ): OfferViewState {

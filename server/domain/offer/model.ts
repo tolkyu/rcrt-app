@@ -35,6 +35,11 @@ export interface OfferFacts {
 
 export type OfferLifecycle = Pick<OfferFacts, 'id' | 'status' | 'term'>;
 
+export interface OfferStateFacts {
+  readonly status: OfferStatus;
+  readonly term: Pick<OfferValidity, 'validUntil'> | null;
+}
+
 export interface OfferCaseFacts {
   readonly stage: Stage;
   readonly vacancyStatus: VacancyStatus;
@@ -42,13 +47,15 @@ export interface OfferCaseFacts {
   readonly verticalHasHeadHr: boolean;
 }
 
-export const isLapsed = (offer: OfferLifecycle, now: Date): boolean =>
+export const isLapsed = (offer: OfferStateFacts, now: Date): boolean =>
   offer.status === 'SENT' &&
   offer.term !== null &&
   now.getTime() >= offer.term.validUntil.getTime();
 
-export const effectiveStatus = (offer: OfferFacts, now: Date): OfferStatus =>
-  isLapsed(offer, now) ? 'EXPIRED' : offer.status;
+export const effectiveStatus = (
+  offer: OfferStateFacts,
+  now: Date,
+): OfferStatus => (isLapsed(offer, now) ? 'EXPIRED' : offer.status);
 
 export const latestOffer = <T extends Pick<OfferFacts, 'versionNo'>>(
   offers: readonly T[],

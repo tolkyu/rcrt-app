@@ -1,21 +1,19 @@
-import { writeAudit } from '../audit';
 import type { SystemContext } from '../context/request-context';
 import { offerExpiry } from '../domain/offer/expiry';
-import { appendEvent, emitChange } from '../events';
+import { emitChange } from '../events';
 import {
   lockCandidateRow,
   lockVacancyForTransition,
 } from '../repositories/application';
 import { findApplicationRefs } from '../repositories/application-transition';
-import { headHrOfVertical } from '../repositories/event-addressees';
 import { expireOffer, lockOfferVersions } from '../repositories/offer';
 import { liveApplicationWhere } from '../repositories/polygraph';
 import {
   bumpExpiredApplication,
   lockApplicationForExpiry,
 } from '../repositories/offer-expiry';
-import { addressees } from './shared/addressees';
 import { lifecycleOf } from './shared/offer-lifecycle';
+import { recordOfferWrite } from './shared/offer-record';
 
 export async function expireDueOffer(
   system: SystemContext,
@@ -51,33 +49,12 @@ export async function expireDueOffer(
     if (!write || !(await expireOffer(tx, due.id, now))) return false;
     const { versionNo } = versions[0]!;
     await bumpExpiredApplication(tx, due.applicationId, now);
-    const recipients = await addressees(tx, {
-      verticalId: row.verticalId,
-      actorId: null,
-      userIds: [row.ownerId],
-      among: headHrOfVertical(tx, row.verticalId, row.ownerId),
-    });
-    await appendEvent(tx, at, {
-      type: 'offer.expired',
-      subjectType: 'offer',
-      subjectId: due.id,
-      verticalId: row.verticalId,
-      vacancyId: row.vacancyId,
-      candidateId: row.candidateId,
-      applicationId: due.applicationId,
-      payload: {
-        offerId: due.id,
-        versionNo,
-        ...recipients,
-      },
-    });
-    await writeAudit(tx, at, {
-      action: 'offer.expired',
-      entityType: 'offer',
-      entityId: due.id,
-      candidateId: row.candidateId,
-      details: { versionNo, fields: ['status', 'expired_at'] },
-    });
+    await recordOfferWrite(
+      tx,
+      at,
+      { ...row, id: due.applicationId },
+      { type: 'expired', offerId: due.id, versionNo },
+    );
     await emitChange(tx, at, {
       entityType: 'application',
       entityId: due.applicationId,

@@ -347,6 +347,14 @@ export function polygraphFileReadWhere(ctx: AuthContext): SQL {
   return scopeWhere(ctx, 'polygraph.file.read', applicationScope);
 }
 
+export function offerSalaryReadWhere(ctx: AuthContext): SQL {
+  return scopeWhere(ctx, 'offer.salary.read', applicationScope);
+}
+
+export function offerFileReadWhere(ctx: AuthContext): SQL {
+  return scopeWhere(ctx, 'offer.file.read', applicationScope);
+}
+
 export function applicationReassignWhere(ctx: AuthContext): SQL {
   return scopeWhere(ctx, 'application.reassign_owner', applicationScope);
 }
@@ -471,6 +479,7 @@ export interface CandidateCardScopes {
   readonly feedback: SQL;
   readonly calendar: SQL;
   readonly polygraph: SQL;
+  readonly offerFile: SQL;
 }
 
 export function candidateCardScopes(ctx: AuthContext): CandidateCardScopes {
@@ -492,6 +501,7 @@ export function candidateCardScopes(ctx: AuthContext): CandidateCardScopes {
     feedback: interviewFeedbackReadWhere(ctx),
     calendar: candidateRowReadWhere(ctx),
     polygraph: polygraphFileReadWhere(ctx),
+    offerFile: offerFileReadWhere(ctx),
   };
 }
 
@@ -506,6 +516,7 @@ export type CardApplicationScopes = Pick<
   | 'feedback'
   | 'calendar'
   | 'polygraph'
+  | 'offerFile'
 >;
 
 export function applicationDetailScopes(
@@ -521,6 +532,7 @@ export function applicationDetailScopes(
     feedback: interviewFeedbackReadWhere(ctx),
     calendar: candidateRowReadWhere(ctx),
     polygraph: polygraphFileReadWhere(ctx),
+    offerFile: offerFileReadWhere(ctx),
   };
 }
 
@@ -618,6 +630,12 @@ export function declineReasonReadWhere(ctx: AuthContext): SQL {
     sql`${entityEvent.payload}->>'teamLeadId' = ${ctx.userId}`,
     eventApplicationBeyondSubmitted(ctx),
   )}, false)`;
+}
+
+export function offerFileEventReadWhere(ctx: AuthContext): SQL {
+  return sql`case when ${entityEvent.type} like 'offer.%' then exists (select 1 from ${application}
+    where ${application.id} = ${entityEvent.applicationId}
+      and ${applicationReadWhere(ctx)} and ${offerFileReadWhere(ctx)}) else false end`;
 }
 
 export function polygraphHistoryRestrictedWhere(ctx: AuthContext): SQL {

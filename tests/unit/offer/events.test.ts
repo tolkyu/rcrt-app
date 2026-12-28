@@ -96,8 +96,10 @@ describe('offer events [OFFER-01..05, ADR-029 §9]', () => {
       ).rejects.toThrow('is GENERAL');
   });
 
-  it('stays out of both timelines until the history slice adds labels', () => {
-    for (const list of [HISTORY_EVENT_TYPES, VACANCY_HISTORY_EVENT_TYPES])
-      expect(list.filter((type) => type.startsWith('offer.'))).toEqual([]);
+  it('is shown in the candidate timeline and not in the vacancy timeline', () => {
+    const offered = (list: readonly string[]) =>
+      list.filter((type) => type.startsWith('offer.'));
+    expect(offered(HISTORY_EVENT_TYPES)).toEqual(types);
+    expect(offered(VACANCY_HISTORY_EVENT_TYPES)).toEqual([]);
   });
 });

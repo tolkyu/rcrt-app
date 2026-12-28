@@ -10,6 +10,7 @@ import {
   listObjectsToRemove,
   markStorageDeleted,
   purgeExpiredPending,
+  purgeUnusedOfferFiles,
   purgeUnusedResultFiles,
 } from '../../../server/repositories/file-cleanup';
 import { FakeFileStorage } from '../../support/file-storage-fake';
@@ -22,6 +23,7 @@ vi.mock('../../../server/repositories/file-cleanup', () => ({
   listObjectsToRemove: vi.fn(),
   markStorageDeleted: vi.fn(),
   purgeExpiredPending: vi.fn(),
+  purgeUnusedOfferFiles: vi.fn(),
   purgeUnusedResultFiles: vi.fn(),
 }));
 
@@ -39,6 +41,7 @@ beforeEach(() => {
   vi.mocked(finishJobRun).mockResolvedValue(undefined);
   vi.mocked(purgeExpiredPending).mockResolvedValue(0);
   vi.mocked(purgeUnusedResultFiles).mockResolvedValue(0);
+  vi.mocked(purgeUnusedOfferFiles).mockResolvedValue(0);
   vi.mocked(listObjectsToRemove).mockResolvedValue([]);
   vi.mocked(markStorageDeleted).mockResolvedValue(true);
 });
@@ -46,6 +49,7 @@ beforeEach(() => {
 const stats = (expiredPending: number, removedObjects = 0) => ({
   expiredPending,
   unusedResultFiles: 0,
+  unusedOfferFiles: 0,
   removedObjects,
   failedObjects: 0,
 });
