@@ -4,7 +4,6 @@ import { lazy, Suspense, useRef } from 'react';
 import { PolygraphCancellationFallback } from '@/components/candidates/polygraph-cancellation-fallback';
 import { LoadBoundary } from '@/components/ui/load-boundary';
 import { isPermittedSession } from '@/lib/polygraph-cancellation';
-import { requestCandidateCard } from '@/lib/queries/candidate-card';
 import { requestPolygraphPlanning } from '@/lib/queries/candidate-polygraph';
 import type { BoardCard } from '@/lib/schemas/application-board';
 
@@ -59,16 +58,25 @@ function BoardCancellationNotice({
 export async function readBoardCancellation(
   card: BoardCard,
   scheduledAt: string,
+  telegram: Promise<string | null>,
 ) {
   loadDialog().catch(() => undefined);
-  const [planning, telegram] = await Promise.all([
+  const [planning, handle] = await Promise.all([
     requestPolygraphPlanning(card.id),
-    requestCandidateCard(card.candidate.id).then(
-      (candidate) => candidate.contacts?.telegram ?? null,
-      () => null,
-    ),
+    telegram,
   ]);
-  return isPermittedSession(planning.cancellation?.scheduledAt, scheduledAt)
-    ? { telegram, Notice: BoardCancellationNotice }
-    : null;
+  if (!isPermittedSession(planning.cancellation?.scheduledAt, scheduledAt))
+    return null;
+  return function PolygraphNotice(props: {
+    onClose: () => void;
+    restoreFocus: () => void;
+  }) {
+    return (
+      <BoardCancellationNotice
+        scheduledAt={scheduledAt}
+        telegram={handle}
+        {...props}
+      />
+    );
+  };
 }

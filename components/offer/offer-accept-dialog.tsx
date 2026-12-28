@@ -24,6 +24,7 @@ export default function OfferAcceptDialog(props: OfferDialogProps) {
     startRef.current?.focus();
   };
   const dialog = useOfferDialog(props, 'ACCEPT', {
+    pinned: true,
     onFieldErrors: (error) => {
       if (!(error instanceof ApiError)) return false;
       const issue = error.fieldErrors.find(

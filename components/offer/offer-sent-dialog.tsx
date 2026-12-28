@@ -8,7 +8,7 @@ import { useOfferDialog, type OfferDialogProps } from './use-offer-dialog';
 export default function OfferSentDialog(props: OfferDialogProps) {
   const t = useTranslations('applications.offer');
   const day = useOfferDate();
-  const dialog = useOfferDialog(props, 'MARK_SENT');
+  const dialog = useOfferDialog(props, 'MARK_SENT', { pinned: true });
   const { latest, target } = dialog;
   const validThrough = latest?.letter?.validThrough;
   return (

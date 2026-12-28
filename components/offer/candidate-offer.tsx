@@ -14,6 +14,7 @@ import type { OfferView, OfferVersionView } from '@/lib/schemas/offer-read';
 import type { OfferViewState } from '@/server/domain/offer/view';
 import CandidateReadyMessage from '@/components/candidates/candidate-ready-message';
 import { kyivDate } from '@/lib/kyiv-date';
+import OfferCancellationMessage from './offer-cancellation-message';
 import { OfferFileButton } from './offer-file-button';
 import { offerPlaceholderClass } from './offer-placeholder';
 import { OfferTerms, useOfferDate } from './offer-terms';
@@ -26,14 +27,8 @@ export type OfferAccess = Pick<
   'state' | 'enabled' | 'capture'
 >;
 
-export const OFFER_DIALOG_MODES = [
-  'CREATE',
-  'EDIT',
-  'NEW_VERSION',
-  'REPLACE_SENT',
-  'REPLACE_ACCEPTED',
-] as const;
-export type OfferDialogMode = (typeof OFFER_DIALOG_MODES)[number];
+export type OfferDialogMode =
+  'CREATE' | 'EDIT' | 'NEW_VERSION' | 'REPLACE_SENT' | 'REPLACE_ACCEPTED';
 
 const ACTION_ORDER = [
   'CREATE',
@@ -152,7 +147,6 @@ export default function CandidateOffer({
   const stages = useTranslations('candidates.stages');
   const common = useTranslations('common');
   const message = useTranslations('applications.pipeline.message');
-  const cancelled = useTranslations('applications.pipeline.cancellation');
   const stateOf = useVersionState();
   const day = useOfferDate();
   const id = useId();
@@ -161,7 +155,7 @@ export default function CandidateOffer({
   const opener = useRef<HTMLElement | null>(null);
   const saved = useRef(false);
   const arrived = useRef(false);
-  const [cancellation, setCancellation] = useState<OfferCancellation>();
+  const [cancelling, setCancelling] = useState<OfferCancellation>();
   const [open, setOpen] = useState<{
     action: Action;
     view: OfferView;
@@ -204,23 +198,43 @@ export default function CandidateOffer({
       />
     );
   const current = view.state === 'PREPARING' ? undefined : view.versions[0];
+  const cancelled =
+    cancelling &&
+    view.versions.some(
+      ({ id, state }) => id === cancelling.versionId && state === 'SUPERSEDED',
+    ) &&
+    !view.versions.some(
+      ({ versionNo, sentAt }) => versionNo > cancelling.versionNo && sentAt,
+    )
+      ? cancelling
+      : undefined;
   const earlier = current ? view.versions.slice(1) : view.versions;
   const canSend = holds(grants, 'offer.send', verticalId);
   const readsFiles = holds(grants, 'offer.file.read', verticalId);
   const draft = current?.state === 'DRAFT' ? current : undefined;
-  const hint = (() => {
-    if (!draft) return null;
-    if (!view.actions.includes('FORM_LETTER'))
-      return !canSend && view.actions.includes('EDIT')
-        ? t('notes.headHrOnly')
-        : null;
-    if (!draft.letter) return t('errors.letterRequired');
-    const today = kyivDate(new Date());
-    if (today < draft.letter.letterDate) return t('errors.letterNotDue');
-    return today > draft.letter.validThrough
-      ? t('errors.letterOutdated')
-      : null;
-  })();
+  const blockedBy = (reason: 'NO_HEAD_HR' | 'VACANCY_NOT_OPEN') =>
+    Boolean(view.blocked?.some((item) => item.reason === reason));
+  const formsLetter = view.actions.includes('FORM_LETTER');
+  const hints = [
+    ...(blockedBy('VACANCY_NOT_OPEN') ? [t('errors.vacancyNotOpen')] : []),
+    ...(blockedBy('NO_HEAD_HR') ? [t('errors.signerMissing')] : []),
+  ];
+  if (draft) {
+    const mayForm =
+      formsLetter ||
+      view.blocked?.some(({ action }) => action === 'FORM_LETTER');
+    if (!mayForm) {
+      if (!canSend && view.actions.includes('EDIT'))
+        hints.push(t('notes.headHrOnly'));
+    } else if (!draft.letter) {
+      if (formsLetter) hints.push(t('errors.letterRequired'));
+    } else {
+      const today = kyivDate(new Date());
+      if (today < draft.letter.letterDate) hints.push(t('errors.letterNotDue'));
+      else if (today > draft.letter.validThrough)
+        hints.push(t('errors.letterOutdated'));
+    }
+  }
   const actions = ACTION_ORDER.filter((action) =>
     view.actions.includes(action),
   );
@@ -300,16 +314,17 @@ export default function CandidateOffer({
             telegram={telegram ?? null}
           />
         )}
-        {cancellation && (
-          <CandidateReadyMessage
-            title={cancelled('title')}
-            text={t('message.cancelled', {
-              date: day(cancellation.letterDate),
-            })}
+        {cancelled && (
+          <OfferCancellationMessage
+            letterDate={cancelled.letterDate}
             telegram={telegram ?? null}
           />
         )}
-        {hint && <p className="text-muted-foreground-strong">{hint}</p>}
+        {hints.map((hint) => (
+          <p key={hint} className="text-muted-foreground-strong">
+            {hint}
+          </p>
+        ))}
         {buttons.length > 0 && (
           <>
             <div className="hidden flex-wrap gap-2 md:flex">{buttons}</div>
@@ -360,10 +375,13 @@ export default function CandidateOffer({
           candidateName={candidateName}
           access={access}
           refresh={async () => (await query.refetch()).data}
-          onClose={() => setOpen(null)}
-          onSaved={(next) => {
+          onClose={() => {
+            setOpen(null);
+            if (cancelling) void query.refetch();
+          }}
+          onCancelling={setCancelling}
+          onSaved={() => {
             saved.current = true;
-            if (next) setCancellation(next);
             setOpen(null);
             status.current?.focus();
           }}

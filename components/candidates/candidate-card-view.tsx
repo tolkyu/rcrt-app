@@ -68,6 +68,7 @@ import {
   focusTargetAfterClose,
   focusTargetAfterSuccess,
 } from './candidate-card-action-focus';
+import { useOfferExit } from '@/components/offer/use-offer-exit';
 import { useArrivalInput } from './use-arrival-input';
 import { useCandidateCardAccess } from './use-candidate-card-access';
 import { PolygraphCancellationFallback } from './polygraph-cancellation-fallback';
@@ -171,8 +172,10 @@ function CandidateCardBody({
   onMerged,
   refresh,
   cancellation,
+  offerExit,
 }: CandidateCardViewProps & {
   cancellation: ReturnType<typeof usePolygraphCancellation>;
+  offerExit: ReturnType<typeof useOfferExit>;
 }) {
   const t = useTranslations('candidates.card');
   const tDelete = useTranslations('candidates.delete');
@@ -206,6 +209,7 @@ function CandidateCardBody({
   const [closing, setClosing] = useState<{
     kind: CloseKind;
     reasonCode?: string | undefined;
+    preselected?: string | undefined;
     applicationId: string;
     token: string;
     version: number;
@@ -441,6 +445,7 @@ function CandidateCardBody({
     leaving: boolean,
   ) => {
     setChosen(application.id);
+    offerExit.capture(application);
     cancellation.capture({
       applicationId: application.id,
       version: application.version,
@@ -456,6 +461,7 @@ function CandidateCardBody({
     selected.version <= cancellation.notice.version
       ? cancellation.notice
       : undefined;
+  const offerNotice = offerExit.noticeFor(selected);
   const capped = { ...data, applications: visible };
   const select = (id: string) => {
     if (!access.enabled()) return;
@@ -531,8 +537,11 @@ function CandidateCardBody({
             candidate={data}
             application={closingApplication}
             kind={closing.kind}
-            initialReason={closing.reasonCode}
-            onClose={() => setClosing(null)}
+            initialReason={closing.reasonCode ?? closing.preselected}
+            onClose={() => {
+              offerExit.settle();
+              setClosing(null);
+            }}
             onClosed={() => {
               justClosed.current = true;
               setClosing(null);
@@ -577,7 +586,10 @@ function CandidateCardBody({
             onCommitted={cancellation.commit}
             onWriteFailed={cancellation.release}
             root={root}
-            onClose={() => setPipelining(null)}
+            onClose={() => {
+              offerExit.settle();
+              setPipelining(null);
+            }}
             onMessage={(change, version) =>
               setMessage({
                 applicationId: pipelining.applicationId,
@@ -811,6 +823,7 @@ function CandidateCardBody({
                   grants={grants}
                   telegram={data.contacts?.telegram}
                   polygraphCancellation={notice}
+                  offerCancellation={offerNotice}
                   messageOpen={messageOpen}
                   messageChange={message?.change}
                   onMessageToggle={() =>
@@ -846,6 +859,10 @@ function CandidateCardBody({
                     setPipelining(null);
                     setClosing({
                       reasonCode,
+                      preselected:
+                        kind === 'reject' && !reasonCode
+                          ? offerExit.declineReason(selected.id)
+                          : undefined,
                       kind,
                       applicationId: selected.id,
                       version: selected.version,
@@ -984,6 +1001,7 @@ function CandidateCardFlow(props: CandidateCardViewProps) {
     props.candidateId,
     props.refresh,
   );
+  const offerExit = useOfferExit(props.candidateId);
   return (
     <>
       {cancellation.notice?.leaving && (
@@ -996,6 +1014,7 @@ function CandidateCardFlow(props: CandidateCardViewProps) {
         {...props}
         refresh={cancellation.refresh}
         cancellation={cancellation}
+        offerExit={offerExit}
       />
     </>
   );

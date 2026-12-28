@@ -1,5 +1,6 @@
 'use client';
 
+import { applicationDetailQuery } from '@/lib/queries/application-board';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import {
@@ -84,6 +85,7 @@ interface Active {
   readonly detail: ApplicationDetail;
   readonly token: number;
   readonly cancellation: CancellationTicket | undefined;
+  readonly initialReason: string | undefined;
 }
 
 export interface BoardGhost extends ColumnGhost {
@@ -109,6 +111,7 @@ export function useBoardActions(
   const [active, setActive] = useState<Active | null>(null);
   const [pending, setPending] = useState<BoardOpening | null>(null);
   const alive = useRef(true);
+  const submitted = useRef<number | null>(null);
   const counter = useRef(0);
   const completed = useRef(false);
   const busy = useRef(false);
@@ -133,13 +136,14 @@ export function useBoardActions(
         if (alive.current && wanted()) toast.error(t('error.loadFailed'));
         return false;
       }
-      const detail = await actions.readBoardOpening(client, opening, {
+      const read = await actions.readBoardOpening(client, opening, {
         t,
         tBoard,
         refresh,
         wanted: () => alive.current && wanted(),
       });
-      if (!detail) return false;
+      if (!read) return false;
+      const { detail, initialReason } = read;
       client.removeQueries({
         queryKey: queryKeys.candidate(detail.candidateId),
         type: 'inactive',
@@ -149,6 +153,7 @@ export function useBoardActions(
       setActive({
         opening,
         detail,
+        initialReason,
         token: counter.current,
         cancellation: readCancellation(opening, detail),
       });
@@ -176,6 +181,7 @@ export function useBoardActions(
   const {
     notice: cancelled,
     commit,
+    recover,
     dismiss,
   } = useBoardCancellation(client.getQueryData<ApplicationBoard>(key), closed);
   const latestReveal = useRef(reveal);
@@ -219,8 +225,31 @@ export function useBoardActions(
       restoreFocus: () => focusAfter(revealNow, current, true),
     });
 
-  const retired = () => {
+  const abandon = (current: Active) => {
     close();
+    const ticket = current.cancellation;
+    if (submitted.current !== current.token || !ticket || completed.current)
+      return;
+    submitted.current = null;
+    const { id, version } = current.detail;
+    refresh();
+    client
+      .fetchQuery({ ...applicationDetailQuery(id), staleTime: 0 })
+      .then((detail) =>
+        recover(
+          ticket,
+          {
+            applicationId: id,
+            version: version + 1,
+            restoreFocus: () => focusAfter(revealNow, current, true),
+          },
+          detail.stage,
+        ),
+      )
+      .catch(() => undefined);
+  };
+  const retired = (current: Active) => {
+    abandon(current);
     toast.error(tBoard('staleToast'));
     refresh();
   };
@@ -234,12 +263,16 @@ export function useBoardActions(
           key={`${detail.id}:${opening.kind}:${token}`}
           kind={opening.kind}
           detail={detail}
+          initialReason={active.initialReason}
           name={opening.card.candidate.fullName ?? tCard('unnamed')}
-          capture={() => ({ isCurrent: () => alive.current })}
-          onClose={close}
+          capture={() => {
+            submitted.current = active.token;
+            return { isCurrent: () => alive.current };
+          }}
+          onClose={() => abandon(active)}
           onDone={() => finish(active)}
           onCommitted={committed(active)}
-          onRetired={retired}
+          onRetired={() => retired(active)}
           onCloseAutoFocus={autoFocus(active)}
         />
       </LazyDialog>
@@ -248,9 +281,7 @@ export function useBoardActions(
   const opening = active?.opening ?? pending;
   const notice = !active && !pending && cancelled && (
     <cancelled.Notice
-      key={`${cancelled.applicationId}:${cancelled.version}`}
-      scheduledAt={cancelled.scheduledAt}
-      telegram={cancelled.telegram}
+      key={`${cancelled.applicationId}:${cancelled.version}:${cancelled.stage}`}
       restoreFocus={cancelled.restoreFocus}
       onClose={() => dismiss(cancelled)}
     />

@@ -15,6 +15,7 @@ export async function openPdfTab(
       const link = document.createElement('a');
       link.href = url;
       link.download = fileName;
+      if (typeof source === 'string') link.target = '_blank';
       link.rel = 'noopener noreferrer';
       link.click();
     }

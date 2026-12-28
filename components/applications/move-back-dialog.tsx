@@ -47,6 +47,12 @@ export default function MoveBackDialog({
       ? CONSEQUENCE[stage as keyof typeof CONSEQUENCE]
       : null;
   const label = target && tMenu('moveBackTo', { stage: tStages(target) });
+  const offerState = application.offerState?.state;
+  const cancelsOffer =
+    stage === 'OFFER' &&
+    offerState !== undefined &&
+    offerState !== 'NONE' &&
+    offerState !== 'SUPERSEDED';
   const losesAccess = application.actions.some(
     (item) => item.action === 'MOVE_BACK' && item.losesAccess === true,
   );
@@ -86,6 +92,7 @@ export default function MoveBackDialog({
       consequence={
         consequence
           ? [
+              ...(cancelsOffer ? [t('consequenceOffer')] : []),
               t(consequence),
               ...(isUnfinishedPolygraph(application.polygraph)
                 ? [tPolygraph('cancelConsequence')]

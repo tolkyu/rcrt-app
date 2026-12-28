@@ -73,6 +73,10 @@ const createPolygraphMessage = () =>
   lazy(() => import('./polygraph/candidate-polygraph-message'));
 const PolygraphCancellationMessage = createPolygraphMessage();
 
+const createOfferCancellationMessage = () =>
+  lazy(() => import('@/components/offer/offer-cancellation-message'));
+const OfferCancellationMessage = createOfferCancellationMessage();
+
 const createOfferBlock = () =>
   lazy(() => import('@/components/offer/candidate-offer'));
 const OfferBlock = createOfferBlock();
@@ -688,9 +692,11 @@ export function CandidatePipelinePanel({
   access,
   candidateName,
   polygraphCancellation,
+  offerCancellation,
   ...props
 }: Parameters<typeof PipelineActions>[0] & {
   polygraphCancellation?: { scheduledAt: string } | undefined;
+  offerCancellation?: { letterDate: string } | undefined;
   telegram?: string | null | undefined;
   access?: PolygraphAccess;
   candidateName?: string;
@@ -961,6 +967,19 @@ export function CandidatePipelinePanel({
                 scheduledAt: polygraphCancellation.scheduledAt,
               }}
               telegram={telegram}
+            />
+          )}
+        </LazyPart>
+      )}
+      {offerCancellation && (
+        <LazyPart
+          initial={OfferCancellationMessage}
+          create={createOfferCancellationMessage}
+        >
+          {(Part) => (
+            <Part
+              letterDate={offerCancellation.letterDate}
+              telegram={telegram ?? null}
             />
           )}
         </LazyPart>

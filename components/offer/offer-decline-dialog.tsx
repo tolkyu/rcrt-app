@@ -23,6 +23,7 @@ export default function OfferDeclineDialog(props: OfferDialogProps) {
   const [reasonRefused, setReasonRefused] = useState(false);
   const comment = useOfferComment();
   const dialog = useOfferDialog(props, 'DECLINE', {
+    pinned: true,
     onFieldErrors: (error) => {
       if (!(error instanceof ApiError)) return false;
       const paths = error.fieldErrors.map(({ path }) => path);

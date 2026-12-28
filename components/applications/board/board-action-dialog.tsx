@@ -11,6 +11,7 @@ import {
 } from '@/lib/application-pipeline';
 import { loadOrReload } from '@/lib/load-or-reload';
 import { applicationDetailQuery } from '@/lib/queries/application-board';
+import { requestCandidateOffer } from '@/lib/queries/candidate-offer';
 import type { ApplicationDetail } from '@/lib/schemas/candidate-card';
 import { toast } from '@/lib/toast';
 import type { BoardActionKind, BoardOpening } from './board-types';
@@ -71,7 +72,10 @@ export async function readBoardOpening(
     refresh: () => void;
     wanted: () => boolean;
   },
-): Promise<ApplicationDetail | null> {
+): Promise<{
+  detail: ApplicationDetail;
+  initialReason: string | undefined;
+} | null> {
   preloadBoardDialog(opening.kind);
   let detail: ApplicationDetail;
   try {
@@ -91,12 +95,17 @@ export async function readBoardOpening(
     refresh();
     return null;
   }
-  return detail;
+  if (opening.kind !== 'reject' || detail.offerState?.state !== 'DECLINED')
+    return { detail, initialReason: undefined };
+  const offer = await requestCandidateOffer(detail.id).catch(() => null);
+  if (!wanted()) return null;
+  return { detail, initialReason: offer?.versions[0]?.decline?.reasonCode };
 }
 
 export default function BoardActionDialog({
   kind,
   detail,
+  initialReason,
   name,
   capture,
   onClose,
@@ -107,6 +116,7 @@ export default function BoardActionDialog({
 }: {
   kind: BoardActionKind;
   detail: ApplicationDetail;
+  initialReason?: string | undefined;
   name: string;
   capture: () => { isCurrent: () => boolean };
   onClose: () => void;
@@ -129,6 +139,7 @@ export default function BoardActionDialog({
       <CloseShell
         {...shared}
         kind={kind}
+        initialReason={initialReason}
         onClosed={onDone}
         onCommitted={onCommitted}
       />

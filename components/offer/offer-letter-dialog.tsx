@@ -1,6 +1,6 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useId, useRef, useState } from 'react';
 import { PipelineFormDialog } from '@/components/applications/pipeline-form-dialog';
@@ -11,13 +11,16 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api-client';
 import { kyivDate } from '@/lib/kyiv-date';
+import { queryKeys } from '@/lib/query-keys';
+import type { Me } from '@/lib/schemas/me';
 import { offerSignersQuery } from '@/lib/queries/candidate-offer';
 import { OfferFileButton } from './offer-file-button';
 import { OfferWarnings } from './offer-warnings';
 import { useOfferDialog, type OfferDialogProps } from './use-offer-dialog';
 import { useOfferFile } from './use-offer-file';
 
-type DateError = 'beforeLetterDate' | 'invalid';
+type DateError =
+  'beforeLetterDate' | 'letterDateRequired' | 'letterDatePast' | 'invalid';
 
 export default function OfferLetterDialog({
   canPickSigner,
@@ -32,6 +35,8 @@ export default function OfferLetterDialog({
   const [refused, setRefused] = useState<DateError | null>(null);
   const [printable, setPrintable] = useState(true);
   const [picked, setPicked] = useState<string | null>(null);
+  const [signerRefused, setSignerRefused] = useState(false);
+  const me = useQueryClient().getQueryData<Me>(queryKeys.me())?.user.id;
   const signers = useQuery({
     ...offerSignersQuery(props.candidateId, props.applicationId),
     enabled: canPickSigner,
@@ -52,20 +57,31 @@ export default function OfferLetterDialog({
         setPrintable(false);
         return true;
       }
+      if (error.fieldErrors.some(({ path }) => path === 'body.signerId')) {
+        setSignerRefused(true);
+        setPicked(null);
+        void signers.refetch();
+        return true;
+      }
       const issue = error.fieldErrors.find(
         ({ path }) =>
           path === 'body.letterDate' || path === 'body.terms.startDate',
       );
       if (!issue) return false;
       refuse(
-        issue.code === 'before_letter_date' ? 'beforeLetterDate' : 'invalid',
+        issue.code === 'before_letter_date'
+          ? 'beforeLetterDate'
+          : issue.path === 'body.letterDate' && issue.code === 'date_in_past'
+            ? 'letterDatePast'
+            : 'invalid',
       );
       return true;
     },
   });
   const { latest, target } = dialog;
   const list = signers.data?.items ?? [];
-  const signerId = picked ?? list[0]?.id;
+  const signerId =
+    picked ?? (list.find((signer) => signer.id === me) ?? list[0])?.id;
   const title = t(
     latest?.letter ? 'actions.FORM_LETTER_AGAIN' : 'actions.FORM_LETTER',
   );
@@ -85,10 +101,12 @@ export default function OfferLetterDialog({
       onConfirm={() => {
         if (!latest) return;
         const startDate = latest.terms?.startDate;
-        if (date && startDate && startDate < date)
-          return refuse('beforeLetterDate');
+        if (!date) return refuse('letterDateRequired');
+        if (date < kyivDate(new Date())) return refuse('letterDatePast');
+        if (startDate && startDate < date) return refuse('beforeLetterDate');
         setRefused(null);
         setPrintable(true);
+        setSignerRefused(false);
         dialog.submit({
           path: 'letter',
           body: {
@@ -145,18 +163,22 @@ export default function OfferLetterDialog({
           </Button>
         </div>
       )}
-      {list.length > 1 && (
+      {(list.length > 1 || signerRefused) && (
         <FormField
           id={`${id}-signer`}
           label={t('fields.signer')}
           layout="group"
+          error={signerRefused ? t('errors.signerRefused') : undefined}
         >
           {(control) => (
             <RadioGroup
               {...control}
               disabled={dialog.pending}
               value={signerId ?? ''}
-              onValueChange={setPicked}
+              onValueChange={(value) => {
+                setPicked(value);
+                setSignerRefused(false);
+              }}
             >
               {list.map((signer) => (
                 <RadioGroupItem
@@ -170,7 +192,13 @@ export default function OfferLetterDialog({
           )}
         </FormField>
       )}
-      <OfferFileButton files={files} target={{ kind: 'preview' }} />
+      <OfferFileButton
+        files={files}
+        target={{
+          kind: 'preview',
+          signerId: canPickSigner ? signerId : undefined,
+        }}
+      />
     </PipelineFormDialog>
   );
 }

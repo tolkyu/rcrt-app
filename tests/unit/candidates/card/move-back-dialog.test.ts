@@ -33,6 +33,7 @@ const mount = (
   stage: keyof typeof stages,
   losesAccess: boolean,
   polygraph?: PipelineApplication['polygraph'],
+  offer?: string,
 ) =>
   render(
     createElement(NextIntlClientProvider, {
@@ -47,6 +48,7 @@ const mount = (
           stage,
           vacancy: { id: 'vacancy' },
           polygraph,
+          ...(offer ? { offerState: { state: offer } } : {}),
           actions: [{ action: 'MOVE_BACK', losesAccess }],
         } as unknown as PipelineApplication,
         capture: () => ({ isCurrent: () => true }),
@@ -73,6 +75,23 @@ afterEach(() => {
 });
 
 describe('move back dialog by source stage', () => {
+  it.each([
+    ['DRAFT', true],
+    ['PREPARING', true],
+    ['SENT', true],
+    ['ACCEPTED', true],
+    ['DECLINED', true],
+    ['EXPIRED', true],
+    ['SUPERSEDED', false],
+    ['NONE', false],
+  ])('warns about a %s offer: %s [PIPE-06]', (state, warned) => {
+    mount('OFFER', false, undefined, state);
+    expect(screen.queryByText(copy.moveBack.consequenceOffer) !== null).toBe(
+      warned,
+    );
+    expect(screen.getByText(copy.moveBack.consequenceAttempt)).toBeTruthy();
+  });
+
   it.each([
     [
       'SUBMITTED_TO_TL',

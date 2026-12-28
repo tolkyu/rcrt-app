@@ -12,9 +12,11 @@ import {
 } from '@/lib/offer-errors';
 import { offerErrorKey } from '@/lib/offer-failure';
 import { ApiError } from '@/lib/api-client';
+import { queryKeys } from '@/lib/query-keys';
 import type { OfferView } from '@/lib/schemas/offer-read';
 import messages from '@/messages/uk.json';
 import {
+  application,
   copy,
   id,
   json,
@@ -190,6 +192,54 @@ describe('form the letter [OFFER-02]', () => {
     expect(card.sent[0]!.body).toMatchObject({ signerId: signers[1]!.id });
   });
 
+  it('preselects the acting Admin and prints the same name in the preview', async () => {
+    const signers = [
+      { id: '55555555-5555-4555-8555-555555555555', fullName: 'Перша' },
+      { id: '66666666-6666-4666-8666-666666666666', fullName: 'Друга' },
+    ];
+    const card = mount({ data: formable, global: true, signers });
+    card.client.setQueryData(queryKeys.me(), { user: { id: signers[1]!.id } });
+    const dialog = await openDialog(copy.actions.FORM_LETTER);
+    const own = await within(dialog).findByRole('radio', { name: 'Друга' });
+    expect(own.getAttribute('aria-checked')).toBe('true');
+    vi.spyOn(window, 'open').mockReturnValue(null);
+    press(dialog, copy.actions.preview);
+    await waitFor(() =>
+      expect(card.reads).toContain(
+        `/api/v1/applications/${id}/offer/letter-preview?signerId=${signers[1]!.id}`,
+      ),
+    );
+    press(dialog, copy.actions.FORM_LETTER);
+    await closed();
+    expect(card.sent[0]!.body).toMatchObject({ signerId: signers[1]!.id });
+  });
+
+  it.each([
+    ['an empty', '', copy.errors.letterDateRequired],
+    ['a past', '2030-03-08', copy.errors.letterDatePast],
+  ])('refuses %s letter date without a request', async (_, value, text) => {
+    at('2030-03-09');
+    const card = mount({ data: formable });
+    const dialog = await openDialog(copy.actions.FORM_LETTER);
+    fireEvent.change(dateInput(dialog), { target: { value } });
+    press(dialog, copy.actions.FORM_LETTER);
+    expect(dialog.textContent).toContain(text);
+    expect(card.sent).toHaveLength(0);
+  });
+
+  it.each([
+    ['body.letterDate', 'date_in_past', copy.errors.letterDatePast],
+    ['body.signerId', 'not_eligible', copy.errors.signerRefused],
+  ])('shows the refusal of %s next to the field', async (path, code, text) => {
+    mount({
+      data: formable,
+      write: () => problem(400, 'VALIDATION', [{ path, code }]),
+    });
+    const dialog = await openDialog(copy.actions.FORM_LETTER);
+    press(dialog, copy.actions.FORM_LETTER);
+    await waitFor(() => expect(dialog.textContent).toContain(text));
+  });
+
   it('refuses a start date before the letter date without a request', async () => {
     const card = mount({ data: formable });
     const dialog = await openDialog(copy.actions.FORM_LETTER);
@@ -330,8 +380,140 @@ describe('mark sent and answers [OFFER-02, OFFER-03]', () => {
   });
 });
 
+describe('a refused write reads the offer again [D196]', () => {
+  const newerId = '44444444-4444-4444-8444-444444444444';
+
+  it('blocks confirm until the new version number has arrived', async () => {
+    at(letter.letterDate);
+    let release = () => undefined as void;
+    let attempts = 0;
+    const card = mount({
+      data: formed(['MARK_SENT']),
+      write: () =>
+        ++attempts === 1 ? problem(409, 'STALE_STATE') : json(application),
+    });
+    const dialog = await openDialog(copy.actions.MARK_SENT);
+    const request = globalThis.fetch;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        if ((init?.method ?? 'GET') === 'GET') await held;
+        return request(input, init);
+      }),
+    );
+    card.serve({ ...formed(['MARK_SENT']), applicationVersion: 9 });
+    press(dialog, copy.actions.MARK_SENT);
+    await waitFor(() =>
+      expect(dialog.textContent).toContain(
+        messages.applications.pipeline.error.stale,
+      ),
+    );
+    press(dialog, copy.actions.MARK_SENT);
+    expect(card.sent).toHaveLength(1);
+    release();
+    await waitFor(() => {
+      press(dialog, copy.actions.MARK_SENT);
+      expect(card.sent).toHaveLength(2);
+    });
+    expect(card.sent[1]!.body).toMatchObject({ expectedVersion: 9 });
+  });
+
+  it.each([
+    [copy.actions.ACCEPT, ['ACCEPT', 'DECLINE'] as const],
+    [copy.actions.DECLINE, ['ACCEPT', 'DECLINE'] as const],
+  ])(
+    '%s never answers a version that was not opened',
+    async (name, actions) => {
+      const card = mount({
+        data: sent({ actions: [...actions] }),
+        write: () => problem(409, 'STALE_STATE'),
+      });
+      const dialog = await openDialog(name);
+      card.serve(
+        sent({
+          actions: [...actions],
+          versions: [
+            version({ id: newerId, versionNo: 2, state: 'SENT', letter }),
+          ],
+        }),
+      );
+      press(dialog, name);
+      await waitFor(() =>
+        expect(dialog.textContent).toContain(
+          messages.applications.pipeline.error.stale,
+        ),
+      );
+      await waitFor(() => expect(card.reads.length).toBeGreaterThan(1));
+      press(dialog, name);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(card.sent).toHaveLength(1);
+    },
+  );
+});
+
+describe('why an action is missing [OFFER-02]', () => {
+  const noSigner = {
+    action: 'FORM_LETTER' as const,
+    reason: 'NO_HEAD_HR' as const,
+  };
+  const notOpen = (action: 'FORM_LETTER' | 'MARK_SENT' | 'ACCEPT') => ({
+    action,
+    reason: 'VACANCY_NOT_OPEN' as const,
+  });
+
+  it('tells a sender that the vertical has no Head HR', async () => {
+    mount({ data: view({ actions: ['EDIT'], blocked: [noSigner] }) });
+    const region = await panel();
+    expect(region.textContent).toContain(copy.errors.signerMissing);
+    expect(region.textContent).not.toContain(copy.errors.letterRequired);
+    expect(region.textContent).not.toContain(copy.notes.headHrOnly);
+  });
+
+  it('keeps the letter date line for that sender', async () => {
+    at('2030-03-09');
+    mount({
+      data: view({
+        versions: [version({ letter })],
+        actions: ['EDIT'],
+        blocked: [noSigner],
+      }),
+    });
+    const region = await panel();
+    expect(region.textContent).toContain(copy.errors.signerMissing);
+    expect(region.textContent).toContain(copy.errors.letterNotDue);
+  });
+
+  it.each([
+    ['a draft', view({ actions: ['EDIT'], blocked: [notOpen('FORM_LETTER')] })],
+    ['a sent offer', sent({ actions: [], blocked: [notOpen('ACCEPT')] })],
+  ])('says for %s that the vacancy is not open', async (_, data) => {
+    mount({ data });
+    expect((await panel()).textContent).toContain(copy.errors.vacancyNotOpen);
+  });
+
+  it('says nothing when the server blocks nothing', async () => {
+    mount({ data: sent({ actions: [] }) });
+    const region = await panel();
+    expect(region.textContent).not.toContain(copy.errors.vacancyNotOpen);
+    expect(region.textContent).not.toContain(copy.errors.signerMissing);
+  });
+});
+
 describe('replace a sent or accepted offer [OFFER-04, D267, D268]', () => {
   const cancellation = { letterDate: '2030-03-10' };
+  const cancelledText =
+    'Добрий день! Пропозицію про роботу від 10.03.2030 скасовано.';
+  const newerId = '44444444-4444-4444-8444-444444444444';
+  const replaced = () =>
+    view({
+      versions: [
+        version({ id: newerId, versionNo: 2 }),
+        version({ state: 'SUPERSEDED', supersededCause: 'NEW_VERSION' }),
+      ],
+    });
 
   it('warns, saves and keeps the cancellation message', async () => {
     const card = mount({ data: sent({ cancellation }) });
@@ -340,15 +522,74 @@ describe('replace a sent or accepted offer [OFFER-04, D267, D268]', () => {
     expect(
       within(dialog).queryByRole('textbox', { name: copy.fields.comment }),
     ).toBeNull();
-    card.serve(view());
+    card.serve(replaced());
     press(dialog, messages.candidates.edit.submit);
     await closed();
     expect(card.sent[0]!.body).not.toHaveProperty('comment');
-    expect(
-      await screen.findByText(
-        'Добрий день! Пропозицію про роботу від 10.03.2030 скасовано.',
-      ),
-    ).toBeTruthy();
+    expect(await screen.findByText(cancelledText)).toBeTruthy();
+  });
+
+  it.each([
+    ['an error after the commit', () => problem(500, 'INTERNAL')],
+    ['a lost response', () => Promise.reject(new TypeError('offline'))],
+  ])('keeps the message after %s and a closed dialog', async (_, answer) => {
+    const card = mount({
+      data: sent({ cancellation }),
+      write: () => {
+        card.serve(replaced());
+        return answer();
+      },
+    });
+    const dialog = await openDialog(copy.actions.REPLACE_SENT);
+    press(dialog, messages.candidates.edit.submit);
+    await waitFor(() => expect(card.sent).toHaveLength(1));
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('button', {
+          name: messages.common.cancel,
+        }),
+      ).toHaveProperty('disabled', false),
+    );
+    press(dialog, messages.common.cancel);
+    await closed();
+    expect(await screen.findByText(cancelledText)).toBeTruthy();
+  });
+
+  it('shows no message when the write did not happen', async () => {
+    const card = mount({
+      data: sent({ cancellation }),
+      write: () => problem(500, 'INTERNAL'),
+    });
+    const dialog = await openDialog(copy.actions.REPLACE_SENT);
+    press(dialog, messages.candidates.edit.submit);
+    await waitFor(() => expect(card.sent).toHaveLength(1));
+    press(dialog, messages.common.cancel);
+    await closed();
+    expect(screen.queryByText(cancelledText)).toBeNull();
+  });
+
+  it('hides the message once a newer version is sent', async () => {
+    const card = mount({ data: sent({ cancellation }) });
+    const dialog = await openDialog(copy.actions.REPLACE_SENT);
+    card.serve(replaced());
+    press(dialog, messages.candidates.edit.submit);
+    await closed();
+    await screen.findByText(cancelledText);
+    card.serve(
+      sent({
+        versions: [
+          version({
+            id: newerId,
+            versionNo: 2,
+            state: 'SENT',
+            sentAt: '2030-03-11T09:00:00.000Z',
+          }),
+          ...replaced().versions.slice(1),
+        ],
+      }),
+    );
+    await card.client.invalidateQueries();
+    await waitFor(() => expect(screen.queryByText(cancelledText)).toBeNull());
   });
 
   it('requires a comment over an accepted offer', async () => {

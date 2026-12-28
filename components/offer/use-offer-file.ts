@@ -9,7 +9,7 @@ import { queryKeys } from '@/lib/query-keys';
 import type { OfferAccess } from './candidate-offer';
 
 export type OfferFileTarget =
-  | { readonly kind: 'preview' }
+  | { readonly kind: 'preview'; readonly signerId?: string | undefined }
   | {
       readonly kind: 'letter';
       readonly id: string;
@@ -40,7 +40,9 @@ export function useOfferFile(
     try {
       await (target.kind === 'preview'
         ? openPdfTab(async () => {
-            const pdf = await fetchPdf(`/api/v1${base}/letter-preview`);
+            const pdf = await fetchPdf(
+              `/api/v1${base}/letter-preview${target.signerId ? `?signerId=${target.signerId}` : ''}`,
+            );
             current();
             return pdf;
           }, 'offer-letter-preview.pdf')
