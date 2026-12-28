@@ -30,7 +30,7 @@ export type OfferRecord = {
       readonly fields: readonly string[];
     }
   | {
-      readonly type: 'letter_prepared' | 'sent';
+      readonly type: 'letter_prepared' | 'sent' | 'accepted' | 'declined';
     }
   | { readonly type: 'expired' }
   | { readonly type: 'superseded'; readonly wasSent: boolean }
@@ -65,6 +65,21 @@ const AUDITED_FIELDS = {
     'signer_id',
   ],
   sent: ['status', 'sent_by', 'sent_at'],
+  accepted: [
+    'status',
+    'accepted_at',
+    'answered_on',
+    'confirmed_start_date',
+    'outcome_recorded_by',
+  ],
+  declined: [
+    'status',
+    'declined_at',
+    'answered_on',
+    'decline_reason_code',
+    'decline_comment',
+    'outcome_recorded_by',
+  ],
   expired: ['status', 'expired_at'],
   superseded: ['status', 'superseded_at', 'superseded_cause'],
 } as const;
@@ -91,6 +106,13 @@ function recipientsOf(
       });
     case 'sent':
       return to({ verticalId, userIds: [ownerId, teamLeadId] });
+    case 'accepted':
+    case 'declined':
+      return to({
+        verticalId,
+        userIds: [ownerId, teamLeadId],
+        among: headHr(),
+      });
     case 'updated':
     case 'letter_prepared':
       return {};

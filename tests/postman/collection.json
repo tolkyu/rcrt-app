@@ -76790,6 +76790,110 @@
       "description": { "content": "", "type": "text/plain" },
       "item": [
         {
+          "name": "Record that the candidate accepted the sent offer; the application stays at OFFER (OFFER-03). Admin, Head HR and HR. 400 field error `before_letter_date`; 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `OFFER_EXPIRED`, `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
+          "request": {
+            "name": "Record that the candidate accepted the sent offer; the application stays at OFFER (OFFER-03). Admin, Head HR and HR. 400 field error `before_letter_date`; 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `OFFER_EXPIRED`, `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
+            "description": {},
+            "url": {
+              "path": ["applications", ":applicationId", "offer", "accept"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "<uuid>",
+                  "key": "applicationId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [
+              {
+                "disabled": false,
+                "description": "(Required) ",
+                "key": "X-CSRF-Protection",
+                "value": "<string>"
+              },
+              {
+                "disabled": false,
+                "description": "(Required) Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+                "key": "Idempotency-Key",
+                "value": "<string>"
+              },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "method": "POST",
+            "auth": null,
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": \"<integer>\",\n  \"offerId\": \"<uuid>\",\n  \"confirmedStartDate\": \"<date>\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "event": [],
+          "protocolProfileBehavior": { "disableBodyPruning": true }
+        },
+        {
+          "name": "Record that the candidate declined the sent offer, on any vacancy status (OFFER-03, D272). Admin, Head HR and HR. 400 field errors `unknown_reason`, `required`; 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `OFFER_EXPIRED`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
+          "request": {
+            "name": "Record that the candidate declined the sent offer, on any vacancy status (OFFER-03, D272). Admin, Head HR and HR. 400 field errors `unknown_reason`, `required`; 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `OFFER_EXPIRED`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
+            "description": {},
+            "url": {
+              "path": ["applications", ":applicationId", "offer", "decline"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "<uuid>",
+                  "key": "applicationId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [
+              {
+                "disabled": false,
+                "description": "(Required) ",
+                "key": "X-CSRF-Protection",
+                "value": "<string>"
+              },
+              {
+                "disabled": false,
+                "description": "(Required) Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+                "key": "Idempotency-Key",
+                "value": "<string>"
+              },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "method": "POST",
+            "auth": null,
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": \"<integer>\",\n  \"offerId\": \"<uuid>\",\n  \"reasonCode\": \"<string>\",\n  \"comment\": \"<string>\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "event": [],
+          "protocolProfileBehavior": { "disableBodyPruning": true }
+        },
+        {
           "name": "Edit the offer draft; a formed letter is removed (OFFER-01). Admin, Head HR and HR. Only Admin and Head HR change the probation length. 400 field errors `nothing_changed`, `positive`, `date_in_past`, `probation_range`, `too_many_lines`, `unsupported_char`; 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
           "request": {
             "name": "Edit the offer draft; a formed letter is removed (OFFER-01). Admin, Head HR and HR. Only Admin and Head HR change the probation length. 400 field errors `nothing_changed`, `positive`, `date_in_past`, `probation_range`, `too_many_lines`, `unsupported_char`; 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",

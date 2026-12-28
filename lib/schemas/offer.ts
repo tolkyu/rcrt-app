@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   OFFER_ADDITIONAL_TERMS_MAX,
+  OFFER_COMMENT_MAX,
   OFFER_GROSS_NET,
   OFFER_PAY_PERIODS,
 } from '../offer-options';
@@ -64,6 +65,28 @@ export const markOfferSentSchema = z
   .strictObject({ expectedVersion, offerId: uuid })
   .meta({ id: 'MarkOfferSent' });
 export type MarkOfferSentInput = z.output<typeof markOfferSentSchema>;
+
+export const acceptOfferSchema = z
+  .strictObject({
+    expectedVersion,
+    offerId: uuid,
+    confirmedStartDate: z.iso.date(),
+  })
+  .meta({ id: 'AcceptOffer' });
+export type AcceptOfferInput = z.output<typeof acceptOfferSchema>;
+
+export const declineOfferSchema = z
+  .strictObject({
+    expectedVersion,
+    offerId: uuid,
+    reasonCode: z.string().max(60).meta({
+      description:
+        'OFFER_DECLINED_BY_CANDIDATE, SALARY_MISMATCH or OTHER. OTHER requires a comment.',
+    }),
+    comment: multilineText(OFFER_COMMENT_MAX).optional(),
+  })
+  .meta({ id: 'DeclineOffer' });
+export type DeclineOfferInput = z.output<typeof declineOfferSchema>;
 
 export const offerSignersSchema = z
   .strictObject({
