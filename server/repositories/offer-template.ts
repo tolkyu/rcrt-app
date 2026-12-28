@@ -24,6 +24,16 @@ export async function findActiveOfferTemplate(db: DbExecutor) {
   return row ?? null;
 }
 
+export async function lockActiveOfferTemplate(db: DbExecutor) {
+  const [row] = await db
+    .select(templateColumns)
+    .from(offerTemplate)
+    .where(sql`${offerTemplate.isActive}`)
+    .limit(1)
+    .for('share');
+  return row ?? null;
+}
+
 export async function insertOfferTemplate(
   db: DbExecutor,
   values: TemplateContent & {

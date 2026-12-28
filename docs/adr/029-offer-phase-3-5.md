@@ -301,7 +301,7 @@ Errata (slice B1): `POST …/offer/versions` takes `{expectedVersion, terms?}`; 
 
 `PREPARING` = a non-restricted reader while the latest version is a draft; the draft is not in `versions`. `message` appears for a live `SENT` or formed draft. `cancellation` appears for an actor who may close a sent version; the client takes it before the write.
 
-Errata (slice B2): the letter preview is audited as `offer.salary_viewed` with `source: 'letter_preview'`; the file URL answers the common file URL shape; an Admin who is not a Head HR always sends `signerId`; rendering is limited to 10 per user and minute.
+Errata (slice B2): the letter preview is audited as `offer.salary_viewed` with `source: 'letter_preview'`; the file URL answers the common file URL shape; an Admin who is not a Head HR always sends `signerId`; rendering is limited to 10 per user and minute, the preview to another 10. A formed letter is final: a later change of the candidate name, vacancy title or template does not remove it; only an edit of the draft does. Forming again replaces it.
 
 Errata (slice B7): card and board carry `offerState {state}` (`offer` on the card is already the handover offer). On the board a non-restricted reader gets `PREPARING` also with no version (STORY-HIST-02-2 chip «Готується»). `warnings` go only to readers of `offer.file.read`, while the latest version is a draft or sent. `cancellation` covers a live sent or an accepted version, for an actor who may reject, withdraw, move back or replace it.
 
