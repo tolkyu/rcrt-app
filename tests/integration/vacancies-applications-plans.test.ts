@@ -28,6 +28,7 @@ import { listVacancyPoolCandidates } from '../../server/repositories/vacancy-poo
 import { listCloneSuggestionRows } from '../../server/repositories/clone-suggestion';
 import { vacancyHistoryQuery } from '../../server/repositories/vacancy-history';
 import { createTemporaryDatabase } from './temporary-database';
+import { rewound } from '../support/rewound';
 
 const HOT_APPLICATIONS = 5_000;
 const SOURCE_REJECTIONS = 150;
@@ -224,9 +225,14 @@ const suggestions = (role: 'HEAD_RECRUITER' | 'RECRUITER') => {
 
 describe('clone suggestion plan at PERF-01 volume [STORY-VAC-05-1, PERF-02]', () => {
   beforeAll(async () => {
-    await db.admin`update app.application set stage = 'REJECTED', closed_at = now() - interval '1 day',
+    await rewound(
+      db.admin,
+      (
+        tx,
+      ) => tx`update app.application set stage = 'REJECTED', closed_at = now() - interval '1 day',
       closed_reason_code = 'TL_DECLINED_PROFILE' where id in (select id from app.application
-        where vacancy_id = ${hotVacancyId}::uuid and stage = 'WITHDRAWN' order by id limit ${SOURCE_REJECTIONS})`;
+        where vacancy_id = ${hotVacancyId}::uuid and stage = 'WITHDRAWN' order by id limit ${SOURCE_REJECTIONS})`,
+    );
     await db.admin`vacuum (analyze) app.application`;
   }, 120_000);
 
