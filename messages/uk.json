@@ -2679,7 +2679,6 @@
       },
       "roleAtCompany": "{title} · {company}",
       "applicationLine": "{number} · {title}",
-      "probation": "Випробувальний · {count} дн. залишилось",
       "inactive": "(неактивний)",
       "moreTags": "+{count}",
       "emptyValue": "—",
@@ -3064,7 +3063,9 @@
         "screening": "Скринінг {at, date, ::dd.MM, HH:mm}",
         "inStageDays": "{days} дн.",
         "justNow": "щойно",
-        "owner": "Відповідальний: {name}"
+        "owner": "Відповідальний: {name}",
+        "probation": "Випробування · {n} дн.",
+        "probationOverdue": "Випробування · термін минув"
       },
       "menu": {
         "trigger": "Перемістити до…",
@@ -4119,6 +4120,11 @@
         "EXPIRED": "Термін минув",
         "SUPERSEDED": "Немає оферу"
       }
+    },
+    "probation": {
+      "daysLeft": "Залишилось {n} дн.",
+      "lastDay": "Останній день",
+      "overdue": "Термін минув, чекає підтвердження"
     }
   },
   "candidateMessage": {

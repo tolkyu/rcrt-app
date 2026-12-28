@@ -4,6 +4,7 @@ import type { Ref } from 'react';
 import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
+import { ProbationSummary } from '@/components/probation/probation-summary';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StageChip } from '@/components/ui/stage-chip';
 import type { VacancyApplicationItem } from '@/lib/schemas/vacancy-application';
@@ -66,12 +67,13 @@ export function VacancyApplicationRow({
             className="h-auto min-h-5.5 max-w-full [overflow-wrap:anywhere] whitespace-normal"
           />
           {item.probation && (
-            <span className="text-muted-foreground text-xs tabular-nums">
-              {t('probation', {
+            <ProbationSummary
+              progress={item.probation}
+              dayText={t('probation', {
                 day: item.probation.day,
                 length: item.probation.length,
               })}
-            </span>
+            />
           )}
         </div>
         <p className="text-muted-foreground min-w-0 text-sm [overflow-wrap:anywhere]">

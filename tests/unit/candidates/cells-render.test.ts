@@ -51,7 +51,10 @@ function tree(children: ReactNode) {
   return createElement(NextIntlClientProvider, {
     locale: 'uk',
     timeZone: 'Europe/Kyiv',
-    messages: { candidates: copy },
+    messages: {
+      candidates: copy,
+      applications: { probation: messages.applications.probation },
+    },
     children,
   });
 }
@@ -160,37 +163,39 @@ describe('candidate display cells [CAND-04, VIS-01/02]', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
     expect(screen.getByText(copy.stages.PROBATION)).toBeTruthy();
     expect(screen.getByText('V-0001 · Тестова вакансія')).toBeTruthy();
-    expect(container.textContent).not.toContain('залишилось');
+    expect(container.querySelector('[data-probation-phase]')).toBeNull();
     expect(container.textContent).not.toContain('дн.');
     expect(container.querySelector('a, button')).toBeNull();
   });
 
-  it.each([0, 7])(
-    'renders supplied probation daysLeft %s, including zero',
-    (daysLeft) => {
+  it.each([
+    ['RUNNING', 30, 7, 'День 30 з 37 · Залишилось 7 дн.'],
+    ['LAST_DAY', 37, 0, 'День 37 з 37 · Останній день'],
+    ['OVERDUE', 40, 0, 'Термін минув, чекає підтвердження'],
+  ] as const)(
+    'renders the %s probation progress of the supplied row',
+    (phase, day, daysLeft, text) => {
       const application = item.applications[0];
       if (!application) throw new Error('Missing synthetic application');
-      mount(
+      const { container } = mount(
         createElement(ApplicationChips, {
           item: {
             ...item,
             applications: [
               {
                 ...application,
-                probation: {
-                  day: 30,
-                  length: 37,
-                  daysLeft,
-                  phase: 'RUNNING',
-                },
+                probation: { day, length: 37, daysLeft, phase },
               },
             ],
           },
         }),
       );
+      expect(screen.getByText(text)).toBeTruthy();
       expect(
-        screen.getByText(`Випробувальний · ${daysLeft} дн. залишилось`),
-      ).toBeTruthy();
+        container
+          .querySelector(`[data-probation-phase="${phase}"] [aria-hidden]`)
+          ?.getAttribute('aria-hidden'),
+      ).toBe('true');
     },
   );
 
@@ -238,7 +243,7 @@ describe('candidate display cells [CAND-04, VIS-01/02]', () => {
     view.rerender(tree(cells({ ...item, applications: [] })));
     expect(screen.queryByText(copy.list.badge.pool)).toBeNull();
     expect(view.container.querySelector('[data-slot="stage-chip"]')).toBeNull();
-    expect(view.container.textContent).not.toContain('залишилось');
+    expect(view.container.querySelector('[data-probation-phase]')).toBeNull();
   });
 
   it.each([true, false])(
