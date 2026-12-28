@@ -1005,7 +1005,7 @@ Review: `docs/ux/phase-2-gallery-review.md`. Items 1–6, 12 and 18 are fixed; i
 - ADR-021 B-5 implemented: Recruiter write on an application is owner-only in `can()` and in `applicationWriteWhere`.
 - Migration `0027`: column UPDATE grant on `application` for the closing columns; chained after 0026 with a journal `when` above every entry on main.
 - Tests: unit (transitions, close rules, schemas, owner-only scope), integration 13 + 5 concurrency (two closes, close vs stage change, same key, close vs T01 with the SEC N-3 deadlock pin), 14 Newman refusal cases. No UI. Gaps: no success case in Newman (would change seeded counters); the closed-stage counters follow the recount, the vacancy card reads only active stages.
-- Phase 3 items (security review of PR 47): a terminal-stage immutability trigger on `application` (a row at `REJECTED`, `WITHDRAWN` or `HIRED` accepts no stage write); tighten the `application.stage_changed` payload so `from` and `to` accept only pairs the state machine allows; align the ADR-021 write-order wording with the code (the body is parsed before the scoped read). ADR-021 condition C7 (candidate delete and merge vs a closable `NEW` application) is recorded in the errata table.
+- Phase 3 items (security review of PR 47): done in p37-stage-guard: migration `0050` closed-stage trigger, `application.stage_changed` write check against the machine table, ADR-021 write order aligned with the code. ADR-021 condition C7 (candidate delete and merge vs a closable `NEW` application) is recorded in the errata table.
 
 ## C4a add candidate to vacancy API — 2026-12-08
 

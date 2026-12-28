@@ -36,18 +36,18 @@ Verified code state (2026-11-24):
 
 ## Write order (B-3; every candidate and application write)
 
-| Step | Check                                                                                                                                       | Failure                               |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| 1    | Caller holds any grant of the write permission (`hasAnyGrant`); Finance: route not granted at all                                           | 403 (Finance 404)                     |
-| 2    | Scoped read fetch with the **read** permission (`findVisibleCandidateOrThrow` / application read scope); path ids only, body not parsed yet | 404, same body as an unknown id       |
-| 3    | `can(write)` on the loaded row                                                                                                              | 403                                   |
-| 4    | Zod `.strict()` body                                                                                                                        | 400                                   |
-| 5    | Domain guards (state machine, D50, ROUTE-06, …)                                                                                             | 409 specific code                     |
-| 6    | CAS: `UPDATE … WHERE id = $1 AND version = $2 AND deleted_at IS NULL AND <write-permission scope>`                                          | —                                     |
-| 7    | 0 rows → re-read with the **read** scope                                                                                                    | no row → 404; row → 409 `STALE_STATE` |
+| Step | Check                                                                                                         | Failure                               |
+| ---- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| 1    | Route gate: caller holds any grant of the write permission (`hasAnyGrant`); Finance: route not granted at all | 403 (Finance 404)                     |
+| 2    | Zod `.strict()` params, query and body in `defineRoute`, before any row is read; a bad path id is 404         | 400                                   |
+| 3    | Scoped read fetch with the **read** permission (`findVisibleCandidateOrThrow` / application read scope)       | 404, same body as an unknown id       |
+| 4    | `can(write)` on the loaded row                                                                                | 403                                   |
+| 5    | Domain guards (state machine, D50, ROUTE-06, …)                                                               | 409 specific code                     |
+| 6    | CAS: `UPDATE … WHERE id = $1 AND version = $2 AND deleted_at IS NULL AND <write-permission scope>`            | —                                     |
+| 7    | 0 rows → re-read with the **read** scope                                                                      | no row → 404; row → 409 `STALE_STATE` |
 
-- A 409 body carries only fields of a row the caller can read. Merge: both rows go through steps 2–7; either one out of scope → 404. T23/T24 apply the same order on `application.version`.
-- This supersedes pipeline guard G6 "Zod before G1" for these routes (pipeline doc updated). Recorded in `docs/engineering-self-check.md`.
+- A 409 body carries only fields of a row the caller can read. Merge: both rows go through steps 3–7; either one out of scope → 404. T23/T24 apply the same order on `application.version`.
+- A 400 depends only on the request, never on the row, so it says nothing about an unseen id. This matches pipeline guard G6 "Zod before G1". Recorded in `docs/engineering-self-check.md`.
 
 ## Schema delta (C1 migration `0017`; DB engineer owns the SQL)
 
