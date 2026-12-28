@@ -3969,6 +3969,141 @@ const groups3 = [
       heading,
     })),
   })),
+  {
+    screen: 'Налаштування: шаблон листа-офера',
+    role: 'Адміністратор',
+    roles: ['Адміністратор'],
+    states: [
+      {
+        file: '428-admin-settings-offer-template',
+        dir: 'phase-3',
+        heading: 'Шаблон листа-офера з полями',
+      },
+    ],
+  },
+  {
+    screen: 'Картка кандидата: офер',
+    role: 'Керівник HR',
+    roles: ['Керівник HR'],
+    states: [
+      {
+        file: '429-head-hr-candidate-offer-none',
+        dir: 'phase-3',
+        heading: 'Офер ще не створено',
+      },
+      {
+        file: '431-head-hr-candidate-offer-draft-range',
+        dir: 'phase-3',
+        heading: 'Чернетка: зарплата поза вилкою вакансії',
+      },
+      {
+        file: '433-head-hr-candidate-offer-letter-ready',
+        dir: 'phase-3',
+        heading: 'Лист сформовано, повідомлення кандидату',
+      },
+      {
+        file: '435-head-hr-candidate-offer-sent',
+        dir: 'phase-3',
+        heading: 'Офер надіслано',
+      },
+      {
+        file: '438-head-hr-candidate-offer-accepted',
+        dir: 'phase-3',
+        heading: 'Офер прийнято',
+      },
+      {
+        file: '439-head-hr-candidate-offer-declined',
+        dir: 'phase-3',
+        heading: 'Офер відхилено',
+      },
+      {
+        file: '440-head-hr-candidate-offer-expired',
+        dir: 'phase-3',
+        heading: 'Термін дії минув',
+      },
+      {
+        file: '441-head-hr-candidate-offer-version-2',
+        dir: 'phase-3',
+        heading: 'Версія 2 і замінена версія 1',
+      },
+      {
+        file: '443-head-hr-candidate-offer-cancellation-message',
+        dir: 'phase-3',
+        heading: 'Повідомлення про скасування після нової версії',
+      },
+    ],
+  },
+  {
+    screen: 'Картка кандидата: вікна офера',
+    role: 'Керівник HR',
+    roles: ['Керівник HR'],
+    states: [
+      {
+        file: '430-head-hr-candidate-offer-draft-dialog',
+        dir: 'phase-3',
+        heading: 'Створення офера',
+      },
+      {
+        file: '432-head-hr-candidate-offer-letter-dialog',
+        dir: 'phase-3',
+        heading: 'Формування листа',
+      },
+      {
+        file: '434-head-hr-candidate-offer-mark-sent-dialog',
+        dir: 'phase-3',
+        heading: 'Позначка «Надіслано вручну»',
+      },
+      {
+        file: '436-head-hr-candidate-offer-accept-dialog',
+        dir: 'phase-3',
+        heading: 'Прийняття офера',
+      },
+      {
+        file: '437-head-hr-candidate-offer-decline-dialog',
+        dir: 'phase-3',
+        heading: 'Відхилення офера з причиною «Інше»',
+      },
+      {
+        file: '442-head-hr-candidate-offer-new-version-dialog',
+        dir: 'phase-3',
+        heading: 'Нова версія замість надісланої',
+      },
+    ],
+  },
+  {
+    screen: 'Картка кандидата: офер очима рекрутера',
+    role: 'Рекрутер',
+    roles: ['Рекрутер'],
+    states: [
+      {
+        file: '444-recruiter-candidate-offer-preparing',
+        dir: 'phase-3',
+        heading: 'Офер готується, без суми',
+      },
+      {
+        file: '445-recruiter-candidate-offer-sent',
+        dir: 'phase-3',
+        heading: 'Надісланий офер: умови без файлу й дій',
+      },
+    ],
+  },
+  {
+    screen: 'Дошка: стан офера на картці',
+    role: 'Керівник HR і Рекрутер',
+    roles: ['Керівник HR', 'Рекрутер'],
+    states: [
+      {
+        file: '446-head-hr-board-offer-chips',
+        dir: 'phase-3',
+        heading: 'Стани офера для керівника HR',
+      },
+      {
+        file: '447-recruiter-board-offer-chips',
+        dir: 'phase-3',
+        heading: 'Стани офера для рекрутера',
+      },
+    ],
+  },
 ];
 
 const listed = {
