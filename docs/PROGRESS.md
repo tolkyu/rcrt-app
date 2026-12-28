@@ -4,7 +4,9 @@
 
 - Owner decisions D263 – D275 (PRD §14); ADR-029 accepted; stories, ERD, state machine and authz matrix aligned.
 - Wave 1 in work on branches `tolkyu/p35-*`: E0 (write shell), A0 (schema), D0 (domain), K0 (events, authz), P0 (PDF renderer).
-- Waits for the owner: UI texts (stories §5), letter text, company name value, logo, signature title value.
+- Owner approved the UI texts and audit labels (D276).
+- B8b and the audit labels of part 3.5 are built: task «Офер прийнято: перевірте іншу кандидатуру», audit group «Офер».
+- Waits for the owner: letter text, company name value, logo, signature title value.
 - Open in docs: `architecture.md`, ADR-004, ADR-005 (ADR-029 §18).
 
 ## 2026-12-28 — Closing: comments (3.1b), routing (3.3), polygraph (3.4)

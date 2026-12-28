@@ -664,6 +664,7 @@ Side states: `CANCELLED` (trigger never reached, e.g. probation failed before tr
 | D273 | Part 3.5: offers and deactivation (Q-262) | **Decided by owner 2026-12-28 («Все за реками»).** Nothing is reassigned: every Head HR and HR of the vertical sees the tasks. |
 | D274 | Part 3.5: no active Head HR (Q-263) | **Decided by owner 2026-12-28 («Все за реками»).** Forming the letter is refused until a Head HR is assigned in the vertical. |
 | D275 | Part 3.5: template fields | **Decided by owner 2026-12-28 («Все за реками»).** The letter template has the fields «Назва компанії» and «Посада в підписі». |
+| D276 | Part 3.5: UI texts | **Approved by owner 2026-12-28 («Тексти ок»).** All texts of [stories §5](stories/phase-3-5.md), the `offerLetter` words in `messages/uk.json`, and the audit labels: group «Офер»; «Створено чернетку оферу», «Чернетку оферу змінено», «Лист-офер сформовано», «Офер надіслано вручну», «Офер прийнято», «Офер відхилено», «Термін дії оферу минув», «Версію оферу замінено», «Відкрито файл оферу», «Переглянуто зарплату в офері», «Змінено шаблон листа-офера»; entity names «Офер», «Шаблон листа-офера». **Not approved and not given:** letter text, company name, logo, signature title value. |
 
 ---
 

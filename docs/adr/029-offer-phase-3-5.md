@@ -1,6 +1,6 @@
 # ADR-029: Phase 3.5 — Offer («Офер»)
 
-Status: **Accepted** (2026-12-28). Decisions D263 – D275 (PRD §14) answer Q-252 – Q-263. UI texts, the letter text, the company name, the logo and the signature title value wait for the owner. Stories: `docs/stories/phase-3-5.md`. Patterns: ADR-028.
+Status: **Accepted** (2026-12-28). Decisions D263 – D275 (PRD §14) answer Q-252 – Q-263. UI texts and audit labels are approved (D276); the letter text, the company name, the logo and the signature title value wait for the owner. Stories: `docs/stories/phase-3-5.md`. Patterns: ADR-028.
 
 ## 1. Context: code on `main`
 
@@ -423,7 +423,7 @@ No Admin tasks, no buttons, no amounts. The parallel task starts from the owner'
 | 5    | U1 → U2                        | card panel                                        |
 | 6    | Q1                             |                                                   |
 
-Security review: K0, P0, B2, B6, B7. Performance check: B7, B8, B8b, T1, U1. Audit labels and UI texts wait for approval (stories §5).
+Security review: K0, P0, B2, B6, B7. Performance check: B7, B8, B8b, T1, U1. Audit labels and UI texts are approved (D276, stories §5).
 
 ## 17. Consequences
 
