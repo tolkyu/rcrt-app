@@ -7,6 +7,7 @@ export type BoardActionKind =
   | Exclude<PipelineFormKind, 'undo'>
   | BoardInterviewButton
   | 'schedule'
+  | 'confirmFirstDay'
   | CloseKind;
 
 export interface BoardOpening {

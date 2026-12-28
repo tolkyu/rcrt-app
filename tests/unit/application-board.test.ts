@@ -8,10 +8,12 @@ import {
   cardCloseKinds,
   cardDecisions,
   cardInterviewButtons,
+  canConfirmFirstDay,
   cardMenuPlan,
   cardMoves,
   daysInStage,
   dropVerdict,
+  movableCard,
   findBoardCard,
   formatBoardVacancyNumber,
   moveCardInBoard,
@@ -639,4 +641,60 @@ describe('a card on probation [PROB-05]', () => {
       }),
     ).toEqual([]);
   });
+});
+
+describe('first day from the board [PROB-01]', () => {
+  const accepted = card({
+    stage: 'OFFER',
+    offerState: { state: 'ACCEPTED' },
+  });
+  const move = { kind: 'confirmFirstDay', to: 'PROBATION' };
+
+  it('allows an accepted offer to move to probation by drag and menu', () => {
+    expect(dropVerdict(accepted, 'PROBATION', new Date(), true)).toEqual({
+      allowed: true,
+      move,
+    });
+    expect(movableCard(accepted, true)).toBe(true);
+    expect(cardMenuPlan(accepted, true).targets).toContainEqual({
+      stage: 'PROBATION',
+      move,
+    });
+  });
+
+  it.each([
+    ['no grant', accepted, false],
+    ['offer not accepted', card({ stage: 'OFFER' }), true],
+    ['other stage', card({ stage: 'POLYGRAPH' }), true],
+  ])('keeps the refusal for %s', (_, value, confirms) => {
+    expect(dropVerdict(value, 'PROBATION', new Date(), confirms)).toEqual(
+      dropVerdict(value, 'PROBATION'),
+    );
+    expect(movableCard(value, confirms)).toBe(movableCard(value));
+    expect(cardMenuPlan(value, confirms)).toEqual(cardMenuPlan(value));
+  });
+
+  it.each([
+    [['v1'], 'application.move.probation', true],
+    [null, 'application.move.probation', true],
+    [['v2'], 'application.move.probation', false],
+    [['v1'], 'application.read', false],
+  ] as const)(
+    'reads the right from grants %j %s',
+    (ids, permission, expected) => {
+      expect(
+        canConfirmFirstDay(
+          [
+            {
+              permission,
+              scope: ids ? 'VERTICAL' : 'GLOBAL',
+              stage: null,
+              verticalIds: ids && [...ids],
+            },
+          ],
+          'v1',
+        ),
+      ).toBe(expected);
+    },
+  );
 });
