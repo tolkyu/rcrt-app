@@ -347,6 +347,10 @@ export function polygraphFileReadWhere(ctx: AuthContext): SQL {
   return scopeWhere(ctx, 'polygraph.file.read', applicationScope);
 }
 
+export function offerSalaryReadWhere(ctx: AuthContext): SQL {
+  return scopeWhere(ctx, 'offer.salary.read', applicationScope);
+}
+
 export function offerFileReadWhere(ctx: AuthContext): SQL {
   return scopeWhere(ctx, 'offer.file.read', applicationScope);
 }

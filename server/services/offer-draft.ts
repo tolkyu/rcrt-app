@@ -10,7 +10,6 @@ import type {
   OfferTermsInput,
   UpdateOfferDraftInput,
 } from '../../lib/schemas/offer';
-import { writeAudit } from '../audit';
 import { can } from '../authz/can';
 import type { RequestContext } from '../context/request-context';
 import type { OfferFacts, OfferTerms } from '../domain/offer/model';
@@ -22,15 +21,12 @@ import {
 import { OFFER_PERMISSIONS, versionAction } from '../domain/offer/rules';
 import { salaryOutsideRange } from '../domain/offer/salary';
 import type { OfferWrite } from '../domain/offer/writes';
-import { appendEvent } from '../events';
 import {
-  ConflictError,
   ForbiddenError,
   InvalidTransitionError,
   ValidationError,
 } from '../http/errors';
 import { findUnprintableCharacters } from '../integrations/pdf/font-coverage';
-import { headHrOfVertical } from '../repositories/event-addressees';
 import {
   expireOffer,
   insertOfferVersion,
@@ -42,7 +38,11 @@ import {
 import { readOfferTerms } from '../repositories/offer-expiry';
 import { findOfferVacancyDefaults } from '../repositories/offer-vacancy';
 import { applicationRefOf } from './application-transition';
-import { addressees } from './shared/addressees';
+import {
+  assertOfferApplied,
+  offerRefusalError,
+  recordOfferWrite,
+} from './shared/offer-record';
 import {
   writeApplicationRecord,
   type ApplicationRecordStep,
@@ -161,23 +161,10 @@ function plannedWrites(
   );
   if (planned.ok) return planned.writes;
   const { code, field } = planned;
-  switch (code) {
-    case 'INVALID_TRANSITION':
-      throw new InvalidTransitionError(code);
-    case 'required':
-    case 'date_in_past':
-    case 'before_letter_date':
-    case 'nothing_changed':
-      throw new ValidationError([
-        {
-          path:
-            field && field !== 'terms' ? `body.terms.${field}` : 'body.terms',
-          code,
-        },
-      ]);
-    default:
-      throw new ConflictError(code);
-  }
+  throw offerRefusalError(
+    code,
+    field && field !== 'terms' ? `body.terms.${field}` : 'body.terms',
+  );
 }
 
 async function applyWrite(
@@ -206,8 +193,9 @@ async function applyWrite(
       };
     }
     case 'updated': {
-      if (!(await updateOfferDraft(tx, latest!.id, valuesOf(write.terms), now)))
-        throw new ConflictError('STALE_STATE');
+      assertOfferApplied(
+        await updateOfferDraft(tx, latest!.id, valuesOf(write.terms), now),
+      );
       return {
         type: 'updated',
         offerId: latest!.id,
@@ -217,8 +205,7 @@ async function applyWrite(
       };
     }
     case 'expired': {
-      if (!(await expireOffer(tx, latest!.id, now)))
-        throw new ConflictError('STALE_STATE');
+      assertOfferApplied(await expireOffer(tx, latest!.id, now));
       return {
         type: 'expired',
         offerId: latest!.id,
@@ -228,87 +215,6 @@ async function applyWrite(
     default:
       throw new Error(`UNEXPECTED_OFFER_DRAFT_WRITE ${write.type}`);
   }
-}
-
-async function recordWrite(
-  step: ApplicationRecordStep,
-  range: Parameters<typeof salaryOutsideRange>[1],
-  applied: AppliedWrite,
-) {
-  const { tx, at, locked, subjectRefs } = step;
-  const { offerId, versionNo } = applied;
-  const actorId = step.authors.auth.userId;
-  const author = applied.type === 'expired' ? { ...at, auth: null } : at;
-  const type = `offer.${applied.type}` as const;
-  const envelope = {
-    subjectType: 'offer' as const,
-    subjectId: offerId,
-    ...subjectRefs,
-  };
-  const headHr = () => headHrOfVertical(tx, locked.verticalId, actorId);
-  switch (applied.type) {
-    case 'drafted':
-      await appendEvent(tx, author, {
-        type: 'offer.drafted',
-        ...envelope,
-        payload: {
-          offerId,
-          versionNo,
-          salaryOutsideRange: salaryOutsideRange(applied.terms, range),
-          ...(await addressees(tx, {
-            verticalId: locked.verticalId,
-            actorId,
-            userIds: [],
-            among: headHr(),
-          })),
-        },
-      });
-      break;
-    case 'updated':
-      await appendEvent(tx, author, {
-        type: 'offer.updated',
-        ...envelope,
-        payload: {
-          offerId,
-          versionNo,
-          salaryOutsideRange: salaryOutsideRange(applied.terms, range),
-        },
-      });
-      break;
-    case 'expired':
-      await appendEvent(tx, author, {
-        type: 'offer.expired',
-        ...envelope,
-        payload: {
-          offerId,
-          versionNo,
-          ...(await addressees(tx, {
-            verticalId: locked.verticalId,
-            actorId,
-            userIds: [locked.ownerId],
-            among: headHr(),
-          })),
-        },
-      });
-      break;
-    default: {
-      const unreachable: never = applied;
-      throw new Error(`Unhandled write ${JSON.stringify(unreachable)}`);
-    }
-  }
-  await writeAudit(tx, author, {
-    action: type,
-    entityType: 'offer',
-    entityId: offerId,
-    candidateId: locked.candidateId,
-    details: {
-      versionNo,
-      fields:
-        applied.type === 'expired'
-          ? ['status', 'expired_at']
-          : [...applied.fields],
-    },
-  });
 }
 
 async function changeOf(
@@ -325,7 +231,21 @@ async function changeOf(
     columns: {},
     changeKind: 'offer_changed' as const,
     record: async () => {
-      for (const write of applied) await recordWrite(step, range, write);
+      for (const write of applied)
+        await recordOfferWrite(
+          step.tx,
+          step.at,
+          step.locked,
+          write.type === 'expired'
+            ? write
+            : {
+                type: write.type,
+                offerId: write.offerId,
+                versionNo: write.versionNo,
+                salaryOutsideRange: salaryOutsideRange(write.terms, range),
+                fields: write.fields,
+              },
+        );
     },
   };
 }

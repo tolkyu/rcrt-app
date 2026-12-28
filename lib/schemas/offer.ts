@@ -46,3 +46,28 @@ export const updateOfferDraftSchema = z
   })
   .meta({ id: 'UpdateOfferDraft' });
 export type UpdateOfferDraftInput = z.output<typeof updateOfferDraftSchema>;
+
+export const formOfferLetterSchema = z
+  .strictObject({
+    expectedVersion,
+    offerId: uuid,
+    letterDate: z.iso.date(),
+    signerId: uuid.optional().meta({
+      description:
+        'Required for an Admin who is not Head HR of the vertical; the printed name is theirs.',
+    }),
+  })
+  .meta({ id: 'FormOfferLetter' });
+export type FormOfferLetterInput = z.output<typeof formOfferLetterSchema>;
+
+export const offerSignersSchema = z
+  .strictObject({
+    items: z.array(z.strictObject({ id: z.uuid(), fullName: z.string() })),
+  })
+  .meta({ id: 'OfferSigners' });
+export type OfferSigners = z.output<typeof offerSignersSchema>;
+
+export const offerVersionParamsSchema = z.object({
+  applicationId: uuid,
+  offerId: uuid,
+});
