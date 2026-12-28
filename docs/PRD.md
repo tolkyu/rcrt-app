@@ -678,6 +678,10 @@ Side states: `CANCELLED` (trigger never reached, e.g. probation failed before tr
 | D287 | Part 3.6: who sees the task «Випробування закінчується» (Q-269) | **Decided by owner 2026-12-28 («все за реками»).** Recruiter, Team Lead and Head HR. |
 | D288 | Part 3.6: calendar (Q-270) | **Decided by owner 2026-12-28 («все за реками»).** Probation is not in the calendar. |
 | D289 | Part 3.6: UI texts | **Approved by owner 2026-12-28 («тексти ок»).** All texts of [stories §5](stories/phase-3-6.md); the confirm text is «Випробування буде завершено.» because D283 allows an undo. |
+| D290 | Part 3.6: reopen a full vacancy (Q-271) | **Approved by owner 2026-12-28 («все за реками, тексти ок»).** Refused while all places are held: «Усі місця зайняті. Щоб відкрити вакансію, збільште кількість місць.» |
+| D291 | Part 3.6: correction and undo texts (Q-272) | **Approved by owner 2026-12-28 («все за реками, тексти ок»).** History: «Дату початку виправлено», «Завершення випробування скасовано». Refusals: «Минуло більше 7 днів. Скасувати завершення не можна.», «Кандидат уже має активну кандидатуру на цю посаду. Скасувати завершення не можна.» |
+| D292 | Part 3.6: labels in «Журнал дій» (Q-273) | **Approved by owner 2026-12-28 («все за реками, тексти ок»).** «Випробування розпочато», «Випробування пройдено», «Випробувальний термін не пройдено», «Дату початку виправлено», «Завершення випробування скасовано». |
+| D293 | Part 3.6: Team Lead texts (Q-274) | **Approved by owner 2026-12-28 («все за реками, тексти ок»).** Four texts (Team Lead change: consequence and note; deactivation; role removal) now name people on probation; the words are in `messages/uk.json`. |
 
 ---
 
