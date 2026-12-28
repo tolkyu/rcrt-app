@@ -118,7 +118,9 @@ export interface AttemptSeed {
     | 'PENDING_REVIEW'
     | 'RESULT_RETURNED'
     | 'CANCELLED'
-    | 'UNASSIGNED';
+    | 'UNASSIGNED'
+    | 'ASSIGNED'
+    | 'SCHEDULED';
   readonly result?: boolean;
   readonly fileDeleted?: boolean;
 }

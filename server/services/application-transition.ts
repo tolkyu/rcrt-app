@@ -21,6 +21,7 @@ import {
 } from '../authz/types';
 import type { RequestContext } from '../context/request-context';
 import type { DbExecutor } from '../db';
+import { forceTeamLeadId } from '../domain/pipeline/force-move';
 import {
   type ApplicationState,
   type PipelineCall,
@@ -56,7 +57,7 @@ import { toApplicationDto } from './shared/application-dto';
 import { consumeCandidateWriteLimit } from './shared/candidate-write';
 import { cancelOpenAttempt } from './shared/polygraph-attempts';
 import { exitOffers } from './shared/offer-exit';
-import { stageAddressees } from './shared/addressees';
+import { addressees, stageAddressees } from './shared/addressees';
 import { releasedPlan } from './shared/pipeline-release';
 import { lockAuthors } from './shared/lock-authors';
 
@@ -357,7 +358,7 @@ export async function applyTransition<
     };
     const stageChanged = to !== locked.stage;
     const forced = definition.event === 'application.force_moved';
-    const cancelledHrId =
+    const cancelled =
       stageChanged && locked.stage === 'POLYGRAPH'
         ? await cancelOpenAttempt(tx, ctx, locked, now)
         : null;
@@ -375,10 +376,22 @@ export async function applyTransition<
       applicationId: locked.id,
     } as const;
     if (forced) {
+      const recipients = await addressees(tx, {
+        verticalId: locked.verticalId,
+        actorId: ctx.auth.userId,
+        userIds: [
+          locked.ownerId,
+          forceTeamLeadId(locked.stage, {
+            application: locked.teamLeadId,
+            vacancy: vacancy.teamLeadId,
+          }),
+          cancelled?.status === 'SCHEDULED' ? cancelled.hrUserId : null,
+        ],
+      });
       await appendEvent(tx, ctx, {
         type: 'application.force_moved',
         ...subject,
-        payload: { from: locked.stage, to },
+        payload: { from: locked.stage, to, ...recipients },
         pii: comment ? { comment } : null,
         forced,
       });
@@ -393,7 +406,7 @@ export async function applyTransition<
         teamLeadId: locked.teamLeadId,
         submittedToId: vacancy.teamLeadId,
         onBehalf: onBehalf ?? false,
-        cancelledHrId,
+        cancelledHrId: cancelled?.hrUserId ?? null,
       });
       await appendEvent(tx, ctx, {
         type: 'application.stage_changed',

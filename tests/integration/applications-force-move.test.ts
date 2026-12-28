@@ -135,7 +135,7 @@ describe('POST /api/v1/applications/{id}/force-move allowed pairs [PIPE-02, D181
         {
           actorId: s.admin.id,
           actorKind: 'ADMIN_FORCE',
-          payload: { v: 1, from, to },
+          payload: { v: 1, from, to, recipientUserIds: expect.any(Array) },
           pii: { comment: FORCE_COMMENT },
         },
       ]);

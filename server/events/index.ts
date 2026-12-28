@@ -372,6 +372,7 @@ export const EVENT_PAYLOADS = {
     .object({
       from: z.enum(APPLICATION_STAGES),
       to: z.enum(APPLICATION_STAGES),
+      ...addressed,
     })
     .strict()
     .refine((value) => isForcePair(value.from, value.to)),

@@ -40,7 +40,7 @@ export async function cancelOpenAttempt(
   ctx: RequestContext,
   locked: LockedApplication,
   now: Date,
-): Promise<string | null> {
+) {
   const latest = await lockLatestAttempt(tx, locked.id);
   const facts = latest && { ...latest, result: null };
   const exit = attemptAfterExit(facts, now, ctx.clock);
@@ -55,7 +55,7 @@ export async function cancelOpenAttempt(
     action: 'polygraph.cancelled',
     ...auditOf(locked, latest, ['status', 'cancelled_at']),
   });
-  return latest.hrUserId;
+  return { hrUserId: latest.hrUserId, status: latest.status };
 }
 
 export type Reentry =

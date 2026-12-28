@@ -159,8 +159,16 @@ export function forceTargets(facts: ForceMoveFacts): readonly ForceTarget[];
 | Stage bar dates      | add the type to `server/domain/pipeline/stage-entries.ts` and the query in `server/repositories/candidate-history.ts`. Skipped stages have no date                  |
 | Vacancy history      | add the type to its allowlist, schema and text, like `stage_changed`                                                                                                |
 | Change feed          | `entityType 'application'`, kind `stage_changed` (existing invalidation)                                                                                            |
-| Notification         | none in Phase 3; no `recipientUserIds`                                                                                                                              |
+| Notification         | nothing is sent before Phase 5; the event stores `recipientUserIds` now (D300, see below)                                                                           |
 | Statistics (Phase 4) | a funnel must not count skipped stages as passed; read `application.force_moved` as an entry into `to` only                                                         |
+
+Addressees of the future notices (D300):
+
+- Stored in `recipientUserIds` of `application.force_moved` through the shared `addressees()` rules: the acting user, inactive users and duplicates are left out, and the key is absent when nobody remains.
+- Owner of the application.
+- Team Lead: the vacancy Team Lead when the source is `NEW` or `IN_WORK`, else the one on the application. Every target is visible to the Team Lead, so VIS-01 is not widened.
+- HR of the polygraph: only when the move cancels an attempt in status `SCHEDULED`.
+- No reason text and no other PII; candidate and vacancy history responses do not carry the list.
 
 What `tolkyu/p37-stage-guard` needs to know:
 
