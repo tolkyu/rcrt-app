@@ -2,15 +2,17 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { lazy, useId, useRef, useState, type ReactNode } from 'react';
+import { lazy, useId, useRef, useState, type ComponentType } from 'react';
 import { LazyPart } from '@/components/candidates/lazy-part';
-import { useOfferDate } from '@/components/offer/offer-terms';
+import { Row, useOfferDate } from '@/components/offer/offer-terms';
 import { Button } from '@/components/ui/button';
+import { DisabledReason } from '@/components/ui/disabled-reason';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { useCandidateCardAccess } from '@/components/candidates/use-candidate-card-access';
 import { candidateProbationQuery } from '@/lib/queries/candidate-probation';
 import type { ProbationView } from '@/lib/schemas/probation';
 import { cn } from '@/lib/utils';
+import { passLabel } from './pass-label';
 import type { ProbationDialogProps } from './use-probation-dialog';
 
 type Probation = NonNullable<ProbationView['probation']>;
@@ -18,44 +20,34 @@ type Probation = NonNullable<ProbationView['probation']>;
 const ACTION_ORDER = [
   'confirmFirstDay',
   'noShow',
+  'pass',
+  'fail',
 ] as const satisfies readonly ProbationView['actions'][number]['action'][];
 type Action = (typeof ACTION_ORDER)[number];
 const WARN_DAYS_LEFT = 14;
 
-const createFirstDayDialog = () => lazy(() => import('./first-day-dialog'));
-const createNoShowDialog = () => lazy(() => import('./no-show-dialog'));
-const FirstDayDialog = createFirstDayDialog();
-const NoShowDialog = createNoShowDialog();
+function dialogChunk(
+  load: () => Promise<{ default: ComponentType<ProbationDialogProps> }>,
+) {
+  const create = () => lazy(load);
+  return { initial: create(), create };
+}
+
+const DIALOGS = {
+  confirmFirstDay: dialogChunk(() => import('./first-day-dialog')),
+  noShow: dialogChunk(() => import('./no-show-dialog')),
+  pass: dialogChunk(() => import('./pass-dialog')),
+  fail: dialogChunk(() => import('./fail-dialog')),
+} satisfies Record<Action, unknown>;
 
 function ActionDialog({
   action,
   ...props
 }: ProbationDialogProps & { action: Action }) {
-  return action === 'confirmFirstDay' ? (
-    <LazyPart initial={FirstDayDialog} create={createFirstDayDialog}>
-      {(Part) => <Part {...props} />}
-    </LazyPart>
-  ) : (
-    <LazyPart initial={NoShowDialog} create={createNoShowDialog}>
-      {(Part) => <Part {...props} />}
-    </LazyPart>
-  );
-}
-
-function Row({
-  label,
-  wide,
-  children,
-}: {
-  label: string;
-  wide?: boolean;
-  children: ReactNode;
-}) {
   return (
-    <div className={wide ? 'min-w-0 sm:col-span-2' : 'min-w-0'}>
-      <dt className="text-muted-foreground text-xs font-medium">{label}</dt>
-      <dd className="text-foreground [overflow-wrap:anywhere]">{children}</dd>
-    </div>
+    <LazyPart key={action} {...DIALOGS[action]}>
+      {(Part) => <Part {...props} />}
+    </LazyPart>
   );
 }
 
@@ -180,9 +172,10 @@ export default function CandidateProbation({
       ? t('overdue')
       : card('probation', { day: progress.day, length: progress.length });
   };
-  const actions = ACTION_ORDER.filter((action) =>
-    view.actions.some((item) => item.action === action),
-  );
+  const actions = ACTION_ORDER.flatMap((action) => {
+    const item = view.actions.find((entry) => entry.action === action);
+    return item ? [{ action, disabledFrom: item.disabledFrom }] : [];
+  });
   return (
     <>
       <section
@@ -202,11 +195,12 @@ export default function CandidateProbation({
           {headline()}
         </p>
         {progress && <Progress progress={progress} labelledBy={id} />}
-        {view.placesTaken && actions.includes('confirmFirstDay') && (
-          <p className="bg-warning-subtle text-warning-text rounded-lg p-3">
-            {t('placesTaken')}
-          </p>
-        )}
+        {view.placesTaken &&
+          actions.some(({ action }) => action === 'confirmFirstDay') && (
+            <p className="bg-warning-subtle text-warning-text rounded-lg p-3">
+              {t('placesTaken')}
+            </p>
+          )}
         {(probation || comment) && (
           <dl className="grid gap-2 sm:grid-cols-2">
             {probation && (
@@ -230,23 +224,39 @@ export default function CandidateProbation({
           </dl>
         )}
         {actions.length > 0 && (
-          <div className="flex flex-col gap-2 md:flex-row md:flex-wrap">
-            {actions.map((action, index) => (
-              <Button
-                key={action}
-                type="button"
-                variant={index === 0 ? 'default' : 'outline'}
-                className="h-auto min-h-11 whitespace-normal"
-                onClick={(event) => {
-                  if (!access.enabled()) return;
-                  opener.current = event.currentTarget;
-                  saved.current = false;
-                  setOpen({ action, view, ...access.capture() });
-                }}
-              >
-                {t(`actions.${action}`)}
-              </Button>
-            ))}
+          <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-start">
+            {actions.map(({ action, disabledFrom }, index) => {
+              const button = (
+                <Button
+                  type="button"
+                  variant={
+                    index === 0 && action !== 'fail' ? 'default' : 'outline'
+                  }
+                  className="h-auto min-h-11 w-full whitespace-normal md:w-auto"
+                  onClick={(event) => {
+                    if (!access.enabled()) return;
+                    opener.current = event.currentTarget;
+                    saved.current = false;
+                    setOpen({ action, view, ...access.capture() });
+                  }}
+                >
+                  {t(`actions.${action === 'pass' ? passLabel(view) : action}`)}
+                </Button>
+              );
+              return disabledFrom ? (
+                <DisabledReason
+                  key={action}
+                  reason={t('availableFrom', { date: day(disabledFrom) })}
+                  className="w-full md:w-auto"
+                >
+                  {button}
+                </DisabledReason>
+              ) : (
+                <span key={action} className="flex md:inline-flex">
+                  {button}
+                </span>
+              );
+            })}
           </div>
         )}
       </section>

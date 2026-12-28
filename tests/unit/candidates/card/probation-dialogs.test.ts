@@ -77,7 +77,7 @@ describe('first day dialog [PROB-01]', () => {
   });
 
   it.each([
-    ['', messages.applications.offer.errors.startDateRequired],
+    ['', messages.candidates.form.errors.consentDate],
     ['2026-12-29', copy.errors.dateInFuture],
   ])('refuses the date «%s» without a request', async (value, text) => {
     const card = await open(first);
