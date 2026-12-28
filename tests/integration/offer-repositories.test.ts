@@ -244,6 +244,8 @@ describe('offer readers [OFFER-01, OFFER-05, ADR-029 §9]', () => {
       probationDays: null,
       additionalTerms: null,
       letterDate: null,
+      validThrough: null,
+      validUntil: null,
       signerName: null,
     });
     expect(JSON.stringify(version)).not.toContain('9007199254740993');
@@ -268,6 +270,7 @@ describe('offer readers [OFFER-01, OFFER-05, ADR-029 §9]', () => {
         amountMinor: '9007199254740993',
         letterDate: '2026-11-20',
         validThrough: '2026-11-25',
+        validUntil: until,
         signerName: 'Олена Тестова',
       },
     ]);

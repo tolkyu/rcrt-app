@@ -36,7 +36,10 @@ export async function readOfferVersions(
         additionalTerms: shown<string>(sql`${offer.additionalTerms}`),
         letterDate: shown<string>(sql`${offer.letterDate}::text`),
         validThrough: shown<string>(sql`${offer.validThrough}::text`),
-        validUntil: offer.validUntil,
+        validUntil:
+          sql<Date | null>`case when ${visible} then ${offer.validUntil} end`.mapWith(
+            offer.validUntil,
+          ),
         signerName: shown<string>(sql`${offer.signerName}`),
         sentAt: offer.sentAt,
         confirmedStartDate: offer.confirmedStartDate,
