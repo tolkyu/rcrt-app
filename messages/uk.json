@@ -3990,6 +3990,68 @@
       "empty": "Немає доступних рекрутерів",
       "emptyDescription": "У цій вертикалі немає активного рекрутера. Зверніться до адміністратора.",
       "back": "Назад"
+    },
+    "offer": {
+      "version": "Версія {n}",
+      "versionState": "Версія {n} · {state}",
+      "validThrough": "Дійсний до {date}",
+      "loadError": "Не вдалося завантажити офер.",
+      "states": {
+        "NONE": "Офер ще не створено",
+        "PREPARING": "Офер готується",
+        "DRAFT": "Чернетка",
+        "SENT": "Надіслано",
+        "ACCEPTED": "Прийнято",
+        "DECLINED": "Відхилено",
+        "EXPIRED": "Термін дії минув",
+        "SUPERSEDED": "Замінено новою версією",
+        "CANCELLED": "Скасовано"
+      },
+      "actions": {
+        "CREATE": "Створити офер",
+        "EDIT": "Редагувати офер",
+        "NEW_VERSION": "Нова версія"
+      },
+      "fields": {
+        "amount": "Сума",
+        "currency": "Валюта",
+        "startDate": "Дата виходу",
+        "probationDays": "Випробувальний термін, днів",
+        "additionalTerms": "Додаткові умови",
+        "letterDate": "Дата надсилання",
+        "confirmedStartDate": "Підтверджена дата виходу",
+        "declineReason": "Причина",
+        "comment": "Коментар"
+      },
+      "grossNet": {
+        "GROSS": "До податків (брутто)",
+        "NET": "На руки (нетто)"
+      },
+      "period": {
+        "MONTH": "За місяць",
+        "YEAR": "За рік"
+      },
+      "declineReasons": {
+        "OFFER_DECLINED_BY_CANDIDATE": "Кандидат відхилив офер",
+        "SALARY_MISMATCH": "Невідповідність зарплатних очікувань",
+        "OTHER": "Інше"
+      },
+      "errors": {
+        "amountRequired": "Вкажіть суму.",
+        "startDateRequired": "Вкажіть дату виходу.",
+        "startDatePast": "Дата виходу вже минула.",
+        "probationRange": "Вкажіть від 30 до 90 днів."
+      },
+      "warnings": {
+        "SALARY_OUTSIDE_RANGE": "Зарплата поза вилкою вакансії.",
+        "PLACES_TAKEN": "Усі місця вакансії вже зайняті прийнятими оферами."
+      },
+      "proposed": {
+        "grossNetLabel": "Тип суми",
+        "periodLabel": "Період оплати",
+        "lines": "Рядків: {count} із {max}",
+        "tooManyLines": "Не більше {max} рядків."
+      }
     }
   },
   "candidateMessage": {
