@@ -52,6 +52,7 @@ import { listRejectionReasons } from '../../server/services/rejection-reasons';
 import { listMyTasks } from '../../server/services/tasks';
 import { listVacancyHistoryPage } from '../../server/services/vacancy-history';
 import { FakeFileStorage } from '../support/file-storage-fake';
+import { rewound } from '../support/rewound';
 import { candidateContextFactory } from './candidate-context';
 import {
   addUser,
@@ -191,12 +192,15 @@ async function reset({
       '2026-01-10T09:00:00Z', ${users.lead.id}, ${users.owner.id},
       '2026-01-10T10:00:00Z', 'PASS')`;
   await vacancy('OPEN');
-  await db.admin`update app.application set stage = ${stage},
+  await rewound(
+    db.admin,
+    (tx) => tx`update app.application set stage = ${stage},
     max_stage_reached = ${stage === 'OFFER' ? 6 : 5}, version = 1,
     team_lead_id = ${users.lead.id}, tl_decision = 'ACCEPTED', closed_at = null,
     closed_by = null, closed_from_stage = null, closed_reason_code = null,
     handover_due_at = null, handover_at = null, routed = false
-    where id = ${app.id}`;
+    where id = ${app.id}`,
+  );
   await recountStageCounts(drizzle(db.runtime, { schema }));
 }
 

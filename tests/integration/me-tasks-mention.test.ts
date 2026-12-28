@@ -13,6 +13,7 @@ import {
   updateComment,
 } from '../../server/services/comment';
 import { listMyTasks } from '../../server/services/tasks';
+import { rewound } from '../support/rewound';
 import { candidateContextFactory } from './candidate-context';
 import {
   addUser,
@@ -99,10 +100,13 @@ const setStage = (
   maxStage: number,
   closedAt: string | null,
 ) =>
-  db.admin`update app.application set stage = ${stage},
+  rewound(
+    db.admin,
+    (tx) => tx`update app.application set stage = ${stage},
     max_stage_reached = ${maxStage}, closed_at = ${closedAt},
     tl_decision = case when ${maxStage}::int >= 3 then tl_decision end
-    where id = ${id}`;
+    where id = ${id}`,
+  );
 
 const insertMention = (commentId: string, actor: Actor, at: string) =>
   db.admin`insert into app.comment_mention (comment_id, user_id, added_at)

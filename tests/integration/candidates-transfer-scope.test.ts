@@ -41,6 +41,7 @@ import {
   seedDemo,
 } from '../../server/db/seed/index';
 import { seedDemoVacancies } from '../../server/db/seed/vacancies';
+import { rewound } from '../support/rewound';
 import { createTemporaryDatabase } from './temporary-database';
 
 /** D144(3), D146: after a transfer, an application of the old vertical grants no read and shows on no card except Admin's. */
@@ -329,7 +330,11 @@ it('vacancy filter materialization parity excludes prior-vertical applications w
     await db.admin`select stage, closed_at, closed_reason_code, closed_from_stage, routed from app.application where id = ${G_APP}`;
   try {
     for (const stage of ['IN_WORK', 'WITHDRAWN']) {
-      await db.admin`update app.application set stage = ${stage}, closed_at = ${stage === 'WITHDRAWN' ? FIXED_CLOCK_ISO : null}, closed_reason_code = null, closed_from_stage = null, routed = false where id = ${G_APP}`;
+      await rewound(
+        db.admin,
+        (tx) =>
+          tx`update app.application set stage = ${stage}, closed_at = ${stage === 'WITHDRAWN' ? FIXED_CLOCK_ISO : null}, closed_reason_code = null, closed_from_stage = null, routed = false where id = ${G_APP}`,
+      );
       expect(await compare(admin())).toContain(lonelyVacancy);
       for (const role of [
         'HEAD_RECRUITER',
@@ -346,6 +351,10 @@ it('vacancy filter materialization parity excludes prior-vertical applications w
       }
     }
   } finally {
-    await db.admin`update app.application set stage = ${previous!.stage}, closed_at = ${previous!.closed_at}, closed_reason_code = ${previous!.closed_reason_code}, closed_from_stage = ${previous!.closed_from_stage}, routed = ${previous!.routed} where id = ${G_APP}`;
+    await rewound(
+      db.admin,
+      (tx) =>
+        tx`update app.application set stage = ${previous!.stage}, closed_at = ${previous!.closed_at}, closed_reason_code = ${previous!.closed_reason_code}, closed_from_stage = ${previous!.closed_from_stage}, routed = ${previous!.routed} where id = ${G_APP}`,
+    );
   }
 });

@@ -16,6 +16,7 @@ import {
   formLetter,
   type OfferState,
 } from '../support/offer-exit-world';
+import { rewound } from '../support/rewound';
 import { candidateContextFactory } from './candidate-context';
 import {
   addUser,
@@ -155,9 +156,12 @@ export async function offerWriteWorld() {
       await tx`delete from app.entity_event where application_id = ${app.id}`;
     });
     await setVacancy('OPEN');
-    await db.admin`update app.application set stage = 'OFFER',
+    await rewound(
+      db.admin,
+      (tx) => tx`update app.application set stage = 'OFFER',
       max_stage_reached = 6, version = 1, closed_at = null, closed_by = null,
-      closed_from_stage = null, closed_reason_code = null where id = ${app.id}`;
+      closed_from_stage = null, closed_reason_code = null where id = ${app.id}`,
+    );
     await recountStageCounts(orm);
   };
 

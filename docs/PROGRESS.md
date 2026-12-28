@@ -6,9 +6,15 @@
 - QA (2026-12-28, isolated stack): build and `perf:size` passed, no limit changed. Initial JS (kB gzip): card 176.37 of 180, vacancies 176.50, new 183.82 and edit 183.90 of 185.
 - New E2E `vacancy-clone-suggestions.spec.ts`: 4 of 4 on `e2e-request-desktop` and `-mobile`. Clone 7 of 7 on each. Card, pool and add-to-vacancy specs: desktop 78 passed, 1 skipped; mobile 72 passed, 7 skipped. Newman, Vacancies folder: 442 requests, 0 failed.
 - Captures 470–479 (`screenshots/phase-3/index.html`). Skeleton equals a row with a title: 114 px desktop, 170 px at 390 px; more rows extend the block (90–142 px desktop, 146–220 px phone).
-- Minor, open: on a phone the source number inside a row is a tap target about 16 px high over the card link.
+- After QA: larger tap area of the source number, list refresh after changes elsewhere, focus return after the owner choice (unit tests; browser specs in CI).
 - Not run here: full suites (CI).
 - Known limit: the Head Recruiter query reads `candidate` by a sequential scan (hash join), about 16 ms at the perf seed.
+
+## 2026-12-28 — Closed applications are guarded in the database [PIPE-07, PROB-05]
+
+- Migration `0050_application_closed_stage_guard`: a closed application accepts only the undo of a rejection (back to the stage it was closed from) or of a probation result (back to «Випробування»). New `application.stage_changed` events accept only pairs of the transition table; old events stay readable.
+- Known limits: the 7-day window, permissions and close reasons are checked in the services, not in the database; `closed_at`, `closed_by` and `closed_reason_code` of a closed row stay writable.
+- Deploy: `CREATE TRIGGER` blocks writes to `application` for a moment; run it outside working hours or with a short `lock_timeout`.
 
 ## 2026-12-28 — Closing: probation (3.6) [PROB-01..07, SHOT-01..03, D282-D295]
 
@@ -1015,7 +1021,7 @@ Review: `docs/ux/phase-2-gallery-review.md`. Items 1–6, 12 and 18 are fixed; i
 - ADR-021 B-5 implemented: Recruiter write on an application is owner-only in `can()` and in `applicationWriteWhere`.
 - Migration `0027`: column UPDATE grant on `application` for the closing columns; chained after 0026 with a journal `when` above every entry on main.
 - Tests: unit (transitions, close rules, schemas, owner-only scope), integration 13 + 5 concurrency (two closes, close vs stage change, same key, close vs T01 with the SEC N-3 deadlock pin), 14 Newman refusal cases. No UI. Gaps: no success case in Newman (would change seeded counters); the closed-stage counters follow the recount, the vacancy card reads only active stages.
-- Phase 3 items (security review of PR 47): a terminal-stage immutability trigger on `application` (a row at `REJECTED`, `WITHDRAWN` or `HIRED` accepts no stage write); tighten the `application.stage_changed` payload so `from` and `to` accept only pairs the state machine allows; align the ADR-021 write-order wording with the code (the body is parsed before the scoped read). ADR-021 condition C7 (candidate delete and merge vs a closable `NEW` application) is recorded in the errata table.
+- Phase 3 items (security review of PR 47): done in p37-stage-guard: migration `0050` closed-stage trigger, `application.stage_changed` write check against the machine table, ADR-021 write order aligned with the code. ADR-021 condition C7 (candidate delete and merge vs a closable `NEW` application) is recorded in the errata table.
 
 ## C4a add candidate to vacancy API — 2026-12-08
 

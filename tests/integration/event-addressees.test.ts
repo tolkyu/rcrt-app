@@ -32,6 +32,7 @@ import { getCandidateHistory } from '../../server/services/candidate-card';
 import { writeApplicationClose } from '../../server/services/shared/application-close-write';
 import { listVacancyHistoryPage } from '../../server/services/vacancy-history';
 import { setVacancyTeamLead } from '../../server/services/vacancy-team-lead-set';
+import { rewound } from '../support/rewound';
 import { createTemporaryDatabase } from './temporary-database';
 
 const OWNER = 'recruiter1.gambling@demo';
@@ -96,13 +97,16 @@ const recount = async () => {
 
 async function place(stage: 'IN_WORK' | 'SUBMITTED_TO_TL') {
   const submitted = stage === 'SUBMITTED_TO_TL';
-  await temporary.admin`update app.application set stage = ${stage},
+  await rewound(
+    temporary.admin,
+    (tx) => tx`update app.application set stage = ${stage},
     max_stage_reached = ${submitted ? 3 : 2}, tl_decision = ${submitted ? 'PENDING' : null},
     tl_decided_at = null, tl_decided_by = null, tl_rejected_at = null,
     owner_id = ${idOf(OWNER)}, sourcer_id = ${idOf(SOURCER)},
     team_lead_id = ${submitted ? idOf(LEAD) : null},
     closed_at = null, closed_by = null, closed_from_stage = null, closed_reason_code = null,
-    handover_due_at = null, handover_at = null where id = ${applicationId}`;
+    handover_due_at = null, handover_at = null where id = ${applicationId}`,
+  );
   await recount();
 }
 

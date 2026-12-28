@@ -1047,6 +1047,7 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       where n.nspname = 'app'`;
     expect(routineAcl.map((row) => row.entry).sort()).toEqual([
       'application_candidate_vertical|app_migrator|EXECUTE',
+      'application_closed_stage_guard|app_migrator|EXECUTE',
       'candidate_photo_guard|app_migrator|EXECUTE',
       'candidate_vertical_guard|app_migrator|EXECUTE',
       'end_auth_sessions|app_rw|EXECUTE',

@@ -2,6 +2,7 @@ import type { ApplicationDto } from '../../lib/schemas/application';
 import type { FirstDayNoShowInput } from '../../lib/schemas/probation-first-day';
 import { writeAudit } from '../audit';
 import type { RequestContext } from '../context/request-context';
+import { PROBATION_TRANSITIONS } from '../domain/pipeline/transitions';
 import { appendEvent } from '../events';
 import { stageAddressees } from './shared/addressees';
 import { writeApplicationRecord } from './shared/application-record-write';
@@ -26,7 +27,7 @@ export const recordFirstDayNoShow = (
       });
       const facts = { via: 'FIRST_DAY_NO_SHOW', reasonCode } as const;
       return {
-        to: 'REJECTED',
+        to: PROBATION_TRANSITIONS.noShow.to,
         columns: {
           closedFromStage: 'OFFER',
           closedAt: now,
@@ -42,12 +43,12 @@ export const recordFirstDayNoShow = (
             ...subjectRefs,
             payload: {
               from: locked.stage,
-              to: 'REJECTED',
+              to: PROBATION_TRANSITIONS.noShow.to,
               ...facts,
               ...(await stageAddressees(tx, {
                 via: facts.via,
                 from: locked.stage,
-                to: 'REJECTED',
+                to: PROBATION_TRANSITIONS.noShow.to,
                 verticalId: locked.verticalId,
                 actorId,
                 ownerId: locked.ownerId,
@@ -64,7 +65,11 @@ export const recordFirstDayNoShow = (
             entityId: locked.id,
             candidateId: locked.candidateId,
             before: { stage: locked.stage, version: locked.version },
-            after: { stage: 'REJECTED', version, ...facts },
+            after: {
+              stage: PROBATION_TRANSITIONS.noShow.to,
+              version,
+              ...facts,
+            },
           });
         },
       };
