@@ -4260,6 +4260,76 @@ const groups3 = [
       ],
     ].map(([file, heading]) => ({ file, dir: 'phase-3', heading })),
   },
+  {
+    screen: 'Примусове переміщення: вікно й повідомлення',
+    role: 'Адміністратор',
+    roles: ['Адміністратор'],
+    states: [
+      ['480-admin-candidate-force-move-menu', 'Дія в меню кандидатури'],
+      [
+        '481-admin-candidate-force-move-dialog-empty',
+        'Вікно: ще нічого не обрано',
+      ],
+      [
+        '482-admin-candidate-force-move-dialog-interview',
+        'Вікно: переміщення на співбесіду',
+      ],
+      [
+        '483-admin-candidate-force-move-dialog-offer-warning',
+        'Вікно: відкриту співбесіду буде скасовано',
+      ],
+      [
+        '485-admin-candidate-force-move-history',
+        'Історія кандидата з причиною',
+      ],
+      [
+        '486-admin-candidate-force-move-cancellation-interview',
+        'Повідомлення про скасовану співбесіду',
+      ],
+      [
+        '487-admin-candidate-force-move-cancellation-polygraph',
+        'Повідомлення про скасований поліграф',
+      ],
+      [
+        '490-admin-candidate-force-move-stale',
+        'Відмова: кандидатуру вже змінили',
+      ],
+      [
+        '491-admin-candidate-force-move-vacancy-history',
+        'Історія вакансії без причини',
+      ],
+    ].map(([file, heading]) => ({ file, dir: 'phase-3', heading })),
+  },
+  {
+    screen: 'Примусове переміщення: картка після нього',
+    role: 'HR-менеджер',
+    roles: ['HR-менеджер'],
+    states: [
+      [
+        '484-hr-candidate-force-move-forced-polygraph',
+        'Поліграф без співбесіди',
+      ],
+    ].map(([file, heading]) => ({ file, dir: 'phase-3', heading })),
+  },
+  {
+    screen: 'Примусове переміщення: картка після нього',
+    role: 'Тімлід',
+    roles: ['Тімлід'],
+    states: [
+      [
+        '488-team-lead-candidate-force-move-forced-submitted',
+        'Рішення без скринінгу',
+      ],
+    ].map(([file, heading]) => ({ file, dir: 'phase-3', heading })),
+  },
+  {
+    screen: 'Примусове переміщення: картка після нього',
+    role: 'Керівник HR',
+    roles: ['Керівник HR'],
+    states: [
+      ['489-head-hr-candidate-force-move-forced-offer', 'Офер ще не створено'],
+    ].map(([file, heading]) => ({ file, dir: 'phase-3', heading })),
+  },
 ];
 
 const listed = {

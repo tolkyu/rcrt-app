@@ -48,6 +48,7 @@ const sentences = [
   ['offer.superseded', 'Версію оферу замінено'],
   ['application.created', 'Створено кандидатуру'],
   ['application.stage_changed', 'Змінено етап кандидатури'],
+  ['application.force_moved', 'Примусове переміщення кандидатури'],
   ['candidate.updated', 'Оновлено профіль кандидата'],
   ['candidate.flag_set', 'Додано позначку кандидата'],
   ['candidate.flag_cleared', 'Знято позначку кандидата'],

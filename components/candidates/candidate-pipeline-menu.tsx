@@ -17,7 +17,8 @@ export type PipelineMenuItem =
   | 'changeScreening'
   | 'changeTime'
   | 'noShowCandidate'
-  | 'noShowTl';
+  | 'noShowTl'
+  | 'forceMove';
 
 export default function CandidatePipelineMenu({
   desktop,

@@ -52,6 +52,7 @@ export const AUDIT_ACTION_GROUPS = {
     'application.created',
     'application.owner_reassigned',
     'application.stage_changed',
+    'application.force_moved',
     'application.team_lead_changed',
     'application.vacancy_changed',
     'application.routed',

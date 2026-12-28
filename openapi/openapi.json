@@ -89,6 +89,80 @@
         "required": ["expectedVersion", "startDate"],
         "additionalProperties": false
       },
+      "ForceMoveApplication": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "expectedVersion": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "description": "Version the client last read; a different current version answers 409 STALE_STATE and nothing is saved."
+              },
+              "comment": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500,
+                "description": "Why the Admin skips stages (PIPE-02); kept only in the purgeable side row of the event."
+              },
+              "targetStage": {
+                "type": "string",
+                "enum": [
+                  "NEW",
+                  "IN_WORK",
+                  "SUBMITTED_TO_TL",
+                  "POLYGRAPH",
+                  "OFFER",
+                  "PROBATION",
+                  "PROBATION_PASSED",
+                  "REJECTED",
+                  "WITHDRAWN",
+                  "PROBATION_FAILED"
+                ]
+              }
+            },
+            "required": ["expectedVersion", "comment", "targetStage"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "expectedVersion": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "description": "Version the client last read; a different current version answers 409 STALE_STATE and nothing is saved."
+              },
+              "comment": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500,
+                "description": "Why the Admin skips stages (PIPE-02); kept only in the purgeable side row of the event."
+              },
+              "targetStage": { "type": "string", "enum": ["TL_INTERVIEW"] },
+              "scheduledAt": { "type": "string", "format": "date-time" },
+              "meetUrl": {
+                "type": "string",
+                "pattern": "^https:\\/\\/meet\\.google\\.com\\/[a-z]{3}-[a-z]{4}-[a-z]{3}$",
+                "description": "Google Meet link `https://meet.google.com/xxx-xxxx-xxx` (PIPE-04)."
+              },
+              "durationMinutes": {
+                "type": "integer",
+                "minimum": 5,
+                "maximum": 480,
+                "default": 45
+              }
+            },
+            "required": [
+              "expectedVersion",
+              "comment",
+              "targetStage",
+              "scheduledAt",
+              "meetUrl"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
       "MoveApplicationBack": {
         "type": "object",
         "properties": {
@@ -904,6 +978,14 @@
           "canReactivate": {
             "type": "boolean",
             "description": "The caller may return this application to work now: a REJECTED, WITHDRAWN or PROBATION_FAILED application with no active one in its position group; Admin, Head Recruiter of the vertical or the owner (ROUTE-11)."
+          },
+          "forceTargets": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["SUBMITTED_TO_TL", "TL_INTERVIEW", "POLYGRAPH", "OFFER"]
+            },
+            "description": "Stages the Admin may force the application to (PIPE-02); sent only to a holder of `application.force_move` when not empty"
           },
           "canManageInterview": {
             "type": "boolean",
@@ -2567,6 +2649,14 @@
             "type": "boolean",
             "description": "The caller may return this application to work now: a REJECTED, WITHDRAWN or PROBATION_FAILED application with no active one in its position group; Admin, Head Recruiter of the vertical or the owner (ROUTE-11)."
           },
+          "forceTargets": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["SUBMITTED_TO_TL", "TL_INTERVIEW", "POLYGRAPH", "OFFER"]
+            },
+            "description": "Stages the Admin may force the application to (PIPE-02); sent only to a holder of `application.force_move` when not empty"
+          },
           "canManageInterview": {
             "type": "boolean",
             "description": "The caller manages the interviews of this application: Admin, Head Recruiter of the vertical or the owning Recruiter. Never a sourcer only, Team Lead or HR."
@@ -3002,6 +3092,65 @@
                   },
                   "onBehalf": { "type": "boolean" },
                   "window": { "type": "string", "enum": ["5S", "7D"] }
+                },
+                "required": ["from", "to"]
+              },
+              "comment": { "type": "string" }
+            },
+            "required": ["id", "occurredAt", "actor", "applicationId", "type"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "pattern": "^[1-9]\\d{0,18}$" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"],
+                "description": "`null` for the system."
+              },
+              "applicationId": { "type": ["string", "null"], "format": "uuid" },
+              "type": { "type": "string", "enum": ["application.force_moved"] },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "enum": [
+                      "NEW",
+                      "IN_WORK",
+                      "SUBMITTED_TO_TL",
+                      "TL_INTERVIEW",
+                      "POLYGRAPH",
+                      "OFFER",
+                      "PROBATION",
+                      "PROBATION_PASSED",
+                      "REJECTED",
+                      "WITHDRAWN",
+                      "PROBATION_FAILED"
+                    ]
+                  },
+                  "to": {
+                    "type": "string",
+                    "enum": [
+                      "NEW",
+                      "IN_WORK",
+                      "SUBMITTED_TO_TL",
+                      "TL_INTERVIEW",
+                      "POLYGRAPH",
+                      "OFFER",
+                      "PROBATION",
+                      "PROBATION_PASSED",
+                      "REJECTED",
+                      "WITHDRAWN",
+                      "PROBATION_FAILED"
+                    ]
+                  }
                 },
                 "required": ["from", "to"]
               },
@@ -7877,6 +8026,72 @@
                 },
                 "required": ["id", "fullName", "isActive"]
               },
+              "type": { "type": "string", "enum": ["application.force_moved"] },
+              "candidate": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "applicationId": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" }
+                },
+                "required": ["id", "applicationId", "fullName"],
+                "description": "Null when the candidate is removed, merged away or not readable by the caller."
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "enum": [
+                      "NEW",
+                      "IN_WORK",
+                      "SUBMITTED_TO_TL",
+                      "TL_INTERVIEW",
+                      "POLYGRAPH",
+                      "OFFER",
+                      "PROBATION",
+                      "PROBATION_PASSED",
+                      "REJECTED",
+                      "WITHDRAWN",
+                      "PROBATION_FAILED"
+                    ]
+                  },
+                  "to": {
+                    "type": "string",
+                    "enum": [
+                      "NEW",
+                      "IN_WORK",
+                      "SUBMITTED_TO_TL",
+                      "TL_INTERVIEW",
+                      "POLYGRAPH",
+                      "OFFER",
+                      "PROBATION",
+                      "PROBATION_PASSED",
+                      "REJECTED",
+                      "WITHDRAWN",
+                      "PROBATION_FAILED"
+                    ]
+                  }
+                },
+                "required": ["from", "to"]
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "type", "candidate"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"]
+              },
               "type": {
                 "type": "string",
                 "enum": [
@@ -9471,6 +9686,175 @@
           "content": {
             "application/json": {
               "schema": { "$ref": "#/components/schemas/ConfirmFirstDay" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "candidateId": { "type": "string", "format": "uuid" },
+                    "vacancyId": { "type": "string", "format": "uuid" },
+                    "verticalId": { "type": "string", "format": "uuid" },
+                    "positionId": {
+                      "type": ["string", "null"],
+                      "format": "uuid"
+                    },
+                    "stage": {
+                      "type": "string",
+                      "enum": [
+                        "NEW",
+                        "IN_WORK",
+                        "SUBMITTED_TO_TL",
+                        "TL_INTERVIEW",
+                        "POLYGRAPH",
+                        "OFFER",
+                        "PROBATION",
+                        "PROBATION_PASSED",
+                        "REJECTED",
+                        "WITHDRAWN",
+                        "PROBATION_FAILED"
+                      ]
+                    },
+                    "ownerId": { "type": "string", "format": "uuid" },
+                    "sourcerId": { "type": "string", "format": "uuid" },
+                    "sourceType": {
+                      "type": "string",
+                      "enum": ["DIRECT", "POSITION", "ROUTED"]
+                    },
+                    "version": { "type": "integer", "exclusiveMinimum": 0 },
+                    "stageEnteredAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "createdAt": { "type": "string", "format": "date-time" }
+                  },
+                  "required": [
+                    "id",
+                    "candidateId",
+                    "vacancyId",
+                    "verticalId",
+                    "positionId",
+                    "stage",
+                    "ownerId",
+                    "sourcerId",
+                    "sourceType",
+                    "version",
+                    "stageEnteredAt",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/{applicationId}/force-move": {
+      "post": {
+        "operationId": "forceMoveApplication",
+        "summary": "Force an application forward past stages (PIPE-02, D181, D297, ADR-031). Admin with two-factor only (401 `MFA_REQUIRED` at aal1). Forward targets only: `SUBMITTED_TO_TL`, `TL_INTERVIEW`, `POLYGRAPH`, `OFFER`; never to or from `PROBATION`; `OFFER` needs the newest attempt with a result to be a confirmed pass with its file. `comment` is required; `TL_INTERVIEW` also needs `scheduledAt` in the future, `meetUrl` and optionally `durationMinutes`. Writes `application.force_moved` and an audit row flagged as forced. 400 for a malformed body or a past time (`time_in_past`); 403 for every other role; 404 for an application the caller cannot read (also a deleted candidate); 409 `STALE_STATE`, `INVALID_TRANSITION`, `PROBATION_IMMUTABLE`, `POLYGRAPH_MANDATORY`, `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `VACANCY_HAS_NO_TEAM_LEAD`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
+        "tags": ["Applications"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "applicationId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,64}$",
+              "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED."
+            },
+            "required": true,
+            "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ForceMoveApplication" }
             }
           }
         },
@@ -19023,10 +19407,10 @@
           {
             "schema": {
               "type": "string",
-              "description": "Comma-separated known action codes (maximum 84 before deduplication), ORed together. Cannot be combined with `action`."
+              "description": "Comma-separated known action codes (maximum 85 before deduplication), ORed together. Cannot be combined with `action`."
             },
             "required": false,
-            "description": "Comma-separated known action codes (maximum 84 before deduplication), ORed together. Cannot be combined with `action`.",
+            "description": "Comma-separated known action codes (maximum 85 before deduplication), ORed together. Cannot be combined with `action`.",
             "name": "actions",
             "in": "query"
           },

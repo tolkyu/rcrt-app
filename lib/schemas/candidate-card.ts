@@ -1,3 +1,4 @@
+import { FORCE_TARGETS } from '../force-move';
 import { z } from 'zod';
 import { HANDOVER_OFFERS } from '../routing-offers';
 import { movedVacancyNumbersSchema } from './moved-vacancy';
@@ -178,6 +179,10 @@ export const candidateCardApplicationSchema = z
     canReactivate: z.boolean().meta({
       description:
         'The caller may return this application to work now: a REJECTED, WITHDRAWN or PROBATION_FAILED application with no active one in its position group; Admin, Head Recruiter of the vertical or the owner (ROUTE-11).',
+    }),
+    forceTargets: z.array(z.enum(FORCE_TARGETS)).optional().meta({
+      description:
+        'Stages the Admin may force the application to (PIPE-02); sent only to a holder of `application.force_move` when not empty',
     }),
     canManageInterview: z.boolean().meta({
       description:
@@ -422,6 +427,12 @@ export const candidateHistoryEventSchema = z
           window: z.enum(UNDO_WINDOWS).optional(),
         })
         .optional(),
+      comment: z.string().optional(),
+    }),
+    z.object({
+      ...eventBase,
+      type: z.literal('application.force_moved'),
+      data: z.object({ from: stage, to: stage }).optional(),
       comment: z.string().optional(),
     }),
     z.object({

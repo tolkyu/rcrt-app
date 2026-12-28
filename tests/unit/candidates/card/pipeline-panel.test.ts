@@ -358,6 +358,14 @@ describe('interview and polygraph [PIPE-05, PIPE-06]', () => {
     expect(names()).toEqual([close.reject]);
   });
 
+  it('claims no interview for an application forced to the polygraph', async () => {
+    mount(application({ stage: 'POLYGRAPH', canReject: true }));
+    expect((await screen.findByRole('status')).textContent).toBe(
+      messages.candidates.stages.POLYGRAPH,
+    );
+    expect(names()).toEqual([close.reject]);
+  });
+
   it('marks a result recorded for the Team Lead', async () => {
     mount(application({ stage: 'POLYGRAPH', interview: passed(true) }));
     expect((await screen.findByRole('status')).textContent).toContain(
@@ -1134,5 +1142,44 @@ describe('return to work entry [ROUTE-11]', () => {
         })
       ).getAttribute('aria-disabled'),
     ).toBe('true');
+  });
+});
+
+describe('force move entry [PIPE-02]', () => {
+  it.each(['NEW', 'IN_WORK', 'TL_INTERVIEW', 'POLYGRAPH'])(
+    'sits last in every %s menu when the server sends targets',
+    async (stage) => {
+      const value = application({ stage, forceTargets: ['OFFER'] });
+      for (const index of [0, 1]) {
+        mount(value);
+        const triggers = await screen.findAllByRole('button', {
+          name: copy.actions.more,
+        });
+        await userEvent.click(triggers[index]!);
+        const [menu, item] = index
+          ? (['dialog', 'button'] as const)
+          : (['menu', 'menuitem'] as const);
+        const items = within(await screen.findByRole(menu)).getAllByRole(item);
+        const forced = items.filter(
+          (entry) => entry.textContent === copy.menu.forceMove,
+        );
+        expect(forced).toHaveLength(1);
+        if (!index) expect(items.at(-1)).toBe(forced[0]);
+        await userEvent.click(forced[0]!);
+        expect(onPipeline).toHaveBeenLastCalledWith({
+          kind: 'forceMove',
+          onBehalf: false,
+        });
+        cleanup();
+      }
+      expect(onPipeline).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it('is absent without targets', () => {
+    mount(application({ stage: 'NEW' }));
+    expect(
+      screen.queryByRole('button', { name: copy.actions.more }),
+    ).toBeNull();
   });
 });

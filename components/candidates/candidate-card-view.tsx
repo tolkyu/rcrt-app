@@ -573,7 +573,10 @@ function CandidateCardBody({
             candidate={data}
             application={pipelineApplication}
             capture={() => {
-              if (pipelining.kind === 'moveBack')
+              if (
+                pipelining.kind === 'moveBack' ||
+                pipelining.kind === 'forceMove'
+              )
                 captureCancellation(
                   pipelineApplication,
                   pipelineApplication.actions.some(

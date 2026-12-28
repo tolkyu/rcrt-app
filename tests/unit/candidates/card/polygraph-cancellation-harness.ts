@@ -38,6 +38,8 @@ export const WAIT = { timeout: 10_000 };
 
 export type Kind = 'reject' | 'withdraw' | 'moveBack';
 export const KINDS: readonly Kind[] = ['reject', 'withdraw', 'moveBack'];
+export type CardKind = Kind | 'forceMove';
+export const CARD_KINDS: readonly CardKind[] = [...KINDS, 'forceMove'];
 
 const application = (version: number, stage: string, losesAccess: boolean) => ({
   id: APPLICATION,
@@ -48,6 +50,7 @@ const application = (version: number, stage: string, losesAccess: boolean) => ({
   canWithdraw: stage === 'POLYGRAPH',
   canReactivate: false,
   canManageInterview: false,
+  ...(stage === 'POLYGRAPH' ? { forceTargets: ['OFFER'] } : {}),
   subState: null,
   meetLinkStored: false,
   onBehalf: false,
@@ -271,7 +274,7 @@ export const button = async (name: string) =>
   (await screen.findAllByRole('button', { name }, WAIT))[0]!;
 export const dialog = () => screen.findByRole('alertdialog', {}, WAIT);
 
-export async function open(kind: Kind) {
+export async function open(kind: CardKind) {
   await planningLoaded();
   if (kind === 'moveBack') {
     fireEvent.keyDown(
@@ -286,6 +289,31 @@ export async function open(kind: Kind) {
       target: { value: 'Причина' },
     });
     return within(box).getByRole('button', { name: moveLabel });
+  }
+  if (kind === 'forceMove') {
+    const copy = messages.applications.pipeline.forceMove;
+    fireEvent.keyDown(
+      await button(messages.applications.pipeline.actions.more),
+      { key: 'Enter' },
+    );
+    fireEvent.click(
+      await screen.findByRole(
+        'menuitem',
+        { name: messages.applications.pipeline.menu.forceMove },
+        WAIT,
+      ),
+    );
+    const box = await screen.findByRole('dialog', {}, WAIT);
+    const field = within(box).getByRole('combobox');
+    await waitFor(() =>
+      expect((field as HTMLButtonElement).disabled).toBe(false),
+    );
+    fireEvent.keyDown(field, { key: 'Enter' });
+    fireEvent.click(await screen.findByRole('option', { name: stages.OFFER }));
+    fireEvent.change(within(box).getByRole('textbox'), {
+      target: { value: 'Причина' },
+    });
+    return within(box).getByRole('button', { name: copy.confirm });
   }
   fireEvent.click(await button(close[kind]));
   const box = await dialog();

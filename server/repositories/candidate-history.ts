@@ -42,7 +42,7 @@ export function candidateEventsQuery(
       >`case when ${entityEvent.type} = 'application.team_lead_changed' then (select u.full_name from ${appUser} u where u.id::text = ${entityEvent.payload}->>'to') end`,
       comment: sql<
         string | null
-      >`case when ${entityEvent.type} like 'probation.%' or ${entityEvent.payload}->>'via' = 'FIRST_DAY_NO_SHOW' then ${entityEventPii.data}->>'comment' end`,
+      >`case when ${entityEvent.type} like 'probation.%' or ${entityEvent.type} = 'application.force_moved' or ${entityEvent.payload}->>'via' = 'FIRST_DAY_NO_SHOW' then ${entityEventPii.data}->>'comment' end`,
       reason: sql<
         string | null
       >`case when ${entityEvent.type} = 'probation.failed' then (select r.label_uk from ${rejectionReason} r where r.code = ${entityEvent.payload}->>'reasonCode') end`,
@@ -85,7 +85,9 @@ export function candidateStageEventsQuery(
       id: entityEvent.id,
       applicationId: entityEvent.applicationId,
       type: sql<
-        'application.created' | 'application.stage_changed'
+        | 'application.created'
+        | 'application.stage_changed'
+        | 'application.force_moved'
       >`${entityEvent.type}`,
       occurredAt: entityEvent.occurredAt,
       to,
@@ -106,6 +108,7 @@ export function candidateStageEventsQuery(
         inArray(entityEvent.type, [
           'application.created',
           'application.stage_changed',
+          'application.force_moved',
         ]),
         eq(entityEvent.sensitivity, 'GENERAL'),
       ),

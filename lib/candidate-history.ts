@@ -53,6 +53,7 @@ const STAGE_TYPES = [
   ...OFFER_HISTORY_TYPES,
   'application.created',
   'application.stage_changed',
+  'application.force_moved',
   'application.tl_accepted',
   'application.team_lead_changed',
   'application.vacancy_changed',

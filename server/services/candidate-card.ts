@@ -265,6 +265,7 @@ const stageChange = z.object({
   onBehalf: z.boolean().optional(),
   window: z.enum(UNDO_WINDOWS).optional(),
 });
+const forceMove = stageChange.pick({ from: true, to: true });
 const interviewKind = z.object({ kind: z.literal('SCREENING') });
 const interviewScheduled = z.object({
   kind: z.enum(INTERVIEW_KINDS),
@@ -369,6 +370,13 @@ function presentEvent(
         ...base,
         type,
         ...stageChangeData(row),
+        ...(row.comment ? { comment: row.comment } : {}),
+      };
+    case 'application.force_moved':
+      return {
+        ...base,
+        type,
+        ...payloadData(forceMove, row),
         ...(row.comment ? { comment: row.comment } : {}),
       };
     case 'probation.started':

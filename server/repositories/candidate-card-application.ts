@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
 import type { CardApplicationScopes } from '../authz/candidate-scope';
+import { provenPolygraphSql } from './polygraph';
 import type { DbExecutor } from '../db';
 import { REACTIVATION_SOURCE_STAGES } from '../domain/pipeline/reactivate';
 import {
@@ -40,6 +41,9 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
       id: application.id,
       polygraph: cardPolygraphColumn(scopes.polygraph),
       offerState: cardOfferColumn(scopes.offerFile),
+      polygraphProven: scopes.forceMove
+        ? provenPolygraphSql(sql`${application.id}`)
+        : sql<boolean | null>`null::boolean`,
       candidateId: application.candidateId,
       version: application.version,
       verticalId: application.verticalId,
@@ -88,7 +92,7 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
       vacancyDeleted: sql<boolean>`${vacancy.deletedAt} is not null`,
       teamLeadName: sql<
         string | null
-      >`case when ${application.stage} in ('IN_WORK', 'SUBMITTED_TO_TL', 'TL_INTERVIEW') then ${teamLead.fullName} end`,
+      >`case when ${inArray(application.stage, scopes.forceMove ? ['NEW', 'IN_WORK', 'SUBMITTED_TO_TL', 'TL_INTERVIEW'] : ['IN_WORK', 'SUBMITTED_TO_TL', 'TL_INTERVIEW'])} then ${teamLead.fullName} end`,
       screeningAt: scopes.screening
         ? sql<
             string | null
@@ -135,7 +139,7 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
       teamLead,
       eq(
         teamLead.id,
-        sql`case when ${application.stage} = 'IN_WORK' then ${vacancy.teamLeadId} else ${application.teamLeadId} end`,
+        sql`case when ${application.stage} in ('NEW', 'IN_WORK') then ${vacancy.teamLeadId} else ${application.teamLeadId} end`,
       ),
     );
 }

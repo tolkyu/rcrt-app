@@ -62,6 +62,8 @@ const OPEN_LIST_SPECS = [
   'e2e/candidate-first-day.spec.ts',
   'e2e/candidate-probation.spec.ts',
   'e2e/candidate-probation-captures.spec.ts',
+  'e2e/candidate-force-move.spec.ts',
+  'e2e/candidate-force-move-captures.spec.ts',
 ];
 
 export default defineConfig({

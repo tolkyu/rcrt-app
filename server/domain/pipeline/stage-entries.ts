@@ -9,7 +9,10 @@ export type StageEventFact<Actor> = {
   readonly sourceType: string | null;
   readonly actor: Actor | null;
 } & {
-  readonly type: 'application.created' | 'application.stage_changed';
+  readonly type:
+    | 'application.created'
+    | 'application.stage_changed'
+    | 'application.force_moved';
 };
 
 export interface StageEntry<Actor> {

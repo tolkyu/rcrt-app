@@ -3,13 +3,7 @@ import type {
   StartScreeningInput,
   SubmitToTeamLeadInput,
 } from '../../lib/schemas/application';
-import {
-  TL_ESCALATE_WORKING_DAYS,
-  TL_REMIND_WORKING_DAYS,
-} from '../../lib/interview-options';
-import { kyivDate } from '../../lib/kyiv-date';
 import type { RequestContext } from '../context/request-context';
-import { addWorkingDays } from '../domain/pipeline/working-days';
 import { appendEvent } from '../events';
 import { ConflictError } from '../http/errors';
 import {
@@ -19,6 +13,7 @@ import {
 } from '../repositories/interview';
 import { applyTransition } from './application-transition';
 import { recordInterviewWrite } from './shared/interview-events';
+import { tlSubmissionColumns } from './shared/tl-submission';
 
 export const startScreening = (
   ctx: RequestContext,
@@ -71,19 +66,7 @@ export const submitToTeamLead = (
       const meetUrl = body.meetUrl ?? screening?.meetUrl ?? null;
       return { screening, meetUrl, state: { meetUrl } };
     },
-    columns: ({ vacancy, now }) => {
-      const today = kyivDate(now);
-      return {
-        teamLeadId: vacancy.teamLeadId,
-        tlDecision: 'PENDING',
-        tlDecidedAt: null,
-        tlDecidedBy: null,
-        tlDecidedFor: null,
-        submittedAt: now,
-        tlRemindOn: addWorkingDays(today, TL_REMIND_WORKING_DAYS),
-        tlEscalateOn: addWorkingDays(today, TL_ESCALATE_WORKING_DAYS),
-      };
-    },
+    columns: ({ vacancy, now }) => tlSubmissionColumns(vacancy.teamLeadId, now),
     afterWrite: async (tx, actor, { locked, prepared, now }) => {
       const meetUrl = prepared.meetUrl;
       if (!meetUrl) throw new ConflictError('MEET_LINK_REQUIRED');

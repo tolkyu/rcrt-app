@@ -18,7 +18,7 @@ import {
   close,
   dialog,
   ID,
-  KINDS,
+  CARD_KINDS,
   mount,
   noNotice,
   open,
@@ -74,7 +74,7 @@ const held = () => {
 };
 
 describe('polygraph cancellation text [POLY-02, D244]', () => {
-  it.each(KINDS)(
+  it.each(CARD_KINDS)(
     'offers the text to the actor after %s',
     async (kind) => {
       mount();
@@ -92,7 +92,7 @@ describe('polygraph cancellation text [POLY-02, D244]', () => {
     30_000,
   );
 
-  it.each(KINDS)(
+  it.each(CARD_KINDS)(
     'shows nothing after %s without the permission or a session',
     async (kind) => {
       mount({ session: null });
@@ -103,7 +103,7 @@ describe('polygraph cancellation text [POLY-02, D244]', () => {
     30_000,
   );
 
-  it.each(KINDS)(
+  it.each(CARD_KINDS)(
     'shows nothing after %s of a past session',
     async (kind) => {
       mount({ session: '2026-01-14T09:00:00.000Z' });
@@ -114,7 +114,7 @@ describe('polygraph cancellation text [POLY-02, D244]', () => {
     30_000,
   );
 
-  it.each(KINDS)(
+  it.each(CARD_KINDS)(
     'shows nothing after %s when the session starts while the dialog is open',
     async (kind) => {
       mount();
@@ -127,7 +127,7 @@ describe('polygraph cancellation text [POLY-02, D244]', () => {
     30_000,
   );
 
-  it.each(KINDS)(
+  it.each(CARD_KINDS)(
     'shows nothing when %s fails',
     async (kind) => {
       mount({
@@ -139,7 +139,11 @@ describe('polygraph cancellation text [POLY-02, D244]', () => {
       fireEvent.click(await open(kind));
       await settled();
       noNotice();
-      expect(await dialog()).toBeTruthy();
+      expect(
+        await (kind === 'forceMove'
+          ? screen.findByRole('dialog', {}, WAIT)
+          : dialog()),
+      ).toBeTruthy();
     },
     30_000,
   );
@@ -262,7 +266,7 @@ describe('polygraph cancellation text [POLY-02, D244]', () => {
     expect(await screen.findByText(TEXT, {}, WAIT)).toBeTruthy();
   }, 30_000);
 
-  it.each(KINDS)(
+  it.each(CARD_KINDS)(
     'shows no time after %s when the planning read names another session',
     async (kind) => {
       mount({ permitted: '2099-01-15T09:00:00.000Z' });

@@ -1406,6 +1406,232 @@
     ]
   },
   {
+    "operation": "forceMoveApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "no token",
+    "as": null,
+    "headers": {
+      "Idempotency-Key": "newman-force-move-0001"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "targetStage": "POLYGRAPH",
+      "comment": "Узгоджено з керівником"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "forceMoveApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Finance has no application access, even with an empty body",
+    "as": "finance",
+    "headers": {
+      "Idempotency-Key": "newman-force-move-0002"
+    },
+    "body": {},
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "forceMoveApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "headers": {
+      "Idempotency-Key": "newman-force-move-0003"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "targetStage": "POLYGRAPH",
+      "comment": "Узгоджено з керівником"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "forceMoveApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a Head Recruiter cannot force a move",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-force-move-0004"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "targetStage": "POLYGRAPH",
+      "comment": "Узгоджено з керівником"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "forceMoveApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a Recruiter cannot force a move",
+    "as": "recruiter_crypto",
+    "headers": {
+      "Idempotency-Key": "newman-force-move-0005"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "targetStage": "POLYGRAPH",
+      "comment": "Узгоджено з керівником"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "forceMoveApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a Head HR cannot force a move",
+    "as": "head_hr",
+    "headers": {
+      "Idempotency-Key": "newman-force-move-0006"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "targetStage": "POLYGRAPH",
+      "comment": "Узгоджено з керівником"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "forceMoveApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "HR cannot force a move",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-force-move-0007"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "targetStage": "POLYGRAPH",
+      "comment": "Узгоджено з керівником"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "forceMoveApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a Team Lead cannot force a move, whatever the body",
+    "as": "tl_vasyl",
+    "headers": {
+      "Idempotency-Key": "newman-force-move-0008"
+    },
+    "body": {},
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "forceMoveApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for the Admin",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-force-move-0009"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "targetStage": "POLYGRAPH",
+      "comment": "Узгоджено з керівником"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "forceMoveApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an empty comment is a field error",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-force-move-0010"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "targetStage": "POLYGRAPH",
+      "comment": ""
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "forceMoveApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an interview target without interview data is a field error",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-force-move-0011"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "targetStage": "TL_INTERVIEW",
+      "comment": "Узгоджено з керівником"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "forceMoveApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown stage is a field error",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-force-move-0012"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "targetStage": "HIRED",
+      "comment": "Узгоджено з керівником"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "forceMoveApplication",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "a stale version is refused",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-force-move-0013"
+    },
+    "body": {
+      "expectedVersion": 99,
+      "targetStage": "POLYGRAPH",
+      "comment": "Узгоджено з керівником"
+    },
+    "status": 409,
+    "code": "STALE_STATE"
+  },
+  {
     "operation": "getApplication",
     "params": {
       "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"

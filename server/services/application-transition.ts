@@ -1,4 +1,4 @@
-import { or, type SQL } from 'drizzle-orm';
+import { and, or, type SQL } from 'drizzle-orm';
 import { APPLICATION_STAGES } from '../../lib/candidate-options';
 import {
   idempotencyKeySchema,
@@ -21,6 +21,7 @@ import {
 } from '../authz/types';
 import type { RequestContext } from '../context/request-context';
 import type { DbExecutor } from '../db';
+import { forceTeamLeadId } from '../domain/pipeline/force-move';
 import {
   type ApplicationState,
   type PipelineCall,
@@ -49,13 +50,14 @@ import {
   type LockedApplication,
 } from '../repositories/application-transition';
 import { claimIdempotencyKey } from '../repositories/idempotency';
+import { liveCandidateWhere } from '../repositories/polygraph';
 import { moveStageCount } from '../repositories/vacancy-stage-count';
 import { requestHash } from '../security/idempotency';
 import { toApplicationDto } from './shared/application-dto';
 import { consumeCandidateWriteLimit } from './shared/candidate-write';
 import { cancelOpenAttempt } from './shared/polygraph-attempts';
 import { exitOffers } from './shared/offer-exit';
-import { stageAddressees } from './shared/addressees';
+import { addressees, stageAddressees } from './shared/addressees';
 import { releasedPlan } from './shared/pipeline-release';
 import { lockAuthors } from './shared/lock-authors';
 
@@ -103,12 +105,42 @@ export interface InPlaceAudit {
   readonly changeKind?: 'interview_changed';
 }
 
-export interface TransitionDefinition<
+export interface TransitionJudgement<P> {
+  readonly locked: LockedApplication;
+  readonly vacancy: TransitionVacancy;
+  readonly prepared: P;
+  readonly now: Date;
+}
+
+export type TransitionVerdict =
+  | { readonly ok: true; readonly to: Stage; readonly undo: null }
+  | { readonly ok: false; readonly code: TransitionRefusalCode };
+
+type TransitionRefusalCode =
+  Extract<TransitionPlan, { ok: false }>['code'] | 'POLYGRAPH_MANDATORY';
+
+export type TransitionDefinition<
+  B extends { readonly expectedVersion: number },
+  P extends TransitionPreparation,
+> = TransitionSteps<B, P> &
+  (
+    | {
+        readonly action:
+          Extract<PipelineCall, string> | ((prepared: P) => PipelineCall);
+        readonly judge?: never;
+        readonly event?: never;
+      }
+    | {
+        readonly action?: never;
+        readonly judge: (facts: TransitionJudgement<P>) => TransitionVerdict;
+        readonly event: 'application.force_moved';
+      }
+  );
+
+interface TransitionSteps<
   B extends { readonly expectedVersion: number },
   P extends TransitionPreparation,
 > {
-  readonly action:
-    Extract<PipelineCall, string> | ((prepared: P) => PipelineCall);
   readonly operation: string;
   readonly permissions: readonly [
     ApplicationWritePermission,
@@ -144,7 +176,7 @@ export interface TransitionDefinition<
 }
 
 function refuse(
-  code: Extract<TransitionPlan, { ok: false }>['code'],
+  code: TransitionRefusalCode,
   pastTimePath = 'body.scheduledAt',
 ): never {
   if (code === 'FORBIDDEN') throw new ForbiddenError();
@@ -209,7 +241,7 @@ export async function applyTransition<
       tx,
       parties.filter((id) => id !== null),
     );
-    const readable = applicationReadWhere(auth);
+    const readable = and(applicationReadWhere(auth), liveCandidateWhere())!;
     if (claim.replayed) {
       if (claim.requestHash !== hash)
         throw new ConflictError('IDEMPOTENCY_KEY_REUSED');
@@ -254,33 +286,37 @@ export async function applyTransition<
       );
 
     const prepared = await definition.prepare(tx, locked, now);
-    const planned = releasedPlan(
-      {
-        stage: locked.stage,
-        version: locked.version,
-        vacancyStatus: vacancy.status,
-        teamLeadId: locked.teamLeadId,
-        vacancyTeamLeadId: vacancy.teamLeadId,
-        tlDecision: locked.tlDecision,
-        meetUrl: null,
-        undo: null,
-        systemRejection: false,
-        activeInGroup: false,
-        vacancyDeleted: vacancy.deleted,
-        ...prepared.state,
-      },
-      typeof definition.action === 'function'
-        ? definition.action(prepared)
-        : definition.action,
-      {
-        actorId: ctx.auth.userId,
-        permissions: grants,
-        clock: { now: () => judgedAt },
-        undoPolicy: UNDO_POLICY,
-        canUndoClose: definition.canUndoClose?.(grants) ?? false,
-      },
-      definition.body.expectedVersion,
-    );
+    const released = (action: Exclude<typeof definition.action, undefined>) =>
+      releasedPlan(
+        {
+          stage: locked.stage,
+          version: locked.version,
+          vacancyStatus: vacancy.status,
+          teamLeadId: locked.teamLeadId,
+          vacancyTeamLeadId: vacancy.teamLeadId,
+          tlDecision: locked.tlDecision,
+          meetUrl: null,
+          undo: null,
+          systemRejection: false,
+          activeInGroup: false,
+          vacancyDeleted: vacancy.deleted,
+          ...prepared.state,
+        },
+        typeof action === 'function' ? action(prepared) : action,
+        {
+          actorId: ctx.auth.userId,
+          permissions: grants,
+          clock: { now: () => judgedAt },
+          undoPolicy: UNDO_POLICY,
+          canUndoClose: definition.canUndoClose?.(grants) ?? false,
+        },
+        definition.body.expectedVersion,
+      );
+    const planned = definition.judge
+      ? stale
+        ? ({ ok: false, code: 'STALE_STATE' } as const)
+        : definition.judge({ locked, vacancy, prepared, now })
+      : released(definition.action);
     if (!planned.ok)
       refuse(
         stale && planned.code === 'FORBIDDEN' ? 'STALE_STATE' : planned.code,
@@ -321,7 +357,8 @@ export async function applyTransition<
       ...(window === undefined ? {} : { window }),
     };
     const stageChanged = to !== locked.stage;
-    const cancelledHrId =
+    const forced = definition.event === 'application.force_moved';
+    const cancelled =
       stageChanged && locked.stage === 'POLYGRAPH'
         ? await cancelOpenAttempt(tx, ctx, locked, now)
         : null;
@@ -330,7 +367,35 @@ export async function applyTransition<
       (to === 'REJECTED' || to === 'WITHDRAWN' || to === 'POLYGRAPH')
     )
       await exitOffers(tx, ctx, locked, to, now);
-    if (stageChanged) {
+    const subject = {
+      subjectType: 'application',
+      subjectId: locked.id,
+      verticalId: locked.verticalId,
+      vacancyId: locked.vacancyId,
+      candidateId: locked.candidateId,
+      applicationId: locked.id,
+    } as const;
+    if (forced) {
+      const recipients = await addressees(tx, {
+        verticalId: locked.verticalId,
+        actorId: ctx.auth.userId,
+        userIds: [
+          locked.ownerId,
+          forceTeamLeadId(locked.stage, {
+            application: locked.teamLeadId,
+            vacancy: vacancy.teamLeadId,
+          }),
+          cancelled?.status === 'SCHEDULED' ? cancelled.hrUserId : null,
+        ],
+      });
+      await appendEvent(tx, ctx, {
+        type: 'application.force_moved',
+        ...subject,
+        payload: { from: locked.stage, to, ...recipients },
+        pii: comment ? { comment } : null,
+        forced,
+      });
+    } else if (stageChanged) {
       const recipients = await stageAddressees(tx, {
         via: definition.via,
         from: locked.stage,
@@ -341,16 +406,11 @@ export async function applyTransition<
         teamLeadId: locked.teamLeadId,
         submittedToId: vacancy.teamLeadId,
         onBehalf: onBehalf ?? false,
-        cancelledHrId,
+        cancelledHrId: cancelled?.hrUserId ?? null,
       });
       await appendEvent(tx, ctx, {
         type: 'application.stage_changed',
-        subjectType: 'application',
-        subjectId: locked.id,
-        verticalId: locked.verticalId,
-        vacancyId: locked.vacancyId,
-        candidateId: locked.candidateId,
-        applicationId: locked.id,
+        ...subject,
         payload: {
           from: locked.stage,
           to,
@@ -362,14 +422,17 @@ export async function applyTransition<
       });
     }
     await definition.afterWrite?.(tx, ctx, step);
-    const audit = stageChanged
-      ? ({ action: 'application.stage_changed' } as const)
-      : typeof definition.inPlaceAudit === 'function'
-        ? definition.inPlaceAudit(prepared)
-        : definition.inPlaceAudit;
+    const audit = forced
+      ? ({ action: 'application.force_moved' } as const)
+      : stageChanged
+        ? ({ action: 'application.stage_changed' } as const)
+        : typeof definition.inPlaceAudit === 'function'
+          ? definition.inPlaceAudit(prepared)
+          : definition.inPlaceAudit;
     if (!audit) throw new Error('IN_PLACE_TRANSITION_WITHOUT_AUDIT');
     await writeAudit(tx, ctx, {
       action: audit.action,
+      forced,
       entityType: 'application',
       entityId: locked.id,
       candidateId: locked.candidateId,

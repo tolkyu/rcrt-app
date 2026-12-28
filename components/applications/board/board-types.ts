@@ -4,7 +4,7 @@ import type { CloseKind } from '@/lib/candidate-close';
 import type { BoardCard } from '@/lib/schemas/application-board';
 
 export type BoardActionKind =
-  | Exclude<PipelineFormKind, 'undo'>
+  | Exclude<PipelineFormKind, 'undo' | 'forceMove'>
   | BoardInterviewButton
   | 'schedule'
   | 'confirmFirstDay'

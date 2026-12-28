@@ -687,6 +687,8 @@ Side states: `CANCELLED` (trigger never reached, e.g. probation failed before tr
 | D296 | Part 3.7: clone suggestions (VAC-05, Q-275 to Q-280) | **Approved by owner 2026-12-28 («все за рекомендаціями»).** Hidden: anyone with an active application anywhere, and anyone with a failed polygraph or failed probation. A former employee is shown with the existing mark «Колишній працівник». No age limit, the rejection date is shown. Added one by one. While the clone is a draft the list is a preview and «Додати» is off. Texts: stories 3.7 §5. |
 | D297 | Admin force move (PIPE-02, T26) | **Approved by owner 2026-12-28.** Built in Phase 3, before the phase closes; rules of D181 stay. |
 | D298 | Settings screen for the reason lists (§6.4, D191) | **Approved by owner 2026-12-28.** The screen where Admin edits the reason lists moves to Phase 5; until then the lists are fixed. |
+| D299 | Admin force move: rules and texts (Q-281 to Q-284) | **Approved by owner 2026-12-28 («так, тексти ок»).** Forward only; going back stays «Повернути на етап». After a return from «Офер» the earlier confirmed polygraph pass with its PDF counts again if there is no newer result. A skipped Team Lead decision is recorded as accepted without the Team Lead, with no task for them. Matrix and texts: ADR-031. |
+| D300 | Admin force move: future notices | **Approved by owner 2026-12-28.** A force move stores the addressees of its notices now: the recruiter who owns the application, the Team Lead, and the polygraph HR when a scheduled polygraph is cancelled. Notices are sent from Phase 5. |
 
 ---
 

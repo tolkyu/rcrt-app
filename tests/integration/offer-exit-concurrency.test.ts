@@ -146,7 +146,7 @@ describe('leaving «Офер» against another offer write [ADR-029 §7]', () =>
           () => 'closed',
           (error: unknown) => error,
         ),
-      'for update',
+      'select "id"',
     );
     expect(await closing).toMatchObject({ status: 409, code: 'STALE_STATE' });
     expect((await offersOf(adminDb, s.id))[0]!.status).toBe('ACCEPTED');

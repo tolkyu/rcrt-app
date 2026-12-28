@@ -3,20 +3,14 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useId, useRef, useState } from 'react';
-import {
-  isMeetUrl,
-  MeetLinkField,
-} from '@/components/applications/meet-link-field';
+import { isMeetUrl } from '@/components/applications/meet-link-field';
 import type { PipelineDialogProps } from '@/components/applications/pipeline-dialog-types';
 import { PipelineError } from '@/components/applications/pipeline-error';
 import { PipelineFormDialog } from '@/components/applications/pipeline-form-dialog';
 import { usePipelineAction } from '@/components/applications/use-pipeline-action';
-import { FormField } from '@/components/ui/form-field';
-import { Input } from '@/components/ui/input';
 import {
   INTERVIEW_DURATION_DEFAULT,
-  INTERVIEW_DURATION_MAX,
-  INTERVIEW_DURATION_MIN,
+  interviewDurationOf,
 } from '@/lib/interview-options';
 import {
   kyivInputToIso,
@@ -27,15 +21,7 @@ import type { ApplicationDto } from '@/lib/schemas/application';
 import { queryKeys } from '@/lib/query-keys';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
 import { useInterviewTimeSet } from './interview-time-set';
-
-const durationOf = (value: string) => {
-  const minutes = Number(value);
-  return /^\d+$/.test(value) &&
-    minutes >= INTERVIEW_DURATION_MIN &&
-    minutes <= INTERVIEW_DURATION_MAX
-    ? minutes
-    : null;
-};
+import { ScheduleFields } from './schedule-fields';
 
 export default function ScheduleInterviewDialog({
   change = false,
@@ -77,7 +63,7 @@ export default function ScheduleInterviewDialog({
   const [sent, setSent] = useState<string | null>(null);
   const [linkLeft, setLinkLeft] = useState(false);
   const iso = kyivInputToIso(scheduled);
-  const minutes = durationOf(duration);
+  const minutes = interviewDurationOf(duration);
   const timeChanged = !change || scheduled !== initial.scheduled;
   const durationChanged = !change || duration !== initial.duration;
   const linkChanged = !change || meetUrl.trim() !== initial.meetUrl;
@@ -191,66 +177,32 @@ export default function ScheduleInterviewDialog({
         });
       }}
     >
-      {!change && application.teamLeadName && (
-        <p className="text-sm">
-          <span className="text-muted-foreground-strong">
-            {t('schedule.teamLead')}
-          </span>{' '}
-          <span className="font-medium">{application.teamLeadName}</span>
-        </p>
-      )}
-      <FormField
-        id={timeId}
-        label={t('schedule.scheduledAt')}
-        required
-        hint={t('start.scheduledHint')}
-        error={timeError}
-      >
-        {(control) => (
-          <Input
-            {...control}
-            ref={timeRef}
-            type="datetime-local"
-            value={scheduled}
-            readOnly={pending}
-            aria-readonly={pending || undefined}
-            className="text-base md:text-sm"
-            onChange={(event) => {
-              setNow(Date.now());
-              setScheduled(event.target.value);
-            }}
-          />
-        )}
-      </FormField>
-      <FormField
-        id={durationId}
-        label={t('schedule.duration')}
-        required
-        error={minutes === null ? t('schedule.durationInvalid') : undefined}
-      >
-        {(control) => (
-          <Input
-            {...control}
-            inputMode="numeric"
-            autoComplete="off"
-            value={duration}
-            readOnly={pending}
-            aria-readonly={pending || undefined}
-            className="text-base md:text-sm"
-            onChange={(event) => setDuration(event.target.value)}
-          />
-        )}
-      </FormField>
-      <div onBlur={() => setLinkLeft(true)}>
-        <MeetLinkField
-          id={meetId}
-          label={t('start.meetUrl')}
-          required
-          value={meetUrl}
-          readOnly={pending}
-          onChange={setMeetUrl}
-        />
-      </div>
+      <ScheduleFields
+        teamLeadName={change ? null : application.teamLeadName}
+        time={{
+          id: timeId,
+          ref: timeRef,
+          value: scheduled,
+          error: timeError,
+          onChange: (value) => {
+            setNow(Date.now());
+            setScheduled(value);
+          },
+        }}
+        duration={{
+          id: durationId,
+          value: duration,
+          invalid: minutes === null,
+          onChange: setDuration,
+        }}
+        meet={{
+          id: meetId,
+          value: meetUrl,
+          onBlur: () => setLinkLeft(true),
+          onChange: setMeetUrl,
+        }}
+        readOnly={pending}
+      />
     </PipelineFormDialog>
   );
 }
