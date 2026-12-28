@@ -1984,6 +1984,8 @@
         "vacancy": "Вакансія",
         "candidate": "Кандидат",
         "application": "Кандидатура",
+        "offer": "Офер",
+        "offer_template": "Шаблон листа-офера",
         "settings": "Налаштування"
       },
       "actionGroups": {
@@ -1994,6 +1996,7 @@
         "vacancies": "Вакансії",
         "applications": "Кандидатури",
         "polygraph": "Поліграф",
+        "offer": "Офер",
         "comments": "Коментарі",
         "privateNotes": "Приватні нотатки"
       },
@@ -2012,6 +2015,21 @@
         },
         "polygraph_location": {
           "changed": "Змінено місця для поліграфа"
+        },
+        "offer": {
+          "drafted": "Створено чернетку оферу",
+          "updated": "Чернетку оферу змінено",
+          "letter_prepared": "Лист-офер сформовано",
+          "sent": "Офер надіслано вручну",
+          "accepted": "Офер прийнято",
+          "declined": "Офер відхилено",
+          "expired": "Термін дії оферу минув",
+          "superseded": "Версію оферу замінено",
+          "file_url_issued": "Відкрито файл оферу",
+          "salary_viewed": "Переглянуто зарплату в офері"
+        },
+        "offer_template": {
+          "changed": "Змінено шаблон листа-офера"
         },
         "comment": {
           "added": "Додано коментар",
@@ -2139,7 +2157,8 @@
         "enabled": "Увімкнене",
         "autoRouting": "Автоматичний розподіл",
         "priority": "Пріоритет",
-        "teamLead": "Тімлід"
+        "teamLead": "Тімлід",
+        "versionNo": "Версія"
       },
       "loadMore": "Показати ще",
       "loadNewer": "Показати новіші",
