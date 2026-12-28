@@ -515,6 +515,7 @@ export interface CandidateCardScopes {
   readonly calendar: SQL;
   readonly polygraph: SQL;
   readonly offerFile: SQL;
+  readonly forceMove: boolean;
 }
 
 export function candidateCardScopes(ctx: AuthContext): CandidateCardScopes {
@@ -537,6 +538,7 @@ export function candidateCardScopes(ctx: AuthContext): CandidateCardScopes {
     calendar: candidateRowReadWhere(ctx),
     polygraph: polygraphFileReadWhere(ctx),
     offerFile: offerFileReadWhere(ctx),
+    forceMove: hasAnyGrant(ctx, 'application.force_move'),
   };
 }
 
@@ -552,6 +554,7 @@ export type CardApplicationScopes = Pick<
   | 'calendar'
   | 'polygraph'
   | 'offerFile'
+  | 'forceMove'
 >;
 
 export function applicationDetailScopes(
@@ -568,6 +571,7 @@ export function applicationDetailScopes(
     calendar: candidateRowReadWhere(ctx),
     polygraph: polygraphFileReadWhere(ctx),
     offerFile: offerFileReadWhere(ctx),
+    forceMove: hasAnyGrant(ctx, 'application.force_move'),
   };
 }
 

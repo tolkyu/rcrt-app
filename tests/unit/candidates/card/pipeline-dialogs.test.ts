@@ -104,6 +104,7 @@ const ACTION_OF: Record<PipelineFormKind, string> = {
   decline: 'TL_DECLINE',
   moveBack: 'MOVE_BACK',
   undo: 'UNDO_REJECT',
+  forceMove: 'FORCE_MOVE',
 };
 
 let onRetired: (() => void) | undefined;

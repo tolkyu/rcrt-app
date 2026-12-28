@@ -272,7 +272,10 @@ function PipelineActions({
     Boolean(start ?? submit ?? schedule) ||
     ownAccept ||
     ownDecline;
-  const desktop: PipelineMenuItem[] = [
+  const forced: PipelineMenuItem[] = application.forceTargets?.length
+    ? ['forceMove']
+    : [];
+  const ordinary: PipelineMenuItem[] = [
     ...interviewMenuItems(application),
     ...(accept?.onBehalf ? (['onBehalfAccept'] as const) : []),
     ...(decline?.onBehalf ? (['onBehalfDecline'] as const) : []),
@@ -280,10 +283,12 @@ function PipelineActions({
     ...(folded && canReject ? (['reject'] as const) : []),
     ...(folded && canWithdraw ? (['withdraw'] as const) : []),
   ];
+  const desktop: PipelineMenuItem[] = [...ordinary, ...forced];
   const phone: PipelineMenuItem[] = [
-    ...desktop,
+    ...ordinary,
     ...(!folded && primary && canReject ? (['reject'] as const) : []),
     ...(!folded && primary && canWithdraw ? (['withdraw'] as const) : []),
+    ...forced,
   ];
   const select = (item: PipelineMenuItem) => {
     if (item === 'schedulePolygraph' || item === 'reschedulePolygraph')
@@ -291,6 +296,8 @@ function PipelineActions({
     if (item === 'assignPolygraph') return onAssignPolygraph?.();
     if (item === 'noShowPolygraph') return onPolygraphNoShow?.();
     if (item === 'reject' || item === 'withdraw') return onClose(item);
+    if (item === 'forceMove')
+      return onPipeline({ kind: item, onBehalf: false });
     if (
       item === 'changeScreening' ||
       item === 'changeTime' ||
@@ -491,6 +498,7 @@ function PipelineActions({
       : []),
     ...(onPolygraphNoShow ? (['noShowPolygraph'] as const) : []),
     ...(moveBackLabel ? (['moveBack'] as const) : []),
+    ...forced,
   ];
   const moveBackMenu = lateMenu.length > 0 && (
     <LazyPart initial={Menu} create={createMenu}>

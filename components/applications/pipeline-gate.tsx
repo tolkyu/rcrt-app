@@ -20,7 +20,7 @@ export interface PipelineGateProps extends Omit<
   capture: () => { isCurrent: () => boolean };
   onRetired?: () => void;
   title: string;
-  action: ApplicationActionCode;
+  action: ApplicationActionCode | 'FORCE_MOVE';
   undo?: boolean;
   moveBack?: boolean;
   children: (props: PipelineDialogProps) => ReactNode;

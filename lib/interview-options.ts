@@ -42,6 +42,15 @@ export const DELIVERY_ATTEMPTS_MAX = 8;
 export const INTERVIEW_DURATION_MIN = 5;
 export const INTERVIEW_DURATION_MAX = 480;
 export const INTERVIEW_DURATION_DEFAULT = 45;
+
+export const interviewDurationOf = (value: string) => {
+  const minutes = Number(value);
+  return /^\d+$/.test(value) &&
+    minutes >= INTERVIEW_DURATION_MIN &&
+    minutes <= INTERVIEW_DURATION_MAX
+    ? minutes
+    : null;
+};
 export const MEET_URL_PATTERN =
   '^https://meet\\.google\\.com/[a-z]{3}-[a-z]{4}-[a-z]{3}$';
 export const CLOSED_APPLICATION_STAGES = [

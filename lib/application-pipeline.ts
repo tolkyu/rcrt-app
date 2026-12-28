@@ -3,6 +3,7 @@ import { classifyCloseFailure, type CloseFailure } from '@/lib/candidate-close';
 import type {
   AcceptByTeamLeadInput,
   DeclineByTeamLeadInput,
+  ForceMoveApplicationInput,
   MoveApplicationBackInput,
   StartScreeningInput,
   SubmitToTeamLeadInput,
@@ -21,7 +22,7 @@ import type {
 } from '@/lib/schemas/interview';
 
 export type PipelineFormKind =
-  'start' | 'submit' | 'accept' | 'decline' | 'moveBack' | 'undo';
+  'start' | 'submit' | 'accept' | 'decline' | 'moveBack' | 'undo' | 'forceMove';
 
 export type InterviewKind =
   | 'schedule'
@@ -39,7 +40,15 @@ export type InterviewKind =
 export type PipelineKind = PipelineFormKind | InterviewKind;
 
 export const isFormKind = (kind: PipelineKind): kind is PipelineFormKind =>
-  ['start', 'submit', 'accept', 'decline', 'moveBack', 'undo'].includes(kind);
+  [
+    'start',
+    'submit',
+    'accept',
+    'decline',
+    'moveBack',
+    'undo',
+    'forceMove',
+  ].includes(kind);
 
 const PATHS = {
   start: 'start-screening',
@@ -48,6 +57,7 @@ const PATHS = {
   decline: 'tl-decline',
   moveBack: 'move-back',
   undo: 'undo-close',
+  forceMove: 'force-move',
   schedule: 'schedule-tl-interview',
   pass: 'interview-pass',
   notPass: 'interview-reject',
@@ -68,6 +78,7 @@ export interface PipelineBodies {
   decline: DeclineByTeamLeadInput;
   moveBack: MoveApplicationBackInput;
   undo: UndoApplicationCloseInput;
+  forceMove: ForceMoveApplicationInput;
   schedule: ScheduleTlInterviewInput;
   pass: InterviewPassInput;
   notPass: InterviewRejectInput;
@@ -90,6 +101,7 @@ export type PipelineFailure =
   | 'onHold'
   | 'notOpen'
   | 'noTeamLead'
+  | 'polygraphRequired'
   | 'expired'
   | 'passedOn'
   | 'inGroup'
@@ -103,6 +115,7 @@ const VACANCY_CONFLICTS: Readonly<Record<string, PipelineFailure>> = {
   VACANCY_ON_HOLD: 'onHold',
   VACANCY_NOT_OPEN: 'notOpen',
   VACANCY_HAS_NO_TEAM_LEAD: 'noTeamLead',
+  POLYGRAPH_MANDATORY: 'polygraphRequired',
   UNDO_WINDOW_EXPIRED: 'expired',
   PASSED_ON_TO_NEXT_TL: 'passedOn',
   ACTIVE_APPLICATION_IN_GROUP: 'inGroup',

@@ -16,6 +16,7 @@ import { can } from '../authz/can';
 import type { AuthContext } from '../authz/context';
 import type { Stage, UserId, VerticalId } from '../authz/types';
 import type { RequestContext } from '../context/request-context';
+import { forceTargets, forceTeamLeadId } from '../domain/pipeline/force-move';
 import {
   type ApplicationState,
   type MachineContext,
@@ -46,6 +47,7 @@ type Pipeline = Pick<
   | 'screeningMeetUrl'
   | 'candidateNoShows'
   | 'decidedAt'
+  | 'forceTargets'
 >;
 
 const LISTING_MEET_URL = 'listing';
@@ -242,6 +244,24 @@ function screeningOf(app: CardApplicationRow): Pipeline['screening'] {
   return { notes: parsed.data.screeningNotes, summary: parsed.data.tlSummary };
 }
 
+function forceTargetsOf(
+  app: CardApplicationRow,
+): Pick<Pipeline, 'forceTargets'> {
+  if (app.polygraphProven === null) return {};
+  const targets = forceTargets({
+    stage: app.stage,
+    vacancyStatus: app.vacancyStatus,
+    vacancyDeleted: app.vacancyDeleted,
+    hasTeamLead:
+      forceTeamLeadId(app.stage, {
+        application: app.teamLeadId,
+        vacancy: app.vacancyTeamLeadId,
+      }) !== null,
+    polygraphProven: app.polygraphProven,
+  });
+  return targets.length ? { forceTargets: [...targets] } : {};
+}
+
 export function presentPipeline(
   ctx: RequestContext,
   app: CardApplicationRow,
@@ -293,6 +313,7 @@ export function presentPipeline(
     blocked: releasedBlocked(state, machine),
     teamLeadName: app.teamLeadName,
     canManageInterview: app.can.interviewManage,
+    ...forceTargetsOf(app),
     ...vacancyWarningOf(app),
     verticalId: app.verticalId,
     ...(app.screeningAt === null ? {} : { screeningAt: app.screeningAt }),

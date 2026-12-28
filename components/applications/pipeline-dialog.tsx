@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { lazy, Suspense } from 'react';
 import type { ApplicationActionCode } from '@/lib/application-actions';
 import type { PipelineFormKind } from '@/lib/application-pipeline';
 import MoveBackDialog from './move-back-dialog';
@@ -11,6 +12,8 @@ import { AcceptDialog, DeclineDialog } from './tl-decision-dialogs';
 import { PipelineGate, type PipelineGateProps } from './pipeline-gate';
 import type { PipelineDialogProps } from './pipeline-dialog-types';
 
+const ForceMoveDialog = lazy(() => import('./force-move-dialog'));
+
 const ACTION_CODE = {
   start: 'START_SCREENING',
   submit: 'SUBMIT_TO_TL',
@@ -18,7 +21,11 @@ const ACTION_CODE = {
   decline: 'TL_DECLINE',
   moveBack: 'MOVE_BACK',
   undo: 'UNDO_REJECT',
-} as const satisfies Record<PipelineFormKind, ApplicationActionCode>;
+  forceMove: 'FORCE_MOVE',
+} as const satisfies Record<
+  PipelineFormKind,
+  ApplicationActionCode | 'FORCE_MOVE'
+>;
 
 const TITLE = {
   start: 'start.title',
@@ -27,6 +34,7 @@ const TITLE = {
   decline: 'decline.title',
   moveBack: 'moveBack.title',
   undo: 'undo.title',
+  forceMove: 'forceMove.title',
 } as const satisfies Record<PipelineFormKind, string>;
 
 export interface PipelineHostProps extends Omit<
@@ -55,6 +63,12 @@ function form(
       return <MoveBackDialog {...props} />;
     case 'undo':
       return <UndoDialog {...props} />;
+    case 'forceMove':
+      return (
+        <Suspense fallback={null}>
+          <ForceMoveDialog {...props} />
+        </Suspense>
+      );
     default: {
       const exhaustive: never = kind;
       return exhaustive;

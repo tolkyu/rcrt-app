@@ -979,6 +979,14 @@
             "type": "boolean",
             "description": "The caller may return this application to work now: a REJECTED, WITHDRAWN or PROBATION_FAILED application with no active one in its position group; Admin, Head Recruiter of the vertical or the owner (ROUTE-11)."
           },
+          "forceTargets": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["SUBMITTED_TO_TL", "TL_INTERVIEW", "POLYGRAPH", "OFFER"]
+            },
+            "description": "Stages the Admin may force the application to (PIPE-02); sent only to a holder of `application.force_move` when not empty"
+          },
           "canManageInterview": {
             "type": "boolean",
             "description": "The caller manages the interviews of this application: Admin, Head Recruiter of the vertical or the owning Recruiter. Never a sourcer only, Team Lead or HR."
@@ -2640,6 +2648,14 @@
           "canReactivate": {
             "type": "boolean",
             "description": "The caller may return this application to work now: a REJECTED, WITHDRAWN or PROBATION_FAILED application with no active one in its position group; Admin, Head Recruiter of the vertical or the owner (ROUTE-11)."
+          },
+          "forceTargets": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["SUBMITTED_TO_TL", "TL_INTERVIEW", "POLYGRAPH", "OFFER"]
+            },
+            "description": "Stages the Admin may force the application to (PIPE-02); sent only to a holder of `application.force_move` when not empty"
           },
           "canManageInterview": {
             "type": "boolean",

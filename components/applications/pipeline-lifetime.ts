@@ -20,7 +20,7 @@ class PipelineLifetime {
     private candidateId: string,
     private applicationId: string,
     private openedVersion: number,
-    private action: ApplicationActionCode,
+    private action: ApplicationActionCode | 'FORCE_MOVE',
   ) {
     this.scan();
   }
@@ -43,7 +43,9 @@ class PipelineLifetime {
     if (
       !application ||
       application.version !== this.openedVersion ||
-      !application.actions.some((item) => item.action === this.action)
+      !(this.action === 'FORCE_MOVE'
+        ? application.forceTargets?.length
+        : application.actions.some((item) => item.action === this.action))
     )
       this.dispose('stale');
   }
@@ -74,7 +76,7 @@ export function usePipelineLifetime(
   candidateId: string,
   applicationId: string,
   openedVersion: number,
-  action: ApplicationActionCode,
+  action: ApplicationActionCode | 'FORCE_MOVE',
 ) {
   const client = useQueryClient();
   const [lifetime] = useState(
