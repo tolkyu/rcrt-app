@@ -3124,6 +3124,51 @@ const groups3 = [
         heading: 'Нова спроба й попередні висновки',
       },
       {
+        file: '418-hr-candidate-polygraph-schedule-no-places',
+        dir: 'phase-3',
+        heading: 'Планування поліграфа: список місць порожній',
+      },
+      {
+        file: '419-hr-candidate-polygraph-schedule-errors',
+        dir: 'phase-3',
+        heading: 'Планування поліграфа: помилки полів',
+      },
+      {
+        file: '420-hr-candidate-polygraph-result-uploading',
+        dir: 'phase-3',
+        heading: 'Висновок поліграфа завантажується',
+      },
+      {
+        file: '421-hr-candidate-polygraph-result-uploaded',
+        dir: 'phase-3',
+        heading: 'Висновок поліграфа завантажено',
+      },
+      {
+        file: '422-hr-candidate-polygraph-result-wrong-file',
+        dir: 'phase-3',
+        heading: 'Відмова у завантаженні не PDF-файлу',
+      },
+      {
+        file: '424-head-hr-candidate-polygraph-review-actions',
+        dir: 'phase-3',
+        heading: 'Три рішення керівника HR',
+      },
+      {
+        file: '425-head-hr-candidate-polygraph-return-dialog',
+        dir: 'phase-3',
+        heading: 'Повернення результату на виправлення',
+      },
+      {
+        file: '426-hr-candidate-polygraph-result-returned',
+        dir: 'phase-3',
+        heading: 'Повернений результат у HR-менеджера',
+      },
+      {
+        file: '427-head-hr-candidate-polygraph-retake-dialog',
+        dir: 'phase-3',
+        heading: 'Новий поліграф: вибір HR і коментар',
+      },
+      {
         file: '412-recruiter-candidate-polygraph-cancelled',
         dir: 'phase-3',
         heading: 'Текст про скасування поліграфа після відмови',
@@ -3144,6 +3189,11 @@ const groups3 = [
         file: '404-recruiter-candidate-polygraph-unassigned',
         dir: 'phase-3',
         heading: 'Стан поліграфа без захищених відомостей і дій HR',
+      },
+      {
+        file: '423-recruiter-candidate-polygraph-awaiting-result',
+        dir: 'phase-3',
+        heading: 'Рекрутер бачить «Очікує висновку»',
       },
     ],
   },
