@@ -28,7 +28,7 @@ export default function StageAuthorBubble({
         <Popover.Content
           aria-hidden="true"
           data-stage-author=""
-          side="top"
+          side="bottom"
           sideOffset={4}
           collisionPadding={8}
           className={BUBBLE_CLASS}
