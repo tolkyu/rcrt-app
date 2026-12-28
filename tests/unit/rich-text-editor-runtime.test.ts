@@ -323,6 +323,23 @@ describe('real rich text runtime', () => {
     expect(props.onReadyChange).toHaveBeenLastCalledWith(false);
   });
 
+  it('inserts plain text at the caret through the handle and ignores it while disabled', async () => {
+    const props = { ...defaults(), initialDocument: doc('AB') };
+    const ref = createRef<RichTextEditorHandle>();
+    const { editor, rerender } = await mounted({ ...props, ref });
+    act(() => {
+      editor.commands.setTextSelection(2);
+    });
+    act(() => ref.current?.insertText('{{посада}}'));
+    expect(props.onChange).toHaveBeenLastCalledWith({
+      kind: 'valid',
+      document: doc('A{{посада}}B'),
+    });
+    rerender(wrapped({ ...props, ref, disabled: true }));
+    act(() => ref.current?.insertText('x'));
+    expect(editor.getText()).toBe('A{{посада}}B');
+  });
+
   it('emits invalid input, keeps it displayed, and recovers without a previous-valid fallback', async () => {
     const { editor, props, root, rerender } = await mounted();
     act(() => {

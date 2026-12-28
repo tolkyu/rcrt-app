@@ -13,6 +13,7 @@ import {
   hasTooManyOfferFields,
   offerTemplateRuns,
   unknownOfferTokens,
+  usesOfferField,
   type OfferTemplateValues,
 } from '../../lib/offer-template';
 import {
@@ -104,6 +105,9 @@ async function assertSavable({
       : []),
     ...(hasTooManyOfferFields(body)
       ? [refused('body', 'too_many_fields')]
+      : []),
+    ...(!companyName && usesOfferField(body, 'companyName')
+      ? [refused('companyName', 'required')]
       : []),
   ];
   const texts = [

@@ -297,6 +297,8 @@ export interface OfferView {
 
 Errata (slice A1): the template PUT sends `expectedVersion` (0 creates), not `version`; a lost race answers 409 `OFFER_TEMPLATE_CHANGED`; extra 400 field codes `too_many_fields` (more than 30 merge fields) and `unsupported_char` (the letter font has no glyph).
 
+Errata (slice A2, owner 2026-12-28): `companyName` may be empty; saving a text that uses `{{назва компанії}}` with an empty name answers `required` on `body.companyName`. A missing template starts on the screen with the approved letter and the title «Керівник HR» (`lib/offer-template-default.ts`); no logo. A paragraph that holds only an empty `{{додаткові умови}}` is not printed. The screen is `app/(app)/settings/offer-template`.
+
 `PREPARING` = a non-restricted reader while the latest version is a draft; the draft is not in `versions`. `message` appears for a live `SENT` or formed draft. `cancellation` appears for an actor who may close a sent version; the client takes it before the write.
 
 | Status | Codes                                                                                                                                                                                                                    |

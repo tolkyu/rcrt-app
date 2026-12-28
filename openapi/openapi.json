@@ -4994,7 +4994,7 @@
         "type": ["object", "null"],
         "properties": {
           "body": { "$ref": "#/components/schemas/RichTextDoc" },
-          "companyName": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "companyName": { "type": "string", "maxLength": 200 },
           "signerTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
           "version": { "type": "integer", "exclusiveMinimum": 0 }
         },
@@ -5009,7 +5009,7 @@
             "description": "0 creates the template; otherwise the version that was read."
           },
           "body": { "$ref": "#/components/schemas/RichTextDoc" },
-          "companyName": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "companyName": { "type": "string", "maxLength": 200 },
           "signerTitle": { "type": "string", "minLength": 1, "maxLength": 200 }
         },
         "required": ["expectedVersion", "body", "companyName", "signerTitle"],

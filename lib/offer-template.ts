@@ -115,11 +115,48 @@ export const hasTooManyOfferFields = (doc: RichTextDoc): boolean =>
     0,
   ) > OFFER_TEMPLATE_MAX_FIELDS;
 
+export const usesOfferField = (
+  doc: RichTextDoc,
+  field: OfferTemplateField,
+): boolean =>
+  offerTemplateRuns(doc).some((run) =>
+    [...run.matchAll(TOKEN)].some((match) => fieldOf(match[1]!) === field),
+  );
+
+function holdsOnlyField(node: Paragraph, field: OfferTemplateField) {
+  const text = (node.content ?? [])
+    .map((part) => (part.type === 'text' ? part.text : ' '))
+    .join('')
+    .trim();
+  const name = /^\{\{([^{}]*)\}\}$/.exec(text)?.[1];
+  return name !== undefined && fieldOf(name) === field;
+}
+
+function withoutBlankTerms(
+  doc: RichTextDoc,
+  values: OfferTemplateValues,
+): RichTextDoc {
+  if (values.additionalTerms.trim()) return doc;
+  const kept = (node: Paragraph) => !holdsOnlyField(node, 'additionalTerms');
+  return {
+    type: 'doc',
+    content: doc.content.flatMap((node): Block[] => {
+      if (node.type === 'paragraph') return kept(node) ? [node] : [];
+      if (node.type === 'heading') return [node];
+      const items = node.content.flatMap((item) => {
+        const content = item.content.filter(kept);
+        return content.length ? [{ ...item, content }] : [];
+      });
+      return items.length ? [{ ...node, content: items }] : [];
+    }),
+  };
+}
+
 export function fillOfferTemplate(
   doc: RichTextDoc,
   values: OfferTemplateValues,
 ): RichTextDoc {
-  return mapInline(doc, (run) => {
+  return mapInline(withoutBlankTerms(doc, values), (run) => {
     const joined = run.map((node) => node.text).join('');
     const tokens = [...joined.matchAll(TOKEN)].flatMap((match) => {
       const field = fieldOf(match[1]!);

@@ -242,6 +242,25 @@ describe('offer letter template API [OFFER-02, ADR-029 §8, §10]', () => {
     expect(await version()).toBe(current);
   });
 
+  it('stores an empty company name unless the text uses it', async () => {
+    const current = await version();
+    const saved = await stored(
+      await save(input(current, { companyName: '  ' })),
+    );
+    expect(saved.companyName).toBe('');
+    const response = await save(
+      input(saved.version, {
+        companyName: '',
+        body: doc(offerTemplateToken('companyName')),
+      }),
+    );
+    expect(response.status).toBe(400);
+    expect((await problem(response)).errors).toEqual([
+      { path: 'body.companyName', code: 'required' },
+    ]);
+    expect(await version()).toBe(saved.version);
+  });
+
   it('accepts exactly the field limit', async () => {
     const current = await version();
     const body = doc(
@@ -254,7 +273,7 @@ describe('offer letter template API [OFFER-02, ADR-029 §8, §10]', () => {
     const current = await version();
     for (const over of [
       { name: 'x' },
-      { companyName: ' ' },
+      { signerTitle: ' ' },
       { signerTitle: 'а'.repeat(201) },
       { body: doc('а'.repeat(5001)) },
       { expectedVersion: -1 },
