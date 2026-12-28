@@ -1,8 +1,8 @@
-import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { HistoryEventType } from '../../lib/candidate-history';
 import type { HistoryCursor } from '../security/candidate-cursor';
 import type { DbExecutor } from '../db';
-import { appUser, entityEvent } from '../db/schema';
+import { appUser, application, entityEvent } from '../db/schema';
 import { movedVacancyNumber } from './vacancy-history';
 
 export function candidateEventsQuery(
@@ -58,4 +58,49 @@ export function candidateEventsQuery(
     )
     .orderBy(desc(entityEvent.occurredAt), desc(entityEvent.id))
     .limit(limit);
+}
+
+export function candidateStageEventsQuery(
+  db: DbExecutor,
+  candidateId: string,
+  applicationReadable: SQL,
+) {
+  const to = sql<string | null>`${entityEvent.payload}->>'to'`;
+  return db
+    .selectDistinctOn([entityEvent.applicationId, entityEvent.type, to], {
+      id: entityEvent.id,
+      applicationId: entityEvent.applicationId,
+      type: sql<
+        'application.created' | 'application.stage_changed'
+      >`${entityEvent.type}`,
+      occurredAt: entityEvent.occurredAt,
+      to,
+      sourceType: sql<string | null>`${entityEvent.payload}->>'sourceType'`,
+      actor: {
+        id: appUser.id,
+        fullName: appUser.fullName,
+        isActive: appUser.isActive,
+      },
+    })
+    .from(application)
+    .innerJoin(entityEvent, eq(entityEvent.applicationId, application.id))
+    .leftJoin(appUser, eq(appUser.id, entityEvent.actorId))
+    .where(
+      and(
+        eq(application.candidateId, candidateId),
+        applicationReadable,
+        inArray(entityEvent.type, [
+          'application.created',
+          'application.stage_changed',
+        ]),
+        eq(entityEvent.sensitivity, 'GENERAL'),
+      ),
+    )
+    .orderBy(
+      entityEvent.applicationId,
+      entityEvent.type,
+      to,
+      desc(entityEvent.occurredAt),
+      desc(entityEvent.id),
+    );
 }
