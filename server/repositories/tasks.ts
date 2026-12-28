@@ -1,6 +1,11 @@
 import { inArray, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
-import { TASK_ARM_LIMIT, TASK_LIST_CAP } from '../../lib/task-options';
+import {
+  FIRST_DAY_OVERDUE_AFTER_DAYS,
+  PROBATION_ENDING_DAYS,
+  TASK_ARM_LIMIT,
+  TASK_LIST_CAP,
+} from '../../lib/task-options';
 import { VACANCY_STATUSES } from '../../lib/vacancy-filters';
 import type { ApplicationTaskScopes } from '../authz/task-scope';
 import type { DbExecutor } from '../db';
@@ -19,6 +24,7 @@ import {
   interview,
   offer,
   polygraph,
+  probation,
   rescheduleRequest,
   vacancy,
 } from '../db/schema';
@@ -63,6 +69,9 @@ const taskRowSchema = z.object({
     'OFFER_SEND',
     'OFFER_ANSWER',
     'OFFER_RENEW',
+    'PROBATION_FIRST_DAY',
+    'PROBATION_ENDING',
+    'PROBATION_OVERDUE',
   ]),
   application_id: z.uuid(),
   candidate_id: z.uuid(),
@@ -77,6 +86,7 @@ const taskRowSchema = z.object({
   person_name: z.string().nullable(),
   meet_missing: z.boolean().nullable(),
   summary: z.string().nullable(),
+  days_left: z.number().int().nullable(),
   total: z.number().int(),
 });
 export type TaskRow = z.output<typeof taskRowSchema>;
@@ -91,6 +101,7 @@ interface Arm {
   readonly person?: SQL;
   readonly meetMissing?: SQL;
   readonly summary?: SQL;
+  readonly daysLeft?: SQL;
   readonly joins?: SQL;
   readonly order?: SQL;
   readonly limit?: number;
@@ -110,7 +121,8 @@ function armSql(scopes: ApplicationTaskScopes, scope: SQL, arm: Arm): SQL {
       (select ${vacancy.title} from ${vacancy} where ${vacancy.id} = ${application.vacancyId}) as vacancy_title,
       ${instantText(arm.at)} as at, ${sortAt} as sort_at, ${overdue} as overdue,
       ${arm.outcome ?? nullText} as outcome, ${arm.person ?? nullText} as person_name,
-      ${arm.meetMissing ?? sql`null::boolean`} as meet_missing, ${arm.summary ?? nullText} as summary
+      ${arm.meetMissing ?? sql`null::boolean`} as meet_missing, ${arm.summary ?? nullText} as summary,
+      ${arm.daysLeft ?? sql`null::integer`} as days_left
     from ${application}
     join ${candidate} on ${candidate.id} = ${application.candidateId}
     ${arm.joins ?? sql``}
@@ -121,7 +133,7 @@ function armSql(scopes: ApplicationTaskScopes, scope: SQL, arm: Arm): SQL {
 
 const stageIs = (stage: string) => sql`${application.stage} = ${stage}`;
 const instant = (value: Date) => sql`${value.toISOString()}::timestamptz`;
-const kyivStart = (day: string) =>
+const kyivStart = (day: string | SQL) =>
   sql`(${day}::date::timestamp at time zone ${KYIV})`;
 
 const ADVANCEABLE_VACANCY = VACANCY_STATUSES.filter(
@@ -320,8 +332,11 @@ const vacancyIs = (condition: SQL) =>
   sql`exists (select 1 from ${vacancy} where ${vacancy.id} = ${application.vacancyId}
     and ${vacancy.deletedAt} is null and ${condition})`;
 
-const openAttemptJoin = sql`join ${polygraph} on ${polygraph.applicationId} = ${application.id}
-  and ${polygraph.status} in ${openPolygraphStatusList}`;
+const openAttemptJoin = sql`join lateral (select ${polygraph.hrUserId},
+    ${polygraph.status}, ${polygraph.scheduledAt} from ${polygraph}
+  where ${polygraph.applicationId} = ${application.id}
+    and ${polygraph.status} in ${openPolygraphStatusList}
+  limit 1) open_attempt on true`;
 
 const latestAttemptJoin = sql`join lateral (select p.status, p.scheduled_at from ${polygraph} p
     where p.application_id = ${application.id} order by p.attempt_no desc limit 1) latest on true`;
@@ -330,7 +345,7 @@ function polygraphArm(
   scopes: ApplicationTaskScopes,
   scope: SQL,
   arm: Pick<Arm, 'kind' | 'joins' | 'where'>,
-  scheduledAt: SQL = sql`${polygraph.scheduledAt}`,
+  scheduledAt: SQL = sql`open_attempt.scheduled_at`,
 ): SQL {
   return armSql(scopes, scope, {
     ...arm,
@@ -348,13 +363,13 @@ function polygraphArms(
   const open = vacancyIs(sql`${vacancy.status} = 'OPEN'`);
   const live = vacancyIs(sql`true`);
   const mine = (status: string) =>
-    sql`${polygraph.hrUserId} = ${me} and ${polygraph.status} = ${sql.raw(`'${status}'`)}`;
+    sql`open_attempt.hr_user_id = ${me} and open_attempt.status = ${sql.raw(`'${status}'`)}`;
   if (scopes.polygraphAssign)
     arms.push(
       polygraphArm(scopes, scopes.polygraphAssign, {
         kind: 'POLYGRAPH_ASSIGN',
         joins: openAttemptJoin,
-        where: sql`${polygraph.status} = 'UNASSIGNED' and ${open}`,
+        where: sql`open_attempt.status = 'UNASSIGNED' and ${open}`,
       }),
     );
   if (scopes.polygraphSchedule)
@@ -375,8 +390,8 @@ function polygraphArms(
       polygraphArm(scopes, scopes.polygraphResult, {
         kind: 'POLYGRAPH_UPLOAD',
         joins: openAttemptJoin,
-        where: sql`${polygraph.hrUserId} = ${me} and (${polygraph.status} = 'RESULT_RETURNED'
-          or (${polygraph.status} = 'SCHEDULED' and ${polygraph.scheduledAt} <= ${instant(dates.now)}))
+        where: sql`open_attempt.hr_user_id = ${me} and (open_attempt.status = 'RESULT_RETURNED'
+          or (open_attempt.status = 'SCHEDULED' and open_attempt.scheduled_at <= ${instant(dates.now)}))
           and ${live}`,
       }),
     );
@@ -385,7 +400,7 @@ function polygraphArms(
       polygraphArm(scopes, scopes.polygraphReview, {
         kind: 'POLYGRAPH_REVIEW',
         joins: openAttemptJoin,
-        where: sql`${polygraph.status} = 'PENDING_REVIEW' and ${live}`,
+        where: sql`open_attempt.status = 'PENDING_REVIEW' and ${live}`,
       }),
       polygraphArm(
         scopes,
@@ -441,6 +456,64 @@ function offerStepArm(
     where: stageIs('OFFER'),
     limit: TASK_LIST_CAP,
   });
+}
+
+function firstDayArm(
+  scopes: ApplicationTaskScopes,
+  scope: SQL,
+  dates: TaskDates,
+): SQL {
+  const today = sql`${dates.today}::date`;
+  const planned = sql`accepted.confirmed_start_date`;
+  return armSql(scopes, scope, {
+    kind: 'PROBATION_FIRST_DAY',
+    at: kyivStart(planned),
+    overdue: sql`${planned} <= ${today} - ${FIRST_DAY_OVERDUE_AFTER_DAYS}::integer`,
+    joins: sql`join lateral (select ${offer.confirmedStartDate} from ${offer}
+      where ${offer.applicationId} = ${application.id}
+      and ${offer.status} = 'ACCEPTED' limit 1) accepted on true`,
+    where: sql`${stageIs('OFFER')} and ${planned} <= ${today}
+      and ${vacancyIs(sql`${vacancy.status} in ('OPEN', 'FILLED')`)}`,
+  });
+}
+
+function probationEndArms(
+  scopes: ApplicationTaskScopes,
+  me: string,
+  dates: TaskDates,
+): SQL[] {
+  const audience = [
+    sql`${application.ownerId} = ${me}`,
+    scopes.probationPass,
+    scopes.probationOverride,
+  ].filter((part) => part !== null);
+  const scope = sql`(${sql.join(audience, sql` or `)})`;
+  const today = sql`${dates.today}::date`;
+  const end = sql`${probation.plannedEndDate}`;
+  const overdueEnd = sql`overdue_probation.planned_end_date`;
+  return [
+    armSql(scopes, scope, {
+      kind: 'PROBATION_ENDING',
+      at: kyivStart(end),
+      joins: sql`join ${probation} on ${probation.applicationId} = ${application.id}
+        and ${probation.status} = 'ACTIVE'`,
+      where: sql`${stageIs('PROBATION')}
+        and ${end} between ${today} and ${today} + ${PROBATION_ENDING_DAYS}::integer
+        and ${vacancyIs(sql`true`)}`,
+      daysLeft: sql`${end} - ${today}`,
+    }),
+    armSql(scopes, scope, {
+      kind: 'PROBATION_OVERDUE',
+      at: kyivStart(overdueEnd),
+      joins: sql`join lateral (select ${probation.plannedEndDate} from ${probation}
+        where ${probation.applicationId} = ${application.id}
+          and ${probation.status} = 'ACTIVE' limit 1) overdue_probation on true`,
+      where: sql`${stageIs('PROBATION')} and ${overdueEnd} < ${today}
+        and ${vacancyIs(sql`true`)}`,
+      overdue: sql`true`,
+      order: sql`${overdueEnd}, ${application.id}`,
+    }),
+  ];
 }
 
 export function taskArms(
@@ -520,6 +593,8 @@ export function taskArms(
   if (offerSteps) arms.push(offerSteps);
   const offered = offerArm(scopes, me);
   if (offered) arms.push(offered);
+  if (scopes.firstDay) arms.push(firstDayArm(scopes, scopes.firstDay, dates));
+  arms.push(...probationEndArms(scopes, me, dates));
   if (scopes.oversee) {
     arms.push(
       armSql(scopes, scopes.oversee, {
@@ -547,7 +622,7 @@ export async function listTaskRows(
   const rows =
     await db.execute(sql`select t.kind, t.application_id, t.candidate_id,
       t.candidate_name, t.vacancy_id, t.vacancy_title, t.at, t.overdue, t.outcome,
-      t.person_name, t.meet_missing, t.summary, (count(*) over ())::integer as total
+      t.person_name, t.meet_missing, t.summary, t.days_left, (count(*) over ())::integer as total
     from (${sql.join(arms, sql` union all `)}) t
     order by t.overdue desc, t.sort_at, t.application_id
     limit ${TASK_LIST_CAP}`);

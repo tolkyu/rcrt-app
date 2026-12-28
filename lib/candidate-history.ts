@@ -31,7 +31,24 @@ export const OFFER_HISTORY_TYPES = [
   'offer.superseded',
 ] as const;
 
+export const PROBATION_HISTORY_TYPES = [
+  'probation.started',
+  'probation.passed',
+  'probation.failed',
+  'probation.corrected',
+  'probation.reopened',
+] as const;
+export type ProbationHistoryType = (typeof PROBATION_HISTORY_TYPES)[number];
+
+export const PROBATION_COMPANION_VIA = [
+  'CONFIRM_FIRST_DAY',
+  'PROBATION_PASS',
+  'PROBATION_FAIL',
+  'PROBATION_UNDO',
+] as const;
+
 const STAGE_TYPES = [
+  ...PROBATION_HISTORY_TYPES,
   ...POLYGRAPH_HISTORY_TYPES,
   ...OFFER_HISTORY_TYPES,
   'application.created',

@@ -13,7 +13,7 @@ import {
 const isDeclineReason = (code: string): code is OfferDeclineReason =>
   (OFFER_DECLINE_REASON_CODES as readonly string[]).includes(code);
 
-function Row({
+export function Row({
   label,
   wide,
   children,

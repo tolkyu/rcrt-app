@@ -44,6 +44,7 @@ import {
 } from '../repositories/candidate-history';
 import { stageEntries } from '../domain/pipeline/stage-entries';
 import { movedVacancyData } from './shared/moved-vacancy';
+import { PROBATION_FACTS } from './shared/probation-history';
 import {
   candidateCardApplicationsQuery,
   type CardApplicationRow,
@@ -364,7 +365,24 @@ function presentEvent(
     case 'application.created':
       return { ...base, type, ...payloadData(sourceType, row) };
     case 'application.stage_changed':
-      return { ...base, type, ...stageChangeData(row) };
+      return {
+        ...base,
+        type,
+        ...stageChangeData(row),
+        ...(row.comment ? { comment: row.comment } : {}),
+      };
+    case 'probation.started':
+    case 'probation.passed':
+    case 'probation.failed':
+    case 'probation.corrected':
+    case 'probation.reopened':
+      return {
+        ...base,
+        type,
+        ...payloadData(PROBATION_FACTS[type], row),
+        ...(row.reason ? { reason: row.reason } : {}),
+        ...(row.comment ? { comment: row.comment } : {}),
+      };
     case 'interview.scheduled':
       return { ...base, type, ...payloadData(interviewScheduled, row) };
     case 'interview.completed':

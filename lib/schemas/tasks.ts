@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { TASK_LIST_CAP } from '../task-options';
+import { PROBATION_ENDING_DAYS, TASK_LIST_CAP } from '../task-options';
 
 const base = {
   applicationId: z.uuid(),
@@ -71,6 +71,8 @@ export const taskItemSchema = z
         'MARK_ATTENDANCE',
         'ENTER_RESULT',
         'REPEAT_RESCHEDULE',
+        'PROBATION_FIRST_DAY',
+        'PROBATION_OVERDUE',
       ] as const
     ).map((kind) =>
       z.strictObject({
@@ -80,6 +82,12 @@ export const taskItemSchema = z
         overdue: z.boolean(),
       }),
     ),
+    z.strictObject({
+      ...base,
+      ...at,
+      kind: z.literal('PROBATION_ENDING'),
+      daysLeft: z.number().int().min(0).max(PROBATION_ENDING_DAYS),
+    }),
     z.strictObject({
       ...base,
       ...at,

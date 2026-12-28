@@ -375,3 +375,68 @@ describe('polygraph chip [POLY-05, D242, D258]', () => {
     },
   );
 });
+
+describe('probation on the board [PROB-07, D289]', () => {
+  const running = {
+    day: 43,
+    length: 90,
+    daysLeft: 47,
+    phase: 'RUNNING' as const,
+  };
+  const onProbation = (overrides: Partial<BoardCard> = {}) =>
+    card({ stage: 'PROBATION', probation: running, ...overrides });
+  const showCard = (item: BoardCard) =>
+    show({ column: column({ stage: item.stage, items: [item] }) });
+  const chip = () => document.querySelector('[data-board-probation]');
+  const label = () => screen.getByRole('link').getAttribute('aria-label');
+
+  it.each([
+    [running, 'Випробування · 47 дн.', 'Залишилось 47 дн.'],
+    [
+      { day: 90, length: 90, daysLeft: 0, phase: 'LAST_DAY' as const },
+      'Випробування · останній день',
+      'Останній день',
+    ],
+    [
+      { day: 95, length: 90, daysLeft: 0, phase: 'OVERDUE' as const },
+      'Випробування · термін минув',
+      'Термін минув, чекає підтвердження',
+    ],
+  ])('shows and reads the %o chip', (probation, visible, spoken) => {
+    showCard(onProbation({ probation }));
+    expect(chip()?.querySelector('[aria-hidden="true"]')?.textContent).toBe(
+      visible,
+    );
+    expect(chip()?.querySelector('.sr-only')?.textContent).toBe(spoken);
+    expect(label()).toContain(spoken);
+    expect(chip()?.className).toContain(
+      probation.phase === 'OVERDUE'
+        ? 'text-destructive-text'
+        : 'text-stage-probation-fg',
+    );
+  });
+
+  it('draws no chip without a probation row or on another stage', () => {
+    showCard(card({ stage: 'PROBATION' }));
+    expect(chip()).toBeNull();
+    cleanup();
+    showCard(card({ stage: 'OFFER' }));
+    expect(chip()).toBeNull();
+    expect(document.body.textContent).not.toContain('Випробування ·');
+  });
+
+  it('offers no menu, button or keyboard move on a probation card', () => {
+    showCard(
+      onProbation({
+        candidate: {
+          id: ID,
+          fullName: 'ДовгеНеподільнеІмʼя'.repeat(10),
+          initials: 'Д',
+        },
+      }),
+    );
+    fireEvent.keyDown(screen.getByRole('link'), { key: 'm' });
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+});

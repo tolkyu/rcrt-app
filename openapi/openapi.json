@@ -624,6 +624,28 @@
         "required": ["expectedVersion", "city", "address", "scheduledAt"],
         "additionalProperties": false
       },
+      "CorrectProbation": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Version the client last read; a different current version answers 409 STALE_STATE and nothing is saved."
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "description": "New Kyiv start date: earlier than the current one and not before the acceptance day of the offer."
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Required. Kept only in the purgeable side row of the event, never in audit."
+          }
+        },
+        "required": ["expectedVersion", "startDate", "comment"],
+        "additionalProperties": false
+      },
       "FailProbation": {
         "type": "object",
         "properties": {
@@ -667,6 +689,16 @@
             "type": ["string", "null"],
             "format": "date",
             "description": "Start date of the accepted offer."
+          },
+          "acceptedOn": {
+            "type": ["string", "null"],
+            "format": "date",
+            "description": "Kyiv day the offer was accepted: the earliest start date of a correction."
+          },
+          "plannedDays": {
+            "type": ["integer", "null"],
+            "exclusiveMinimum": 0,
+            "description": "Probation length of the accepted offer."
           },
           "probation": {
             "type": ["object", "null"],
@@ -737,6 +769,8 @@
         "required": [
           "applicationVersion",
           "plannedFirstDay",
+          "acceptedOn",
+          "plannedDays",
           "probation",
           "reason",
           "comment",
@@ -757,6 +791,23 @@
           }
         },
         "required": ["day", "length", "daysLeft", "phase"],
+        "additionalProperties": false
+      },
+      "UndoProbation": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Version the client last read; a different current version answers 409 STALE_STATE and nothing is saved."
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Required. Kept only in the purgeable side row of the event, never in audit."
+          }
+        },
+        "required": ["expectedVersion", "comment"],
         "additionalProperties": false
       },
       "RejectApplication": {
@@ -2947,7 +2998,50 @@
                   "window": { "type": "string", "enum": ["5S", "7D"] }
                 },
                 "required": ["from", "to"]
-              }
+              },
+              "comment": { "type": "string" }
+            },
+            "required": ["id", "occurredAt", "actor", "applicationId", "type"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "pattern": "^[1-9]\\d{0,18}$" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"],
+                "description": "`null` for the system."
+              },
+              "applicationId": { "type": ["string", "null"], "format": "uuid" },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "probation.started",
+                  "probation.passed",
+                  "probation.failed",
+                  "probation.corrected",
+                  "probation.reopened"
+                ]
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "startDate": { "type": "string", "format": "date" },
+                  "endDate": { "type": "string", "format": "date" },
+                  "previousStartDate": { "type": "string", "format": "date" },
+                  "previousEndDate": { "type": "string", "format": "date" },
+                  "early": { "type": "boolean" },
+                  "override": { "type": "boolean" }
+                }
+              },
+              "reason": { "type": "string" },
+              "comment": { "type": "string" }
             },
             "required": ["id", "occurredAt", "actor", "applicationId", "type"]
           },
@@ -5492,6 +5586,84 @@
               "vacancyTitle": { "type": "string" },
               "source": { "type": "string", "enum": ["SYSTEM"] },
               "at": { "type": "string", "format": "date-time" },
+              "kind": { "type": "string", "enum": ["PROBATION_FIRST_DAY"] },
+              "overdue": { "type": "boolean" }
+            },
+            "required": [
+              "applicationId",
+              "candidateId",
+              "candidateName",
+              "vacancyId",
+              "vacancyTitle",
+              "source",
+              "at",
+              "kind",
+              "overdue"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "applicationId": { "type": "string", "format": "uuid" },
+              "candidateId": { "type": "string", "format": "uuid" },
+              "candidateName": { "type": ["string", "null"] },
+              "vacancyId": { "type": "string", "format": "uuid" },
+              "vacancyTitle": { "type": "string" },
+              "source": { "type": "string", "enum": ["SYSTEM"] },
+              "at": { "type": "string", "format": "date-time" },
+              "kind": { "type": "string", "enum": ["PROBATION_OVERDUE"] },
+              "overdue": { "type": "boolean" }
+            },
+            "required": [
+              "applicationId",
+              "candidateId",
+              "candidateName",
+              "vacancyId",
+              "vacancyTitle",
+              "source",
+              "at",
+              "kind",
+              "overdue"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "applicationId": { "type": "string", "format": "uuid" },
+              "candidateId": { "type": "string", "format": "uuid" },
+              "candidateName": { "type": ["string", "null"] },
+              "vacancyId": { "type": "string", "format": "uuid" },
+              "vacancyTitle": { "type": "string" },
+              "source": { "type": "string", "enum": ["SYSTEM"] },
+              "at": { "type": "string", "format": "date-time" },
+              "kind": { "type": "string", "enum": ["PROBATION_ENDING"] },
+              "daysLeft": { "type": "integer", "minimum": 0, "maximum": 14 }
+            },
+            "required": [
+              "applicationId",
+              "candidateId",
+              "candidateName",
+              "vacancyId",
+              "vacancyTitle",
+              "source",
+              "at",
+              "kind",
+              "daysLeft"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "applicationId": { "type": "string", "format": "uuid" },
+              "candidateId": { "type": "string", "format": "uuid" },
+              "candidateName": { "type": ["string", "null"] },
+              "vacancyId": { "type": "string", "format": "uuid" },
+              "vacancyTitle": { "type": "string" },
+              "source": { "type": "string", "enum": ["SYSTEM"] },
+              "at": { "type": "string", "format": "date-time" },
               "kind": { "type": "string", "enum": ["REAPPOINT"] },
               "noShowBy": { "type": "string", "enum": ["CANDIDATE", "TL"] }
             },
@@ -7586,9 +7758,58 @@
                       "WITHDRAWN",
                       "PROBATION_FAILED"
                     ]
-                  }
+                  },
+                  "noShow": { "type": "boolean", "enum": [true] }
                 },
                 "required": ["from", "to"]
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "type", "candidate"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"]
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "probation.started",
+                  "probation.passed",
+                  "probation.failed",
+                  "probation.corrected",
+                  "probation.reopened"
+                ]
+              },
+              "candidate": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "applicationId": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" }
+                },
+                "required": ["id", "applicationId", "fullName"],
+                "description": "Null when the candidate is removed, merged away or not readable by the caller."
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "startDate": { "type": "string", "format": "date" },
+                  "endDate": { "type": "string", "format": "date" },
+                  "previousStartDate": { "type": "string", "format": "date" },
+                  "previousEndDate": { "type": "string", "format": "date" },
+                  "early": { "type": "boolean" },
+                  "override": { "type": "boolean" }
+                }
               }
             },
             "required": ["id", "occurredAt", "actor", "type", "candidate"]
@@ -13713,6 +13934,175 @@
         }
       }
     },
+    "/applications/{applicationId}/probation/correction": {
+      "post": {
+        "operationId": "correctProbation",
+        "summary": "Move the start date of a running probation earlier (PROB-05, D282). Admin with two-factor only (401 `MFA_REQUIRED` at aal1); the planned end moves with it, the term and the stage do not change; works at every vacancy status. 409 `PROBATION_EXTENSION_FORBIDDEN` for a later date; 400 `NOTHING_CHANGED`, `DATE_BEFORE_ACCEPTANCE` on `body.startDate`, `COMMENT_REQUIRED` on `body.comment`; 403 for every other role; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION` (not on probation), `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
+        "tags": ["Probation"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "applicationId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,64}$",
+              "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED."
+            },
+            "required": true,
+            "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CorrectProbation" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "candidateId": { "type": "string", "format": "uuid" },
+                    "vacancyId": { "type": "string", "format": "uuid" },
+                    "verticalId": { "type": "string", "format": "uuid" },
+                    "positionId": {
+                      "type": ["string", "null"],
+                      "format": "uuid"
+                    },
+                    "stage": {
+                      "type": "string",
+                      "enum": [
+                        "NEW",
+                        "IN_WORK",
+                        "SUBMITTED_TO_TL",
+                        "TL_INTERVIEW",
+                        "POLYGRAPH",
+                        "OFFER",
+                        "PROBATION",
+                        "PROBATION_PASSED",
+                        "REJECTED",
+                        "WITHDRAWN",
+                        "PROBATION_FAILED"
+                      ]
+                    },
+                    "ownerId": { "type": "string", "format": "uuid" },
+                    "sourcerId": { "type": "string", "format": "uuid" },
+                    "sourceType": {
+                      "type": "string",
+                      "enum": ["DIRECT", "POSITION", "ROUTED"]
+                    },
+                    "version": { "type": "integer", "exclusiveMinimum": 0 },
+                    "stageEnteredAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "createdAt": { "type": "string", "format": "date-time" }
+                  },
+                  "required": [
+                    "id",
+                    "candidateId",
+                    "vacancyId",
+                    "verticalId",
+                    "positionId",
+                    "stage",
+                    "ownerId",
+                    "sourcerId",
+                    "sourceType",
+                    "version",
+                    "stageEnteredAt",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/applications/{applicationId}/probation/fail": {
       "post": {
         "operationId": "failProbation",
@@ -14091,6 +14481,175 @@
           },
           "404": {
             "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/{applicationId}/probation/undo": {
+      "post": {
+        "operationId": "undoProbation",
+        "summary": "Undo a passed or failed probation; back to `PROBATION` with the same dates (PROB-05, D283). Admin with two-factor only (401 `MFA_REQUIRED` at aal1), within 7 Kyiv days of the close. Clears the closure and gives the current Team Lead of the vacancy; the vacancy status is not required. 400 `COMMENT_REQUIRED`; 403 for every other role; 404 for an application the caller cannot read (also a deleted candidate); 409 `STALE_STATE`, `INVALID_TRANSITION`, `UNDO_WINDOW_EXPIRED`, `ACTIVE_APPLICATION_IN_GROUP`, `VACANCY_HAS_NO_TEAM_LEAD`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
+        "tags": ["Probation"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "applicationId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,64}$",
+              "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED."
+            },
+            "required": true,
+            "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UndoProbation" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "candidateId": { "type": "string", "format": "uuid" },
+                    "vacancyId": { "type": "string", "format": "uuid" },
+                    "verticalId": { "type": "string", "format": "uuid" },
+                    "positionId": {
+                      "type": ["string", "null"],
+                      "format": "uuid"
+                    },
+                    "stage": {
+                      "type": "string",
+                      "enum": [
+                        "NEW",
+                        "IN_WORK",
+                        "SUBMITTED_TO_TL",
+                        "TL_INTERVIEW",
+                        "POLYGRAPH",
+                        "OFFER",
+                        "PROBATION",
+                        "PROBATION_PASSED",
+                        "REJECTED",
+                        "WITHDRAWN",
+                        "PROBATION_FAILED"
+                      ]
+                    },
+                    "ownerId": { "type": "string", "format": "uuid" },
+                    "sourcerId": { "type": "string", "format": "uuid" },
+                    "sourceType": {
+                      "type": "string",
+                      "enum": ["DIRECT", "POSITION", "ROUTED"]
+                    },
+                    "version": { "type": "integer", "exclusiveMinimum": 0 },
+                    "stageEnteredAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "createdAt": { "type": "string", "format": "date-time" }
+                  },
+                  "required": [
+                    "id",
+                    "candidateId",
+                    "vacancyId",
+                    "verticalId",
+                    "positionId",
+                    "stage",
+                    "ownerId",
+                    "sourcerId",
+                    "sourceType",
+                    "version",
+                    "stageEnteredAt",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }
@@ -27643,7 +28202,7 @@
     "/vacancies/{vacancyId}/status": {
       "put": {
         "operationId": "changeVacancyStatus",
-        "summary": "Pause, resume, cancel (with a reason) or reopen a published vacancy at the `expectedVersion` the caller last saw. Admin and Head Recruiter of the vertical may do all four; a Team Lead may pause, resume and cancel only the vacancy where they are the Team Lead and never reopen. A caller with none of these grants gets 403, an unreadable vacancy (another vertical, someone else’s draft, another Team Lead’s vacancy) is 404. 409 `VACANCY_STATUS_INVALID` when the action is not legal from the stored status (a cancelled vacancy never reopens, nothing sets FILLED by hand, a DRAFT has no status action); 409 `STALE_STATE` on a stale version. Repeating pause on a paused vacancy, resume or reopen on an open one writes nothing and answers 200; reopen of an open vacancy with a `headcount` is 409 `VACANCY_STATUS_INVALID`. The cancel reason is returned as `cancelReason` and is readable on the detail by everyone who reads the vacancy",
+        "summary": "Pause, resume, cancel (with a reason) or reopen a published vacancy at the `expectedVersion` the caller last saw. Admin and Head Recruiter of the vertical may do all four; a Team Lead may pause, resume and cancel only the vacancy where they are the Team Lead and never reopen. A caller with none of these grants gets 403, an unreadable vacancy (another vertical, someone else’s draft, another Team Lead’s vacancy) is 404. 409 `VACANCY_STATUS_INVALID` when the action is not legal from the stored status (a cancelled vacancy never reopens, nothing sets FILLED by hand, a DRAFT has no status action); 409 `VACANCY_PLACES_TAKEN` on reopen when the people on and past probation are not fewer than the new or current `headcount`; 409 `STALE_STATE` on a stale version. Repeating pause on a paused vacancy, resume or reopen on an open one writes nothing and answers 200; reopen of an open vacancy with a `headcount` is 409 `VACANCY_STATUS_INVALID`. The cancel reason is returned as `cancelReason` and is readable on the detail by everyone who reads the vacancy",
         "tags": ["Vacancies"],
         "parameters": [
           {

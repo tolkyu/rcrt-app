@@ -70,6 +70,7 @@ export type TeamFailure =
   | 'teamLeadChangeBlocked'
   | 'teamLeadRemoveBlocked'
   | 'statusInvalid'
+  | 'placesTaken'
   | 'invalid'
   | 'forbidden'
   | 'gone'
@@ -89,6 +90,7 @@ export function classifyTeamFailure(error: unknown): TeamFailure {
     if (error.code === 'TEAM_LEAD_REMOVE_BLOCKED')
       return 'teamLeadRemoveBlocked';
     if (error.code === 'VACANCY_STATUS_INVALID') return 'statusInvalid';
+    if (error.code === 'VACANCY_PLACES_TAKEN') return 'placesTaken';
     return 'failed';
   }
   if (error.status === 400)

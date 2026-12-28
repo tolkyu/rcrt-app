@@ -22,6 +22,7 @@ import {
   HISTORY_FILTERS,
   OFFER_HISTORY_TYPES,
   POLYGRAPH_HISTORY_TYPES,
+  PROBATION_HISTORY_TYPES,
   SHOWN_RESCHEDULE_OUTCOMES,
 } from '../candidate-history';
 import {
@@ -29,6 +30,7 @@ import {
   CANDIDATE_SOURCE_CHANNELS,
 } from '../candidate-options';
 import { uuid } from './uuid';
+import { probationFactsSchema } from './probation-history';
 import { probationProgressSchema } from './probation-progress';
 import { offerStateSchema } from './offer-state';
 import { polygraphStepperSchema, polygraphReadSchema } from './polygraph-read';
@@ -420,6 +422,14 @@ export const candidateHistoryEventSchema = z
           window: z.enum(UNDO_WINDOWS).optional(),
         })
         .optional(),
+      comment: z.string().optional(),
+    }),
+    z.object({
+      ...eventBase,
+      type: z.enum(PROBATION_HISTORY_TYPES),
+      data: probationFactsSchema.optional(),
+      reason: z.string().optional(),
+      comment: z.string().optional(),
     }),
     z.object({
       ...eventBase,

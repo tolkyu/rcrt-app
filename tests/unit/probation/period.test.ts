@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fixedClock } from '../../../server/domain/clock';
-import { fillsVacancy } from '../../../server/domain/probation/fill';
+import { fillsVacancy } from '../../../server/domain/vacancy-status/transitions';
 import {
   failOutcome,
   ownPassFrom,
@@ -105,6 +105,10 @@ describe('automatic fill [VAC-02, D285]', () => {
     ['FILLED', 2, false],
     ['CANCELLED', 2, false],
   ] as const)('%s with %i of 2 taken', (status, taken, expected) => {
-    expect(fillsVacancy({ status, headcount: 2 }, taken)).toBe(expected);
+    expect(
+      fillsVacancy({ status, headcount: 2 }, [
+        { stage: 'PROBATION', count: taken },
+      ]),
+    ).toBe(expected);
   });
 });

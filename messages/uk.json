@@ -187,8 +187,14 @@
         "OFFER_CREATE": "Створіть офер",
         "OFFER_SEND": "Надішліть офер",
         "OFFER_ANSWER": "Внесіть відповідь на офер",
-        "OFFER_RENEW": "Нова версія оферу або відмова"
+        "OFFER_RENEW": "Нова версія оферу або відмова",
+        "PROBATION_FIRST_DAY": "Підтвердіть перший робочий день",
+        "PROBATION_ENDING": "Випробування закінчується",
+        "PROBATION_OVERDUE": "Завершіть випробування"
       },
+      "probationPlanned": "Планований перший день: {date}",
+      "probationDaysLeft": "Залишилось {n} дн.",
+      "probationLastDay": "Останній день",
       "silentNamed": "Тімлід {name} не відповів",
       "recorded": "{outcome, select, ACCEPTED {Прийнято} other {Відхилено}} · {actor}",
       "recordedAnonymous": "{outcome, select, ACCEPTED {Прийнято} other {Відхилено}}",
@@ -199,7 +205,8 @@
         "TL_RECORDED": "{date}",
         "START_SCREENING": "З {date}",
         "HAND_OVER": "Скринінг {date}",
-        "TL_SILENT": "З {date}"
+        "TL_SILENT": "З {date}",
+        "PROBATION_ENDING": "Випробування до {date}"
       },
       "decide": {
         "accept": "Прийняти",
@@ -380,7 +387,8 @@
       "VACANCY_ALREADY_ASSIGNED": "Цю вакансію вже взяв у роботу інший рекрутер.",
       "VACANCY_CLOSED": "Вакансію вже закрито — команду не змінюють.",
       "TEAM_LEAD_ALREADY_SET": "Тімліда вже призначено. Ми оновили картку.",
-      "VACANCY_STATUS_INVALID": "Цю дію вже не можна виконати для поточного статусу вакансії. Ми оновили картку."
+      "VACANCY_STATUS_INVALID": "Цю дію вже не можна виконати для поточного статусу вакансії. Ми оновили картку.",
+      "VACANCY_PLACES_TAKEN": "Усі місця зайняті. Щоб відкрити вакансію, збільште кількість місць."
     },
     "stepUp": {
       "reason": "Підтвердьте вхід кодом 2FA, щоб змінювати вакансію.",
@@ -910,6 +918,7 @@
         "unknown": "Інше поле"
       },
       "events": {
+        "filled": "Вакансію заповнено",
         "created": "Вакансію створено",
         "updated": "Змінено: {fields}",
         "updatedBare": "Вакансію змінено",
@@ -2551,7 +2560,22 @@
         "CV": "Резюме",
         "OTHER": "Інший файл"
       },
+      "probation": {
+        "start": "Початок: {date}",
+        "end": "Кінець: {date}",
+        "change": "{old} → {new}",
+        "reason": "Причина: {reason}",
+        "comment": "Коментар: {comment}"
+      },
       "events": {
+        "probationStarted": "Перший робочий день підтверджено",
+        "probationPassed": "Випробування пройдено",
+        "probationPassedEarly": "Випробування пройдено достроково",
+        "probationOverride": "Достроково з винятком",
+        "probationFailed": "Випробувальний термін не пройдено",
+        "probationCorrected": "Дату початку виправлено",
+        "probationReopened": "Завершення випробування скасовано",
+        "firstDayNoShow": "Не вийшов на роботу",
         "applicationCreated": "Створено кандидатуру",
         "applicationCreatedDIRECT": "Кандидатуру створено напряму",
         "applicationCreatedPOSITION": "Кандидатуру створено з позиції",
@@ -2686,7 +2710,6 @@
       },
       "roleAtCompany": "{title} · {company}",
       "applicationLine": "{number} · {title}",
-      "probation": "Випробувальний · {count} дн. залишилось",
       "inactive": "(неактивний)",
       "moreTags": "+{count}",
       "emptyValue": "—",
@@ -3071,7 +3094,10 @@
         "screening": "Скринінг {at, date, ::dd.MM, HH:mm}",
         "inStageDays": "{days} дн.",
         "justNow": "щойно",
-        "owner": "Відповідальний: {name}"
+        "owner": "Відповідальний: {name}",
+        "probation": "Випробування · {n} дн.",
+        "probationLastDay": "Випробування · останній день",
+        "probationOverdue": "Випробування · термін минув"
       },
       "menu": {
         "trigger": "Перемістити до…",
@@ -4126,6 +4152,46 @@
         "EXPIRED": "Термін минув",
         "SUPERSEDED": "Немає оферу"
       }
+    },
+    "probation": {
+      "actions": {
+        "confirmFirstDay": "Перший робочий день відбувся",
+        "noShow": "Не вийшов на роботу",
+        "pass": "Підтвердити проходження",
+        "passEarly": "Завершити достроково",
+        "passOverride": "Завершити з винятком",
+        "fail": "Не пройдено",
+        "correct": "Виправити дату початку",
+        "undo": "Скасувати завершення"
+      },
+      "fields": {
+        "firstDay": "Дата першого робочого дня",
+        "start": "Початок",
+        "end": "Кінець",
+        "reason": "Причина"
+      },
+      "states": {
+        "passed": "Випробування пройдено",
+        "passedEarly": "Випробування пройдено достроково",
+        "failed": "Випробувальний термін не пройдено"
+      },
+      "errors": {
+        "dateInFuture": "Дата не може бути в майбутньому.",
+        "ended": "«Не пройдено» можна внести лише до {date} включно. Зверніться до адміністратора.",
+        "onlyEarlier": "Дату можна змінити лише на ранішу.",
+        "undoExpired": "Минуло більше 7 днів. Скасувати завершення не можна.",
+        "undoInGroup": "Кандидат уже має активну кандидатуру на цю посаду. Скасувати завершення не можна."
+      },
+      "daysLeft": "Залишилось {n} дн.",
+      "lastDay": "Останній день",
+      "overdue": "Термін минув, чекає підтвердження",
+      "plannedFirstDay": "Планований перший день: {date}",
+      "until": "Випробування до {date}",
+      "noShowConsequence": "Кандидатуру буде закрито з причиною «Не вийшов на роботу».",
+      "placesTaken": "Усі місця вакансії вже зайняті.",
+      "loadError": "Не вдалося завантажити випробування.",
+      "availableFrom": "Доступно з {date}.",
+      "passConsequence": "Випробування буде завершено."
     }
   },
   "candidateMessage": {

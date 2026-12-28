@@ -48,6 +48,7 @@ const boardDomTests = [
   'tests/unit/board/polygraph-cancellation.test.ts',
   'tests/unit/board/polygraph-cancellation-chunk.test.ts',
   'tests/unit/board/board-view-cancellation.test.ts',
+  'tests/unit/board/board-first-day.test.ts',
 ];
 
 const calendarDomTests = [

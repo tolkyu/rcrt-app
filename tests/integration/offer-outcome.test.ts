@@ -236,7 +236,7 @@ describe('accept [D182, D270]', () => {
     ]);
   });
 
-  it('stores the confirmed date, takes a place and clears the tasks', async () => {
+  it('stores the confirmed date, takes a place and requests the first day', async () => {
     const id = await w.seed('SENT');
     const before = await w.committedCount();
     await accept('hr', id, { date: '2026-11-16' });
@@ -244,8 +244,8 @@ describe('accept [D182, D270]', () => {
       { confirmedStartDate: '2026-11-16' },
     ]);
     expect(await w.committedCount()).toBe(before + 1);
-    expect(await w.tasksOf('headHr')).toEqual([]);
-    expect(await w.tasksOf('hr')).toEqual([]);
+    expect(await w.tasksOf('headHr')).toEqual(['PROBATION_FIRST_DAY']);
+    expect(await w.tasksOf('hr')).toEqual(['PROBATION_FIRST_DAY']);
   });
 
   it('refuses a date before the letter date', async () => {

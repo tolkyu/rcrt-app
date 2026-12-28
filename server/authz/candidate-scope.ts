@@ -50,6 +50,10 @@ const applicationRule = {
 };
 
 const inCandidateVertical = sql`${application.verticalId} = (select cv.vertical_id from ${candidate} cv where cv.id = ${application.candidateId})`;
+const inJoinedCandidateVertical = eq(
+  application.verticalId,
+  candidate.verticalId,
+);
 
 const applicationScopeWhen = (reach: SQL) =>
   ({
@@ -77,24 +81,33 @@ const applicationScopeWhen = (reach: SQL) =>
   }) satisfies ScopeAdapter<'application'>;
 
 const applicationScope = applicationScopeWhen(inCandidateVertical);
+const applicationCandidateRowScope = applicationScopeWhen(
+  inJoinedCandidateVertical,
+);
 
 const vacancyApplicationScope = applicationScopeWhen(
   sql`(${inCandidateVertical} or ${application.closedAt} is not null)`,
 );
 
 const vacancyApplicationRowScope = applicationScopeWhen(
-  sql`(${application.verticalId} = ${candidate.verticalId} or ${application.closedAt} is not null)`,
+  sql`(${inJoinedCandidateVertical} or ${application.closedAt} is not null)`,
 );
 
-const applicationWriteScope = {
-  ...applicationScope,
-  OWN: (args) =>
-    and(
-      inArray(application.verticalId, verticalsOf(args)),
-      inCandidateVertical,
-      eq(application.ownerId, args.me),
-    )!,
-} satisfies ScopeAdapter<'application'>;
+const applicationWriteScopeWhen = (reach: SQL) =>
+  ({
+    ...applicationScopeWhen(reach),
+    OWN: (args) =>
+      and(
+        inArray(application.verticalId, verticalsOf(args)),
+        reach,
+        eq(application.ownerId, args.me),
+      )!,
+  }) satisfies ScopeAdapter<'application'>;
+
+const applicationWriteScope = applicationWriteScopeWhen(inCandidateVertical);
+const applicationCandidateRowWriteScope = applicationWriteScopeWhen(
+  inJoinedCandidateVertical,
+);
 
 type ApplicationReach = (verticalId: string, rule: SQL) => SQL;
 
@@ -259,6 +272,13 @@ export function applicationReadWhere(ctx: AuthContext): SQL {
   )!;
 }
 
+export function applicationCandidateRowReadWhere(ctx: AuthContext): SQL {
+  return and(
+    isNull(application.deletedAt),
+    scopeWhere(ctx, 'application.read', applicationCandidateRowScope),
+  )!;
+}
+
 export function vacancyApplicationReadWhere(ctx: AuthContext): SQL {
   return and(
     isNull(application.deletedAt),
@@ -348,6 +368,13 @@ export function applicationWriteWhere(
   permission: ApplicationWritePermission,
 ): SQL {
   return scopeWhere(ctx, permission, applicationWriteScope);
+}
+
+export function applicationCandidateRowWriteWhere(
+  ctx: AuthContext,
+  permission: ApplicationWritePermission,
+): SQL {
+  return scopeWhere(ctx, permission, applicationCandidateRowWriteScope);
 }
 
 export function polygraphFileReadWhere(ctx: AuthContext): SQL {
@@ -705,6 +732,7 @@ export function candidateEventReadWhere(
         notLike(entityEvent.type, 'application.%'),
         notLike(entityEvent.type, 'interview.%'),
         notLike(entityEvent.type, 'comment.%'),
+        notLike(entityEvent.type, 'probation.%'),
         seesAllVerticals(ctx)
           ? undefined
           : eq(entityEvent.verticalId, visible.verticalId),

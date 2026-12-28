@@ -27,6 +27,7 @@ import type {
   BoardStage,
 } from '@/lib/schemas/application-board';
 import type { ApplicationDetail } from '@/lib/schemas/candidate-card';
+import type { ProbationView } from '@/lib/schemas/probation';
 import { toast } from '@/lib/toast';
 import { moveBackTarget } from '@/server/domain/pipeline/transitions';
 import { focusBoardCard } from './board-focus';
@@ -57,6 +58,8 @@ function targetOf({ kind, card }: BoardOpening): BoardStage | undefined {
       return 'TL_INTERVIEW';
     case 'pass':
       return 'POLYGRAPH';
+    case 'confirmFirstDay':
+      return 'PROBATION';
     case 'moveBack': {
       const target = moveBackTarget(card.stage);
       return target && isBoardStage(target) ? target : undefined;
@@ -86,6 +89,7 @@ interface Active {
   readonly token: number;
   readonly cancellation: CancellationTicket | undefined;
   readonly initialReason: string | undefined;
+  readonly probation: ProbationView | undefined;
 }
 
 export interface BoardGhost extends ColumnGhost {
@@ -143,7 +147,7 @@ export function useBoardActions(
         wanted: () => alive.current && wanted(),
       });
       if (!read) return false;
-      const { detail, initialReason } = read;
+      const { detail, initialReason, probation } = read;
       client.removeQueries({
         queryKey: queryKeys.candidate(detail.candidateId),
         type: 'inactive',
@@ -154,6 +158,7 @@ export function useBoardActions(
         opening,
         detail,
         initialReason,
+        probation,
         token: counter.current,
         cancellation: readCancellation(opening, detail),
       });
@@ -264,6 +269,7 @@ export function useBoardActions(
           kind={opening.kind}
           detail={detail}
           initialReason={active.initialReason}
+          probation={active.probation}
           name={opening.card.candidate.fullName ?? tCard('unnamed')}
           capture={() => {
             submitted.current = active.token;

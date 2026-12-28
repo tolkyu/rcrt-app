@@ -8,10 +8,12 @@ import {
   cardCloseKinds,
   cardDecisions,
   cardInterviewButtons,
+  canConfirmFirstDay,
   cardMenuPlan,
   cardMoves,
   daysInStage,
   dropVerdict,
+  movableCard,
   findBoardCard,
   formatBoardVacancyNumber,
   moveCardInBoard,
@@ -20,6 +22,9 @@ import {
   resolveBoardVertical,
   visibleBoardStages,
 } from '@/lib/application-board';
+import type { ApplicationState } from '@/server/domain/pipeline/machine';
+import { PIPELINE_TRANSITIONS } from '@/server/domain/pipeline/transitions';
+import { releasedActions } from '@/server/services/shared/pipeline-release';
 import { BOARD_STAGES } from '@/lib/application-board';
 import type { Me } from '@/lib/schemas/me';
 import type {
@@ -580,4 +585,116 @@ describe('interview moves [PIPE-08, RESCH-01]', () => {
       interview: null,
     });
   });
+});
+
+describe('a card on probation [PROB-05]', () => {
+  const onProbation = {
+    id: ID,
+    stage: 'PROBATION',
+    tlDecision: null,
+    interview: null,
+    blocked: [],
+    actions: [],
+  } as unknown as BoardCard;
+
+  it('has no drop target and no menu', () => {
+    for (const stage of BOARD_STAGES)
+      expect(dropVerdict(onProbation, stage).allowed).toBe(false);
+    expect(cardMoves(onProbation)).toEqual([]);
+    expect(cardMenuPlan(onProbation)).toEqual({
+      targets: [],
+      closes: [],
+      usable: false,
+    });
+  });
+
+  it('gets no board action from the machine, whatever the grants', () => {
+    const state: ApplicationState = {
+      stage: 'PROBATION',
+      version: 1,
+      vacancyStatus: 'OPEN',
+      teamLeadId: ID,
+      vacancyTeamLeadId: ID,
+      tlDecision: null,
+      meetUrl: null,
+      interview: null,
+      undo: null,
+      systemRejection: false,
+      activeInGroup: false,
+      vacancyDeleted: false,
+    };
+    const permissions = new Set(
+      Object.values(PIPELINE_TRANSITIONS).flatMap((transition) => [
+        transition.permission,
+        ...('permissionFrom' in transition
+          ? Object.values(transition.permissionFrom)
+          : []),
+      ]),
+    );
+    expect(
+      releasedActions(state, {
+        actorId: ID,
+        permissions,
+        clock: { now: () => new Date('2026-12-28T09:00:00.000Z') },
+        undoPolicy: { deciderGraceMs: 2000, headRecruiterDays: 7 },
+        canUndoClose: false,
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe('first day from the board [PROB-01]', () => {
+  const accepted = card({
+    stage: 'OFFER',
+    offerState: { state: 'ACCEPTED' },
+  });
+  const move = { kind: 'confirmFirstDay', to: 'PROBATION' };
+
+  it('allows an accepted offer to move to probation by drag and menu', () => {
+    expect(dropVerdict(accepted, 'PROBATION', new Date(), true)).toEqual({
+      allowed: true,
+      move,
+    });
+    expect(movableCard(accepted, true)).toBe(true);
+    expect(cardMenuPlan(accepted, true).targets).toContainEqual({
+      stage: 'PROBATION',
+      move,
+    });
+  });
+
+  it.each([
+    ['no grant', accepted, false],
+    ['offer not accepted', card({ stage: 'OFFER' }), true],
+    ['other stage', card({ stage: 'POLYGRAPH' }), true],
+  ])('keeps the refusal for %s', (_, value, confirms) => {
+    expect(dropVerdict(value, 'PROBATION', new Date(), confirms)).toEqual(
+      dropVerdict(value, 'PROBATION'),
+    );
+    expect(movableCard(value, confirms)).toBe(movableCard(value));
+    expect(cardMenuPlan(value, confirms)).toEqual(cardMenuPlan(value));
+  });
+
+  it.each([
+    [['v1'], 'application.move.probation', true],
+    [null, 'application.move.probation', true],
+    [['v2'], 'application.move.probation', false],
+    [['v1'], 'application.read', false],
+  ] as const)(
+    'reads the right from grants %j %s',
+    (ids, permission, expected) => {
+      expect(
+        canConfirmFirstDay(
+          [
+            {
+              permission,
+              scope: ids ? 'VERTICAL' : 'GLOBAL',
+              stage: null,
+              verticalIds: ids && [...ids],
+            },
+          ],
+          'v1',
+        ),
+      ).toBe(expected);
+    },
+  );
 });

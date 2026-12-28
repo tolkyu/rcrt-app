@@ -322,6 +322,33 @@ async function history(ctx: RequestContext, vacancyId = world.v.assignedOpen) {
   return items;
 }
 
+it('keeps the recipients of a status change on the server', async () => {
+  const vacancyId = await world.addVacancy();
+  await event(
+    {
+      type: 'vacancy.status_changed',
+      payload: {
+        v: 1,
+        from: 'OPEN',
+        to: 'FILLED',
+        recipientUserIds: [world.users.recA],
+      },
+    },
+    undefined,
+    vacancyId,
+  );
+  const { items } = await listVacancyHistoryPage(
+    context('head'),
+    vacancyId,
+    {},
+  );
+  expect(items.map((item) => 'data' in item && item.data)).toContainEqual({
+    from: 'OPEN',
+    to: 'FILLED',
+  });
+  expect(JSON.stringify(items)).not.toContain('recipientUserIds');
+});
+
 describe('Team Lead changes remain one vacancy history row [D189]', () => {
   it.each([false, true])(
     'resolves old and new names with removal=%s',

@@ -33,6 +33,7 @@ import {
   type VacancyLock,
 } from '../repositories/vacancy';
 import { assertLockedPositionUsable } from './position';
+import { fillIfFull } from './shared/vacancy-fill';
 import { consumeVacancyWriteLimit, lockAuthors, readVacancy } from './vacancy';
 
 function historyValues(row: VacancyLock) {
@@ -185,6 +186,9 @@ export async function updatePublishedVacancy(
         { verticalId: row.verticalId },
         'updated',
       );
+      const at = { ...fresh, clock: { now: () => updatedAt } };
+      if ('headcount' in changes && (await fillIfFull(tx, at, id)))
+        version += 1;
     }
     await readVacancy(fresh, tx, id);
     return { id, version, updatedAt: updatedAt.toISOString() };

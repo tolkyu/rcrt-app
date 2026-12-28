@@ -2,6 +2,7 @@ import {
   AlarmClock,
   ArrowRightLeft,
   AtSign,
+  CalendarCheck,
   CalendarClock,
   CalendarPlus,
   CalendarX,
@@ -12,6 +13,7 @@ import {
   Clock,
   FilePlus,
   FileX,
+  Hourglass,
   MailCheck,
   Phone,
   Send,
@@ -37,6 +39,7 @@ const TINT = {
   interview: 'bg-stage-interview-bg text-stage-interview-fg',
   polygraph: 'bg-stage-polygraph-bg text-stage-polygraph-fg',
   offer: 'bg-stage-offer-bg text-stage-offer-fg',
+  probation: 'bg-stage-probation-bg text-stage-probation-fg',
 } as const;
 
 const POLYGRAPH_ICON = {
@@ -66,6 +69,12 @@ const INTERVIEW_ICON = {
   REPEAT_RESCHEDULE: AlarmClock,
 } as const;
 
+const PROBATION_ICON = {
+  PROBATION_FIRST_DAY: CalendarCheck,
+  PROBATION_ENDING: Hourglass,
+  PROBATION_OVERDUE: AlarmClock,
+} as const;
+
 const DECISIONS: Partial<Record<TaskItem['kind'], readonly DecisionKind[]>> = {
   TL_DECISION: ['decline', 'accept'],
   ENTER_RESULT: ['notPass', 'pass'],
@@ -87,6 +96,7 @@ const DATED_KINDS = [
   'START_SCREENING',
   'HAND_OVER',
   'TL_SILENT',
+  'PROBATION_ENDING',
 ] as const;
 const isDated = (
   kind: TaskItem['kind'],
@@ -129,6 +139,10 @@ function look(item: TaskItem): { icon: LucideIcon; tint: string } {
     case 'OFFER_ANSWER':
     case 'OFFER_RENEW':
       return { icon: OFFER_ICON[item.kind], tint: TINT.offer };
+    case 'PROBATION_FIRST_DAY':
+    case 'PROBATION_ENDING':
+    case 'PROBATION_OVERDUE':
+      return { icon: PROBATION_ICON[item.kind], tint: TINT.probation };
     case 'POLYGRAPH_ASSIGN':
     case 'POLYGRAPH_SCHEDULE':
     case 'POLYGRAPH_UPLOAD':
@@ -193,6 +207,18 @@ export function MyTaskRow({
           : null;
       case 'HAND_OVER':
         return item.meetMissing ? t('noMeet') : null;
+      case 'PROBATION_FIRST_DAY':
+        return t('probationPlanned', {
+          date: format.dateTime(new Date(item.at), DATE_ONLY),
+        });
+      case 'PROBATION_ENDING':
+        return item.daysLeft === 0
+          ? t('probationLastDay')
+          : t('probationDaysLeft', { n: item.daysLeft });
+      case 'PROBATION_OVERDUE':
+        return t('date.PROBATION_ENDING', {
+          date: format.dateTime(new Date(item.at), DATE_ONLY),
+        });
       case 'ANSWER_RESCHEDULE':
       case 'MARK_ATTENDANCE':
       case 'ENTER_RESULT':

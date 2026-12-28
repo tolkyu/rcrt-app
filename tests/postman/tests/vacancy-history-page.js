@@ -5,8 +5,10 @@ pm.test('a bounded contact-free history page', () => {
   const times = page.items.map((item) => item.occurredAt);
   pm.expect(times).to.deep.equal([...times].sort().reverse());
   for (const item of page.items) {
-    pm.expect(item.type).to.match(/^(vacancy|application)\.[a-z_]+$/);
-    const isApplication = item.type.startsWith('application.');
+    pm.expect(item.type).to.match(
+      /^(?:(?:vacancy|application)\.[a-z_]+|probation\.(?:started|passed|failed|corrected|reopened))$/,
+    );
+    const isApplication = !item.type.startsWith('vacancy.');
     pm.expect('candidate' in item).to.equal(isApplication);
     if (isApplication && item.candidate !== null) {
       pm.expect(Object.keys(item.candidate).sort()).to.deep.equal([

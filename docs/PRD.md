@@ -682,6 +682,7 @@ Side states: `CANCELLED` (trigger never reached, e.g. probation failed before tr
 | D291 | Part 3.6: correction and undo texts (Q-272) | **Approved by owner 2026-12-28 («все за реками, тексти ок»).** History: «Дату початку виправлено», «Завершення випробування скасовано». Refusals: «Минуло більше 7 днів. Скасувати завершення не можна.», «Кандидат уже має активну кандидатуру на цю посаду. Скасувати завершення не можна.» |
 | D292 | Part 3.6: labels in «Журнал дій» (Q-273) | **Approved by owner 2026-12-28 («все за реками, тексти ок»).** «Випробування розпочато», «Випробування пройдено», «Випробувальний термін не пройдено», «Дату початку виправлено», «Завершення випробування скасовано». |
 | D293 | Part 3.6: Team Lead texts (Q-274) | **Approved by owner 2026-12-28 («все за реками, тексти ок»).** Four texts (Team Lead change: consequence and note; deactivation; role removal) now name people on probation; the words are in `messages/uk.json`. |
+| D294 | Part 3.6: board chip on the last day | **Approved by owner 2026-12-28.** The board card shows «Випробування · останній день» instead of «Випробування · 0 дн.». |
 
 ---
 

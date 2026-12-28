@@ -1,8 +1,7 @@
+import type { APPLICATION_STAGES } from '../../../lib/candidate-options';
 import type { VACANCY_STATUSES } from '../../../lib/vacancy-filters';
 
 export type VacancyStatus = (typeof VACANCY_STATUSES)[number];
-
-/** Menu order; the Phase 4 FILLED trigger adds a system-only action here, never a manual one (D130). */
 export const VACANCY_STATUS_ACTIONS = [
   'HOLD',
   'RESUME',
@@ -16,11 +15,8 @@ export interface VacancyTransition {
   readonly to: VacancyStatus;
   readonly permission:
     'vacancy.hold' | 'vacancy.resume' | 'vacancy.cancel' | 'vacancy.reopen';
-  /** Statuses where repeating the action is a no-op answer, not a conflict. */
   readonly repeatOn: readonly VacancyStatus[];
 }
-
-/** DRAFT is author-only and CANCELLED is final (D130-4), so neither is ever a `from`; CANCEL on CANCELLED is a conflict, not a repeat. */
 export const VACANCY_TRANSITIONS: Readonly<
   Record<VacancyStatusAction, VacancyTransition>
 > = {
@@ -49,8 +45,6 @@ export const VACANCY_TRANSITIONS: Readonly<
     repeatOn: ['OPEN'],
   },
 };
-
-/** Target status when the action is legal from `status`, else null. */
 export function transitionTarget(
   status: VacancyStatus,
   action: VacancyStatusAction,
@@ -58,17 +52,39 @@ export function transitionTarget(
   const transition = VACANCY_TRANSITIONS[action];
   return transition.from.includes(status) ? transition.to : null;
 }
-
-/** Actions legal from `status`, in menu order; the authz layer then filters by actor. */
 export const actionsFrom = (
   status: VacancyStatus,
 ): readonly VacancyStatusAction[] =>
   VACANCY_STATUS_ACTIONS.filter(
     (action) => transitionTarget(status, action) !== null,
   );
-
-/** Idempotent repeat: HOLD on ON_HOLD, RESUME on OPEN, REOPEN on OPEN. */
 export const isRepeat = (
   status: VacancyStatus,
   action: VacancyStatusAction,
 ): boolean => VACANCY_TRANSITIONS[action].repeatOn.includes(status);
+
+const FILLABLE_STATUSES: readonly VacancyStatus[] = ['OPEN', 'ON_HOLD'];
+const PLACE_STAGES: readonly (typeof APPLICATION_STAGES)[number][] = [
+  'PROBATION',
+  'PROBATION_PASSED',
+];
+
+type StageCounters = readonly {
+  readonly stage: (typeof APPLICATION_STAGES)[number];
+  readonly count: number;
+}[];
+
+export const allPlacesTaken = (
+  headcount: number,
+  counters: StageCounters,
+): boolean =>
+  counters
+    .filter(({ stage }) => PLACE_STAGES.includes(stage))
+    .reduce((taken, { count }) => taken + count, 0) >= headcount;
+
+export const fillsVacancy = (
+  vacancy: { readonly status: VacancyStatus; readonly headcount: number },
+  counters: StageCounters,
+): boolean =>
+  FILLABLE_STATUSES.includes(vacancy.status) &&
+  allPlacesTaken(vacancy.headcount, counters);

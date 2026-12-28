@@ -5,6 +5,7 @@ import { getMessages } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { AppProviders } from '@/components/providers/app-providers';
 import { AppShell } from '@/components/shell/app-shell';
+import { appClientMessages } from '@/lib/app-client-messages';
 import { visibleNavItems } from '@/lib/nav';
 import { PREFERENCE_COOKIES } from '@/lib/preference-cookie';
 import { queryKeys } from '@/lib/query-keys';
@@ -14,19 +15,6 @@ import { getQueryClient } from '@/server/query/query-client';
 import { getMe } from '@/server/services/me';
 import { requireSession } from './_lib/session';
 import { getVisibleVerticals } from './_lib/verticals';
-
-const CLIENT_NAMESPACES = [
-  'common',
-  'shell',
-  'nav',
-  'theme',
-  'states',
-  'dashboard',
-  'profile',
-  'settings',
-  'vacancies',
-  'form',
-] as const;
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const ctx = await requireSession();
@@ -45,29 +33,12 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     queryClient.setQueryData(queryKeys.verticals(), { items: verticals });
   const grantIds = new Set(ctx.auth.grants.keys());
   const navIds = visibleNavItems(grantIds).map((item) => item.id);
-  const clientMessages = {
-    ...Object.fromEntries(
-      CLIENT_NAMESPACES.map((namespace) => [namespace, messages[namespace]]),
-    ),
-    candidates: { stages: messages.candidates?.stages },
-    applications: {
-      owner: messages.applications?.owner,
-      routing: messages.applications?.routing,
-      pipeline: {
-        interview: {
-          noShowCandidate:
-            messages.applications?.pipeline?.interview?.noShowCandidate,
-          noShowTl: messages.applications?.pipeline?.interview?.noShowTl,
-        },
-      },
-    },
-  };
 
   return (
     <NextIntlClientProvider
       locale="uk"
       timeZone="Europe/Kyiv"
-      messages={clientMessages}
+      messages={appClientMessages(messages)}
     >
       <AppProviders
         key={`${ctx.auth.userId}:${ctx.identity.sessionId}`}

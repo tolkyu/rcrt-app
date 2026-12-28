@@ -6,6 +6,11 @@ import messages from '@/messages/uk.json';
 
 const translators = {
   t: createTranslator({ locale: 'uk', messages, namespace: 'vacancies' }),
+  candidates: createTranslator({
+    locale: 'uk',
+    namespace: 'candidates',
+    messages,
+  }),
   stages: createTranslator({
     locale: 'uk',
     messages,
@@ -55,7 +60,7 @@ describe('vacancy history sentences [STORY-VAC-04-5, HIST-01, D137]', () => {
     ],
     [
       { type: 'vacancy.status_changed', data: { from: 'OPEN', to: 'FILLED' } },
-      'Статус змінено: Відкрита → Заповнена',
+      'Вакансію заповнено',
     ],
     [{ type: 'vacancy.status_changed' }, 'Статус вакансії змінено'],
     [

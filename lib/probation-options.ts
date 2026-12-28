@@ -8,3 +8,4 @@ export const PROBATION_ACTIONS = [
   'correct',
   'undo',
 ] as const;
+export const PROBATION_WARN_DAYS_LEFT = 14;
