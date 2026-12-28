@@ -6,7 +6,7 @@
 - Wave 1 in work on branches `tolkyu/p35-*`: E0 (write shell), A0 (schema), D0 (domain), K0 (events, authz), P0 (PDF renderer).
 - Owner approved the UI texts and audit labels (D276).
 - B8b and the audit labels of part 3.5 are built: task «Офер прийнято: перевірте іншу кандидатуру», audit group «Офер».
-- Waits for the owner: letter text, company name value, logo, signature title value.
+- Letter inputs are complete (D277): short letter text, signature title «Керівник HR», no company name, no logo. A2 puts the text into the product.
 - Open in docs: `architecture.md`, ADR-004, ADR-005 (ADR-029 §18).
 
 ## 2026-12-28 — Closing: comments (3.1b), routing (3.3), polygraph (3.4)

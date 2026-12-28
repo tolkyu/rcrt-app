@@ -1012,7 +1012,7 @@ NN = NOT NULL. Defaults left blank = none.
 | id                     | uuid    | NN   | gen_random_uuid() |                                                                     |
 | name                   | text    | NN   |                   |                                                                     |
 | body                   | jsonb   | NN   |                   | restricted rich-text document with `{{…}}` merge tokens (OFFER-02)  |
-| company_name           | text    | NN   |                   | «Назва компанії» (D275)                                             |
+| company_name           | text    | NN   |                   | «Назва компанії», optional, may be empty (D275, D277)               |
 | signer_title           | text    | NN   |                   | «Посада в підписі» (D275)                                           |
 | version                | int     | NN   | 1                 | +1 per edit; each offer keeps its rendered PDF, so no history table |
 | is_active              | boolean | NN   | true              |                                                                     |
