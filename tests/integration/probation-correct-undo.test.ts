@@ -166,7 +166,8 @@ const setHeadcountToTaken = (extra: number) =>
     where id = ${w.app.vacancyId}`;
 
 const setUserActive = (userId: string, active: boolean) =>
-  w.db.admin`update app.app_user set is_active = ${active}
+  w.db.admin`update app.app_user set is_active = ${active},
+    deactivated_at = case when ${active} then null else now() end
     where id = ${userId}`;
 
 const after = async () => {
@@ -472,8 +473,9 @@ describe('undo [PROB-05, D283]', () => {
   it('leaves the vacancy status after an undo of a pass', async () => {
     await close('pass');
     await setHeadcountToTaken(0);
+    const before = await vacancyStatus();
     await undo('admin');
-    expect(await vacancyStatus()).toEqual({ status: 'OPEN', closed: false });
+    expect(await vacancyStatus()).toEqual(before);
   });
 
   it.each([
