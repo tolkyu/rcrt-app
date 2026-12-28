@@ -134,6 +134,13 @@ export const vacancyDetailSchema = vacancySummarySchema
     statusActions: z.array(z.enum(VACANCY_STATUS_ACTIONS)),
     canDelete: z.boolean(),
     canProposeFromPool: z.boolean(),
+    cloneSource: z
+      .strictObject({ number: z.string(), vacancyId: z.uuid().nullable() })
+      .optional()
+      .meta({
+        description:
+          'Source of the clone. Present only while the caller may see the suggested candidates (VAC-05); `vacancyId` is null when the caller cannot read the source.',
+      }),
     canReadRoutingGroup: z.boolean(),
     needsMfa: z.boolean(),
     needsTeamLeadMfa: z.literal(true).optional(),

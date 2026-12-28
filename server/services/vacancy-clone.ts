@@ -56,7 +56,7 @@ export async function cloneVacancy(
         throw new ConflictError('IDEMPOTENCY_KEY_REUSED');
       return readVacancy(ctx, tx, claim.resourceId);
     }
-    const source = await readVacancy(ctx, tx, sourceId);
+    const source = await readVacancy(ctx, tx, sourceId, { forCheck: true });
     const content = await findVacancyContent(
       tx,
       vacancyReadWhere(ctx.auth),

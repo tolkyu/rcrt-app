@@ -25,6 +25,9 @@ export function appClientMessages(messages: Messages) {
     ),
     candidates: {
       stages: messages.candidates?.stages,
+      card: {
+        formerEmployee: messages.candidates?.card?.formerEmployee,
+      },
       history: {
         probation: messages.candidates?.history?.probation,
         events: {

@@ -27,7 +27,7 @@ const REFRESH: readonly AddFailure[] = [
 const CLOSED: readonly AddFailure[] = ['notOpen', 'forbidden', 'gone'];
 
 export interface AddApplicationTexts {
-  readonly added: string;
+  readonly added: string | ((label: string) => string);
   readonly failure: (
     failure: Exclude<AddFailure, 'ownerRequired' | 'warning'>,
   ) => string;
@@ -81,8 +81,11 @@ export function useAddApplication({
         known?.codes,
       );
       keys.current.delete(slot);
-      if (mountedRef.current)
-        toast.success(texts.added, { description: label, id: toastId });
+      if (mountedRef.current) {
+        if (typeof texts.added === 'string')
+          toast.success(texts.added, { description: label, id: toastId });
+        else toast.success(texts.added(label), { id: toastId });
+      }
       await refresh(target);
       return 'added';
     } catch (error) {

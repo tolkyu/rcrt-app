@@ -63,7 +63,7 @@ export async function updateVacancyContent(
   const id = uuidOf(rawId);
   if (!id) throw new NotFoundError();
   return ctx.db.transaction(async (tx) => {
-    await readVacancy(ctx, tx, id);
+    await readVacancy(ctx, tx, id, { forCheck: true });
     const { auth } = await lockAuthors(ctx, tx, []);
     const row = await lockVacancy(tx, id, { docs: true });
     if (!row || row.deletedAt) throw new NotFoundError();
@@ -137,7 +137,7 @@ export async function updateVacancyContent(
       });
       await emitVacancyChange(tx, ctx, id, { verticalId }, 'content_changed');
     }
-    await readVacancy({ ...ctx, auth }, tx, id);
+    await readVacancy({ ...ctx, auth }, tx, id, { forCheck: true });
     return { id, version, updatedAt: updatedAt.toISOString(), ...documents };
   });
 }

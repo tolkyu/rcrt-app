@@ -59,6 +59,7 @@ function VacancyOverviewContent({
   canAuthorDrafts = false,
   cloneVerticals = [],
   onClaimLost,
+  suggestions,
   applications,
   content,
   history,
@@ -69,6 +70,7 @@ function VacancyOverviewContent({
   canAuthorDrafts?: boolean;
   cloneVerticals?: CloneVerticals;
   onClaimLost?: () => void;
+  suggestions?: ReactNode;
   applications?: ReactNode;
   content?: ReactNode;
   history?: ReactNode;
@@ -354,6 +356,7 @@ function VacancyOverviewContent({
           </dl>
         </section>
       </div>
+      {suggestions}
       {!privateDraft && applications}
       {!privateDraft && content}
       {!privateDraft && history}

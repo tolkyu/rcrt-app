@@ -6,7 +6,7 @@ import { useId, useMemo, useRef, useState } from 'react';
 import { useSubmissionLock } from '@/components/vacancies/use-submission-lock';
 import { ApiError } from '@/lib/api-client';
 import { classifyAddFailure, plainAddFailure } from '@/lib/application-add';
-import { queryKeys } from '@/lib/query-keys';
+import { cloneSuggestionQueries, queryKeys } from '@/lib/query-keys';
 import {
   mergeWarnings,
   warningsOfError,
@@ -97,8 +97,9 @@ export default function SubmitPositionDialog({
     keys.current.set(slot, key);
     try {
       const created = await submitToPositionRequest(body, key);
-      await Promise.all(
-        [
+      await Promise.all([
+        queryClient.invalidateQueries(cloneSuggestionQueries),
+        ...[
           queryKeys.candidate(candidate.id),
           queryKeys.candidatesAll(),
           queryKeys.tasksMe(),
@@ -106,7 +107,7 @@ export default function SubmitPositionDialog({
           queryKeys.vacancyHistory(choice.vacancyId),
           queryKeys.vacancy(choice.vacancyId),
         ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
-      );
+      ]);
       if (mountedRef.current) onSubmitted(created.id);
     } catch (failed) {
       const failure = classifyAddFailure(failed);
