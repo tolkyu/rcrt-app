@@ -1,3 +1,4 @@
+import type { VacancyStatus } from '../authz/types';
 import {
   VACANCY_PROBATION_DEFAULT,
   type VacancyDetail,
@@ -49,3 +50,13 @@ export function cloneFields(source: CloneSource, mayCopyProbation: boolean) {
     openedAt: null,
   };
 }
+
+export const CLONE_SUGGESTION_REASONS = [
+  'TL_DECLINED_PROFILE',
+  'TL_INTERVIEW_FAILED',
+  'SALARY_MISMATCH',
+  'OFFER_DECLINED_BY_CANDIDATE',
+] as const;
+
+export const offersCloneSuggestions = (status: VacancyStatus): boolean =>
+  status === 'DRAFT' || status === 'OPEN' || status === 'ON_HOLD';

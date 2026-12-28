@@ -4209,6 +4209,57 @@ const groups3 = [
       ([file, heading]) => ({ file, dir: 'phase-3', heading }),
     ),
   },
+  {
+    screen: 'Вакансія-клон: «Відхилені, але хороші»',
+    role: 'Керівник рекрутингу',
+    roles: ['Керівник рекрутингу'],
+    states: [
+      [
+        '470-head-recruiter-vacancy-clone-suggestions-draft',
+        'Чернетка: «Додати» вимкнено',
+      ],
+      [
+        '471-head-recruiter-vacancy-clone-suggestions-open',
+        'Відкрита вакансія',
+      ],
+      [
+        '472-head-recruiter-vacancy-clone-suggestions-on-hold',
+        'Призупинена вакансія',
+      ],
+      [
+        '473-head-recruiter-vacancy-clone-suggestions-empty',
+        'Немає кого запропонувати',
+      ],
+      [
+        '474-head-recruiter-vacancy-clone-suggestions-owner-choice',
+        'Вибір відповідального',
+      ],
+      [
+        '475-head-recruiter-vacancy-clone-suggestions-warning',
+        'Попередження за 180 днів',
+      ],
+    ].map(([file, heading]) => ({ file, dir: 'phase-3', heading })),
+  },
+  {
+    screen: 'Вакансія-клон: «Відхилені, але хороші»',
+    role: 'Рекрутер',
+    roles: ['Рекрутер'],
+    states: [
+      [
+        '476-recruiter-vacancy-clone-suggestions-draft',
+        'Чернетка: «Додати» вимкнено',
+      ],
+      ['477-recruiter-vacancy-clone-suggestions-open', 'Лише власні кандидати'],
+      [
+        '478-recruiter-vacancy-clone-suggestions-on-hold',
+        'Призупинена вакансія',
+      ],
+      [
+        '479-recruiter-vacancy-clone-suggestions-empty',
+        'Немає кого запропонувати',
+      ],
+    ].map(([file, heading]) => ({ file, dir: 'phase-3', heading })),
+  },
 ];
 
 const listed = {

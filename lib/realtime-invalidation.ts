@@ -16,6 +16,7 @@ const NAMED_IN_VACANCY: readonly unknown[] = [
   'applications',
   'pool',
   'history',
+  'clone-suggestions',
 ];
 
 const vacancyCandidateLists: InvalidateQueryFilters = {

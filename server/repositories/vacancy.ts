@@ -76,6 +76,7 @@ const detailRowSchema = summaryRowSchema.extend({
   version: z.number().int(),
   tlPriorityOverride: z.number().int().nullable(),
   leadPriority: z.number().int().nullable(),
+  clonedFromVacancyId: z.uuid().nullable(),
   teamLeadApplications: z.object({
     movable: z.number().int(),
     passed: z.number().int(),
@@ -208,6 +209,7 @@ export async function findVacancy(db: DbExecutor, scope: SQL, id: string) {
       ${vacancy.probationDays} as "probationDays", ${vacancy.recruiterInitiated} as "recruiterInitiated", ${vacancy.version} as version,
       ${teamLeadApplications} as "teamLeadApplications",
       ${vacancy.tlPriorityOverride} as "tlPriorityOverride",
+      ${vacancy.clonedFromVacancyId} as "clonedFromVacancyId",
       (select ${teamLeadPriority.priority} from ${teamLeadPriority}
         where ${teamLeadPriority.verticalId} = ${vacancy.verticalId} and ${teamLeadPriority.userId} = ${vacancy.teamLeadId}) as "leadPriority"
     ${fromVacancies}

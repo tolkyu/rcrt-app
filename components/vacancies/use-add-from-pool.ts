@@ -2,7 +2,7 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { queryKeys } from '@/lib/query-keys';
+import { cloneSuggestionQueries, queryKeys } from '@/lib/query-keys';
 import { useAddApplication } from './use-add-application';
 
 export function useAddFromPool(vacancyId: string) {
@@ -21,6 +21,7 @@ export function useAddFromPool(vacancyId: string) {
         exact: true,
       }),
       queryClient.invalidateQueries({ queryKey: queryKeys.candidatesAll() }),
+      queryClient.invalidateQueries(cloneSuggestionQueries),
     ]);
   const { pending, warning, clearWarning, add } = useAddApplication({
     toastId: `pool:${vacancyId}`,

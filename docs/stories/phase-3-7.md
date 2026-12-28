@@ -45,18 +45,18 @@ Several roles give the union. A clone the user cannot read → 404. The list nev
 
 A candidate is listed when **all** conditions are true at the time of the read.
 
-| #   | Condition                                                                                                                                                                                                                                                   |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Has an application on the direct source vacancy at «Відмова» with the reason «Профіль не підійшов тімліду», «Співбесіду з тімлідом не пройдено», «Невідповідність зарплатних очікувань» or «Кандидат відхилив офер» (D192). «Самовідвід» is not a rejection |
-| 2   | Is not deleted, purged or merged into another candidate                                                                                                                                                                                                     |
-| 3   | The current vertical equals the vertical of the clone (a transferred candidate is not listed)                                                                                                                                                               |
-| 4   | Has no active application anywhere, «Випробування» included                                                                                                                                                                                                 |
-| 5   | Has no application with «Випробування пройдено»                                                                                                                                                                                                             |
-| 6   | Has no failed polygraph and no failed probation                                                                                                                                                                                                             |
-| 7   | Has no application on the clone, in any stage                                                                                                                                                                                                               |
-| 8   | Is readable by the user (§2.1)                                                                                                                                                                                                                              |
+| #   | Condition                                                                                                                                                                                                                                                                                                                                                             |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Has an application on the direct source vacancy at «Відмова» with the reason «Профіль не підійшов тімліду», «Співбесіду з тімлідом не пройдено», «Невідповідність зарплатних очікувань» or «Кандидат відхилив офер» (D192). «Самовідвід» is not a rejection. The user must also be able to read that source application (§2.3); otherwise the candidate is not listed |
+| 2   | Is not deleted, purged or merged into another candidate                                                                                                                                                                                                                                                                                                               |
+| 3   | The current vertical equals the vertical of the clone (a transferred candidate is not listed)                                                                                                                                                                                                                                                                         |
+| 4   | Has no active application anywhere, «Випробування» included                                                                                                                                                                                                                                                                                                           |
+| 5   | Has no application with «Випробування пройдено»                                                                                                                                                                                                                                                                                                                       |
+| 6   | Has no failed polygraph and no failed probation                                                                                                                                                                                                                                                                                                                       |
+| 7   | Has no application on the clone, in any stage                                                                                                                                                                                                                                                                                                                         |
+| 8   | Is readable by the user (§2.1)                                                                                                                                                                                                                                                                                                                                        |
 
-- A former employee is listed with the mark «Колишній співробітник».
+- A former employee is listed with the mark «Колишній працівник».
 - The age of the rejection does not matter.
 - An undone rejection leaves the list because condition 1 is false.
 - A soft-deleted source vacancy → no block.
@@ -130,7 +130,7 @@ As a **Recruiter**, I want to add one person to the clone from the list, so that
 
 **Data:** candidate, clone, owner if asked, acknowledged warnings, idempotency key. **Validation:** as add to vacancy.
 **Events:** existing `application.created` and audit; candidate last activity. No new event type. **Notifications:** none. **Statistics:** vacancy stage counter; the application counts as any direct one.
-**Edges:** double click or retry → one application. Two recruiters → one wins. Deactivated sourcer → owner fallback. Rate limit as add to vacancy: «Забагато змін за короткий час. Зачекайте хвилину й повторіть.» Cancel of the clone at the same moment → `VACANCY_NOT_OPEN`, block hidden.
+**Edges:** double click or retry → one application. Two recruiters → one wins. Deactivated sourcer → owner fallback. Rate limit as add to vacancy: «Забагато спроб за короткий час. Зачекайте хвилину й повторіть.» Cancel of the clone at the same moment → `VACANCY_NOT_OPEN`, block hidden.
 
 ### STORY-VAC-05-4: Phone, 390 px
 
@@ -176,17 +176,17 @@ As a **Recruiter**, I want the block to work on a phone.
 | 11  | Load more              | Показати ще                                                       |
 | 12  | Retry                  | Повторити                                                         |
 
-Reused: the four reason labels, «Колишній співробітник», the warnings, owner choice and errors of «Додати до вакансії».
+Reused: the four reason labels, «Колишній працівник», the warnings, owner choice and errors of «Додати до вакансії».
 
 ## 6. Traceability
 
-| PRD ID            | Story          | Tests (filled by QA) |
-| ----------------- | -------------- | -------------------- |
-| VAC-05, D154      | VAC-05-1, 05-3 |                      |
-| D192              | VAC-05-1, 05-2 |                      |
-| ROUTE-06, CAND-03 | VAC-05-2, 05-3 |                      |
-| §2.3              | VAC-05-1, 05-3 |                      |
-| PERF-04           | VAC-05-1, 05-4 |                      |
+| PRD ID            | Story          | Tests (filled by QA)                                             |
+| ----------------- | -------------- | ---------------------------------------------------------------- |
+| VAC-05, D154      | VAC-05-1, 05-3 | `vacancy-clone-suggestions.spec.ts`, `clone-suggestions.test.ts` |
+| D192              | VAC-05-1, 05-2 | `clone-suggestions.test.ts`                                      |
+| ROUTE-06, CAND-03 | VAC-05-2, 05-3 | `clone-suggestions.test.ts`, `vacancy-clone-suggestions.spec.ts` |
+| §2.3              | VAC-05-1, 05-3 | `vacancy-clone-suggestions.spec.ts`, `clone-suggestions.test.ts` |
+| PERF-04           | VAC-05-1, 05-4 | `perf:size`, `vacancy-clone-suggestions.spec.ts` (390/320 px)    |
 
 ## 7. Owner decisions (D296: every recommendation accepted)
 

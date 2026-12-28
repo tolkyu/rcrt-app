@@ -39,7 +39,9 @@ async function lockTeam(
   others: readonly string[],
   holdsGrant: (auth: AuthContext, verticalId: VerticalId) => boolean,
 ) {
-  const verticalId: VerticalId = (await readVacancy(ctx, tx, id)).vertical.id;
+  const verticalId: VerticalId = (
+    await readVacancy(ctx, tx, id, { forCheck: true })
+  ).vertical.id;
   if (!holdsGrant(ctx.auth, verticalId)) throw new ForbiddenError();
   const authors = await lockAuthors(ctx, tx, others);
   if (!holdsGrant(authors.auth, verticalId)) throw new ForbiddenError();

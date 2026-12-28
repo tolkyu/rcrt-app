@@ -17,6 +17,7 @@ import { describeError, logger } from '@/server/observability/logger';
 import { effectiveGrants } from '@/server/services/me';
 import { requireSession } from '../../../_lib/session';
 import { loadVacancy } from '../../_lib/vacancy';
+import { loadCloneSuggestions } from '../../_lib/vacancy-clone-suggestions';
 import { loadVacancyApplications } from '../../_lib/vacancy-applications';
 import { loadVacancyHistory } from '../../_lib/vacancy-history';
 
@@ -44,9 +45,13 @@ export default async function VacancyPage({ params, searchParams }: Props) {
     requireSession(),
   ]);
   const id = vacancyId.toLowerCase();
-  const [vacancy, history, applications] = await Promise.all([
-    loadVacancy(id),
+  const loaded = loadVacancy(id);
+  const [vacancy, history, suggestions, applications] = await Promise.all([
+    loaded,
     loadVacancyHistory(id),
+    loaded.then((found) =>
+      found?.cloneSource ? loadCloneSuggestions(id) : undefined,
+    ),
     loadVacancyApplications(
       id,
       parseApplicationState(query[APPLICATION_STATE_PARAM]),
@@ -67,22 +72,27 @@ export default async function VacancyPage({ params, searchParams }: Props) {
           : undefined
       }
     >
-      <VacancyDetailView
-        id={id}
-        canAuthorDrafts={authorsAnywhere(ctx.auth)}
-        cloneVerticals={authorVerticalIds(ctx.auth)}
-        applications={
-          <VacancyCandidatesSection
-            id={id}
-            grants={effectiveGrants(ctx.auth)}
-          />
-        }
-        history={
-          <HydrationBoundary state={vacancy ? history : undefined}>
-            <VacancyHistorySection id={id} grants={effectiveGrants(ctx.auth)} />
-          </HydrationBoundary>
-        }
-      />
+      <HydrationBoundary state={suggestions}>
+        <VacancyDetailView
+          id={id}
+          canAuthorDrafts={authorsAnywhere(ctx.auth)}
+          cloneVerticals={authorVerticalIds(ctx.auth)}
+          applications={
+            <VacancyCandidatesSection
+              id={id}
+              grants={effectiveGrants(ctx.auth)}
+            />
+          }
+          history={
+            <HydrationBoundary state={vacancy ? history : undefined}>
+              <VacancyHistorySection
+                id={id}
+                grants={effectiveGrants(ctx.auth)}
+              />
+            </HydrationBoundary>
+          }
+        />
+      </HydrationBoundary>
     </HydrationBoundary>
   );
 }

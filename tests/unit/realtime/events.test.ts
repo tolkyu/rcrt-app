@@ -109,6 +109,7 @@ describe('change feed key mapping [ADR-007, ADR-024 §12]', () => {
       queryKeys.vacancyStageCounts(OTHER),
       queryKeys.vacancyPool(OTHER, 'hash'),
       queryKeys.vacancyHistory(OTHER),
+      queryKeys.cloneSuggestions(OTHER),
     ];
     const rest = [
       queryKeys.vacancy(OTHER),
@@ -122,7 +123,7 @@ describe('change feed key mapping [ADR-007, ADR-024 §12]', () => {
       await client.invalidateQueries(filter);
     const stale = (key: readonly unknown[]) =>
       client.getQueryState(key)?.isInvalidated;
-    expect(lists.map(stale)).toEqual([true, true, true, true]);
+    expect(lists.map(stale)).toEqual(lists.map(() => true));
     expect(rest.map(stale)).toEqual([false, false, false]);
   });
 

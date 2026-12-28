@@ -9,6 +9,11 @@ export const routingGroupQueries = {
     queryKey[0] === 'vacancy' && queryKey[2] === 'routing-group',
 };
 
+export const cloneSuggestionQueries = {
+  predicate: ({ queryKey }: { queryKey: readonly unknown[] }) =>
+    queryKey[0] === 'vacancy' && queryKey[2] === 'clone-suggestions',
+};
+
 export const queryKeys = {
   me: () => ['me'] as const,
   dashboardKpi: () => ['dashboard', 'kpi'] as const,
@@ -85,6 +90,11 @@ export const queryKeys = {
     'vacancy',
     id.toLowerCase(),
     'pool',
+  ],
+  cloneSuggestions: (id: string): readonly [string, string, string] => [
+    'vacancy',
+    id.toLowerCase(),
+    'clone-suggestions',
   ],
   vacancyHistory: (id: string): readonly [string, string, string] => [
     'vacancy',

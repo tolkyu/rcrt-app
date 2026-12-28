@@ -40,7 +40,7 @@ export async function changeVacancyStatus(
   if (!id) throw new NotFoundError();
   const action: VacancyStatusAction = body.action;
   return ctx.db.transaction(async (tx) => {
-    const current = await readVacancy(ctx, tx, id);
+    const current = await readVacancy(ctx, tx, id, { forCheck: true });
     const verticalId: VerticalId = current.vertical.id;
     if (
       !mayRequestStatusAction(

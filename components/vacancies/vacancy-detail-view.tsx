@@ -17,6 +17,7 @@ import { vacancyDetailQuery } from '@/lib/queries/vacancy-detail';
 import type { CloneVerticals } from '@/lib/vacancy-clone-gate';
 import { isVacancyClosed } from '@/lib/vacancy-closed';
 import { useVacancyListHref } from '@/lib/vacancy-list-memory';
+import { CloneSuggestionsSection } from './clone-suggestions-section';
 import { LostClaimCardNotice } from './lost-claim-card-notice';
 import { TeamSkeleton } from './team-skeleton';
 import { useVacancyContentAccess } from './use-vacancy-content-access';
@@ -66,6 +67,11 @@ export function VacancyDetailView({
               onClaimLost={() => {
                 if (!denialReloadStarted(queryClient)) router.replace(listHref);
               }}
+              suggestions={
+                vacancy.cloneSource && (
+                  <CloneSuggestionsSection vacancy={vacancy} />
+                )
+              }
               applications={applications}
               history={history}
               routingGroup={<RoutingGroupPanel vacancyId={vacancy.id} />}

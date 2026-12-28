@@ -3,7 +3,7 @@ import type {
   QueryClient,
 } from '@tanstack/react-query';
 import { outdatedCards } from '@/lib/card-outdated';
-import { queryKeys } from '@/lib/query-keys';
+import { cloneSuggestionQueries, queryKeys } from '@/lib/query-keys';
 
 export function refreshApplicationCaches(
   queryClient: QueryClient,
@@ -19,6 +19,7 @@ export function refreshApplicationCaches(
       { queryKey: queryKeys.vacancyHistory(vacancyId) },
       { queryKey: queryKeys.vacancy(vacancyId), exact: true },
     ]),
+    cloneSuggestionQueries,
     { queryKey: queryKeys.vacanciesAll() },
     { queryKey: queryKeys.positionsAll() },
     { queryKey: queryKeys.dashboardKpi() },

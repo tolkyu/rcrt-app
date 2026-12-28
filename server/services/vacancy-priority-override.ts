@@ -37,7 +37,7 @@ export async function setVacancyTeamLeadPriority(
   const id = uuidOf(rawId);
   if (!id) throw new NotFoundError();
   return ctx.db.transaction(async (tx) => {
-    const current = await readVacancy(ctx, tx, id);
+    const current = await readVacancy(ctx, tx, id, { forCheck: true });
     const verticalId: VerticalId = current.vertical.id;
     const authors = await lockAuthors(ctx, tx, []);
     if (!hasGrantCovering(authors.auth, PERMISSION, verticalId))
