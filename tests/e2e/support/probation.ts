@@ -50,6 +50,11 @@ export async function placeOnProbation(
         (now() at time zone 'Europe/Kyiv')::date - ${daysAgo}::integer) as start) d
       where a.id = ${applicationId}`;
     await sql`
+      update app.application a
+      set created_at = p.start_date - 30
+      from app.probation p
+      where a.id = ${applicationId} and p.application_id = a.id`;
+    await sql`
       insert into app.vacancy_stage_count (vacancy_id, stage, count)
       select ${row!.vacancy}, s.stage, count(a.id)::integer
       from (values ('OFFER'), ('PROBATION')) as s(stage)
@@ -212,6 +217,7 @@ export function probationViewFor(viewer: Viewer, shown: Shown): ProbationView {
       : null,
     activeInGroup: false,
     vacancyTeamLeadId: '00000000-0000-4000-8000-000000000002',
+    applicationCreatedAt: new Date('2026-09-20T09:00:00.000Z'),
   };
   const current = awaiting
     ? null
@@ -230,6 +236,7 @@ export function probationViewFor(viewer: Viewer, shown: Shown): ProbationView {
     applicationVersion: 1,
     plannedFirstDay: awaiting ? '2026-11-16' : null,
     acceptedOn: awaiting ? '2026-11-10' : null,
+    createdOn: '2026-09-20',
     plannedDays: awaiting ? 90 : null,
     probation: current && {
       status: current.status,

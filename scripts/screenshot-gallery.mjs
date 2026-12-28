@@ -4146,10 +4146,6 @@ const groups3 = [
       ['457-head-hr-candidate-probation-overdue', 'Термін минув'],
       ['459-head-hr-candidate-probation-passed', 'Пройдено достроково'],
       ['461-head-hr-candidate-probation-failed', 'Не пройдено'],
-      [
-        '463-head-hr-candidate-probation-pass-dialog',
-        'Вікно дострокового завершення',
-      ],
       ['464-head-hr-candidate-probation-fail-dialog', 'Вікно «Не пройдено»'],
     ].map(([file, heading]) => ({ file, dir: 'phase-3', heading })),
   },
