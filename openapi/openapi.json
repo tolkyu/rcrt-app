@@ -690,6 +690,11 @@
             "format": "date",
             "description": "Start date of the accepted offer."
           },
+          "acceptedOn": {
+            "type": ["string", "null"],
+            "format": "date",
+            "description": "Kyiv day the offer was accepted: the earliest start date of a correction."
+          },
           "plannedDays": {
             "type": ["integer", "null"],
             "exclusiveMinimum": 0,
@@ -764,6 +769,7 @@
         "required": [
           "applicationVersion",
           "plannedFirstDay",
+          "acceptedOn",
           "plannedDays",
           "probation",
           "reason",

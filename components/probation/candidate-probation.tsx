@@ -22,9 +22,12 @@ const ACTION_ORDER = [
   'noShow',
   'pass',
   'fail',
+  'correct',
+  'undo',
 ] as const satisfies readonly ProbationView['actions'][number]['action'][];
 type Action = (typeof ACTION_ORDER)[number];
 const WARN_DAYS_LEFT = 14;
+const SECONDARY: readonly Action[] = ['fail', 'correct', 'undo'];
 
 function dialogChunk(
   load: () => Promise<{ default: ComponentType<ProbationDialogProps> }>,
@@ -38,6 +41,8 @@ const DIALOGS = {
   noShow: dialogChunk(() => import('./no-show-dialog')),
   pass: dialogChunk(() => import('./pass-dialog')),
   fail: dialogChunk(() => import('./fail-dialog')),
+  correct: dialogChunk(() => import('./correct-dialog')),
+  undo: dialogChunk(() => import('./undo-dialog')),
 } satisfies Record<Action, unknown>;
 
 function ActionDialog({
@@ -230,7 +235,9 @@ export default function CandidateProbation({
                 <Button
                   type="button"
                   variant={
-                    index === 0 && action !== 'fail' ? 'default' : 'outline'
+                    index === 0 && !SECONDARY.includes(action)
+                      ? 'default'
+                      : 'outline'
                   }
                   className="h-auto min-h-11 w-full whitespace-normal md:w-auto"
                   onClick={(event) => {

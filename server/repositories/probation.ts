@@ -12,6 +12,19 @@ import {
   vacancy,
   vacancyStageCount,
 } from '../db/schema';
+import { holdsEligibleTeamLeadSql } from './team-lead-eligibility';
+
+export async function findVacancyTeamLeadId(
+  db: DbExecutor,
+  applicationId: string,
+): Promise<string | null> {
+  const [row] = await db
+    .select({ teamLeadId: vacancy.teamLeadId })
+    .from(application)
+    .innerJoin(vacancy, eq(vacancy.id, application.vacancyId))
+    .where(eq(application.id, applicationId));
+  return row?.teamLeadId ?? null;
+}
 
 export type NewProbation = Omit<
   typeof probation.$inferInsert,
@@ -64,7 +77,9 @@ export async function findProbationCase(
         maxStageReached: application.maxStageReached,
       },
       vacancyStatus: vacancy.status,
-      vacancyTeamLeadId: vacancy.teamLeadId,
+      vacancyTeamLeadId: sql<
+        string | null
+      >`case when ${holdsEligibleTeamLeadSql(sql`${vacancy.teamLeadId}`, sql`${vacancy.verticalId}`)} then ${vacancy.teamLeadId} end`,
       placesTaken: sql<boolean>`(select coalesce(sum(c.count), 0) from ${vacancyStageCount} c where c.vacancy_id = ${vacancy.id} and c.stage in ('PROBATION', 'PROBATION_PASSED')) >= ${vacancy.headcount}`,
       activeInGroup: sql<boolean>`exists ${activeInGroup}`,
       offer: {

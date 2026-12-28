@@ -282,6 +282,20 @@ describe('confirm first day: races and locks [ADR-030 §4.2]', () => {
     expect((await w.counters())('PROBATION')).toBeGreaterThan(0);
   });
 
+  it('answers a rejection sent from the old stage as stale', async () => {
+    await w.seed('ACCEPTED');
+    await confirm('headHr');
+    const reject = (expectedVersion: number) =>
+      rejectApplication(
+        w.as('hr', NOW),
+        w.app.id,
+        { expectedVersion, reasonCode: 'OTHER', comment: 'Причина' },
+        randomUUID(),
+      );
+    await expect(reject(1)).rejects.toMatchObject({ code: 'STALE_STATE' });
+    await expect(reject(2)).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
   it('lets one of it and a rejection win', async () => {
     await w.seed('ACCEPTED');
     const [confirmed] = await w.oneWinner([
