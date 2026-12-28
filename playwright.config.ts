@@ -57,6 +57,7 @@ const OPEN_LIST_SPECS = [
   'e2e/calendar.spec.ts',
   'e2e/candidate-offer.spec.ts',
   'e2e/candidate-offer-captures.spec.ts',
+  'e2e/candidate-first-day.spec.ts',
 ];
 
 export default defineConfig({
