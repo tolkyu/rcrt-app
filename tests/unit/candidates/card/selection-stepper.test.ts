@@ -50,7 +50,11 @@ function tree(children: ReactNode) {
   return createElement(NextIntlClientProvider, {
     locale: 'uk',
     timeZone: 'Europe/Kyiv',
-    messages: { candidates: copy, common: messages.common },
+    messages: {
+      candidates: copy,
+      common: messages.common,
+      applications: { probation: messages.applications.probation },
+    },
     children,
   });
 }
