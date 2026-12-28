@@ -60,6 +60,11 @@ export const formOfferLetterSchema = z
   .meta({ id: 'FormOfferLetter' });
 export type FormOfferLetterInput = z.output<typeof formOfferLetterSchema>;
 
+export const markOfferSentSchema = z
+  .strictObject({ expectedVersion, offerId: uuid })
+  .meta({ id: 'MarkOfferSent' });
+export type MarkOfferSentInput = z.output<typeof markOfferSentSchema>;
+
 export const offerSignersSchema = z
   .strictObject({
     items: z.array(z.strictObject({ id: z.uuid(), fullName: z.string() })),

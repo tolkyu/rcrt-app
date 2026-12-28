@@ -76963,6 +76963,58 @@
           "protocolProfileBehavior": { "disableBodyPruning": true }
         },
         {
+          "name": "Mark the formed letter as sent by hand; the app sends nothing (OFFER-02, D209). Admin and Head HR. 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `OFFER_LETTER_MISSING`, `OFFER_LETTER_OUTDATED`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
+          "request": {
+            "name": "Mark the formed letter as sent by hand; the app sends nothing (OFFER-02, D209). Admin and Head HR. 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `OFFER_LETTER_MISSING`, `OFFER_LETTER_OUTDATED`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
+            "description": {},
+            "url": {
+              "path": ["applications", ":applicationId", "offer", "sent"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "<uuid>",
+                  "key": "applicationId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [
+              {
+                "disabled": false,
+                "description": "(Required) ",
+                "key": "X-CSRF-Protection",
+                "value": "<string>"
+              },
+              {
+                "disabled": false,
+                "description": "(Required) Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+                "key": "Idempotency-Key",
+                "value": "<string>"
+              },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "method": "POST",
+            "auth": null,
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": \"<integer>\",\n  \"offerId\": \"<uuid>\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "event": [],
+          "protocolProfileBehavior": { "disableBodyPruning": true }
+        },
+        {
           "name": "Active Head HR of the application vertical whose name may be printed on the offer letter (OFFER-02). Admin and Head HR of the vertical. 403 without the grant; 404 for an application the caller cannot read",
           "request": {
             "name": "Active Head HR of the application vertical whose name may be printed on the offer letter (OFFER-02). Admin and Head HR of the vertical. 403 without the grant; 404 for an application the caller cannot read",

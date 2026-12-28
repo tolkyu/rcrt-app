@@ -29,7 +29,9 @@ export type OfferRecord = {
       readonly salaryOutsideRange: boolean;
       readonly fields: readonly string[];
     }
-  | { readonly type: 'letter_prepared' }
+  | {
+      readonly type: 'letter_prepared' | 'sent';
+    }
   | { readonly type: 'expired' }
   | { readonly type: 'superseded'; readonly wasSent: boolean }
 );
@@ -62,6 +64,7 @@ const AUDITED_FIELDS = {
     'valid_through',
     'signer_id',
   ],
+  sent: ['status', 'sent_by', 'sent_at'],
   expired: ['status', 'expired_at'],
   superseded: ['status', 'superseded_at', 'superseded_cause'],
 } as const;
@@ -86,6 +89,8 @@ function recipientsOf(
         verticalId,
         userIds: record.wasSent ? [ownerId, teamLeadId] : [],
       });
+    case 'sent':
+      return to({ verticalId, userIds: [ownerId, teamLeadId] });
     case 'updated':
     case 'letter_prepared':
       return {};
