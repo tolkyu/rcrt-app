@@ -101,6 +101,8 @@ beforeAll(async () => {
   process.env.APP_URL = 'http://localhost:3000';
   db = await createRouteDatabase();
   holder.db = drizzle(db.runtime, { schema });
+  await db.admin`update app.app_user set activated_at = now()
+    where id = ${demoId('user:vasyl.tl@demo')}`;
   const [row] = await db.admin<{ id: string }[]>`
     select a.id from app.application a
     join app.vacancy v on v.id = a.vacancy_id
