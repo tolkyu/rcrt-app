@@ -90,13 +90,13 @@ export function PipelineFormDialog({
           </DialogDescription>
         </div>
         {takeover ? (
-          <div className="-m-1 flex min-h-0 flex-col gap-3 overflow-y-auto p-1">
+          <div className="relative -m-1 flex min-h-0 flex-col gap-3 overflow-y-auto p-1">
             {takeover}
           </div>
         ) : null}
         <div
           className={cn(
-            '-m-1 flex min-h-0 flex-col gap-4 overflow-y-auto p-1',
+            'relative -m-1 flex min-h-0 flex-col gap-4 overflow-y-auto p-1',
             takeover && 'hidden',
           )}
         >
