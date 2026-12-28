@@ -358,6 +358,14 @@ describe('interview and polygraph [PIPE-05, PIPE-06]', () => {
     expect(names()).toEqual([close.reject]);
   });
 
+  it('claims no interview for an application forced to the polygraph', async () => {
+    mount(application({ stage: 'POLYGRAPH', canReject: true }));
+    expect((await screen.findByRole('status')).textContent).toBe(
+      messages.candidates.stages.POLYGRAPH,
+    );
+    expect(names()).toEqual([close.reject]);
+  });
+
   it('marks a result recorded for the Team Lead', async () => {
     mount(application({ stage: 'POLYGRAPH', interview: passed(true) }));
     expect((await screen.findByRole('status')).textContent).toContain(

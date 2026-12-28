@@ -26,15 +26,19 @@ export default function CandidatePipelineLate({
   onClose: (kind: CloseKind) => void;
 }) {
   const t = useTranslations('applications.pipeline.status');
+  const stages = useTranslations('candidates.stages');
   const format = useFormatter();
   const { canReject, canWithdraw, interview: facts } = application;
-  const line = [
-    t('interviewPassed'),
-    facts?.completedAt &&
-      format.dateTime(new Date(facts.completedAt), DATE_ONLY),
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const line =
+    facts?.result === 'PASS'
+      ? [
+          t('interviewPassed'),
+          facts.completedAt &&
+            format.dateTime(new Date(facts.completedAt), DATE_ONLY),
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : stages(application.stage);
   return (
     <>
       <p
