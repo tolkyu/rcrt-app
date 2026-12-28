@@ -1,0 +1,2107 @@
+[
+  {
+    "operation": "listRejectionReasons",
+    "name": "the offer flow starts",
+    "as": "head_recruiter_gambling",
+    "status": 200,
+    "script": "offer-run-start",
+    "freshRateWindow": true
+  },
+  {
+    "operation": "createPosition",
+    "name": "throwaway position of the offer flow",
+    "as": "head_recruiter_gambling",
+    "body": "{\"verticalId\": \"642fca3c-ce33-4a80-a5e4-159390faf912\", \"name\": \"Тест API — offer {{offer_run}}\"}",
+    "status": 201,
+    "script": "flow-position"
+  },
+  {
+    "operation": "createVacancy",
+    "name": "publish the throwaway vacancy with a salary range",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-offer-vacancy-{{offer_run}}"
+    },
+    "body": "{\"mode\": \"PUBLISH\", \"verticalId\": \"642fca3c-ce33-4a80-a5e4-159390faf912\", \"positionId\": \"{{flow_position}}\", \"title\": \"Тест API — offer {{offer_run}}\", \"teamLeadId\": \"37211bf7-c7ef-4099-aa9d-d4fd3da8eb9d\", \"salaryMinMinor\": \"100000\", \"salaryMaxMinor\": \"200000\", \"salaryCurrency\": \"USD\"}",
+    "status": 201,
+    "script": "flow-vacancy-a"
+  },
+  {
+    "operation": "createCandidate",
+    "name": "the owner Recruiter adds a throwaway candidate",
+    "as": "recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-offer-candidate-{{offer_run}}"
+    },
+    "body": "{\"verticalId\": \"642fca3c-ce33-4a80-a5e4-159390faf912\", \"fullName\": \"Тест API — offer {{offer_run}}\", \"email\": \"newman-offer-{{offer_run}}@fixture.test\"}",
+    "status": 201,
+    "script": "flow-candidate-a"
+  },
+  {
+    "operation": "createApplication",
+    "name": "add the candidate to the vacancy (offer)",
+    "as": "recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-offer-add-{{offer_run}}"
+    },
+    "body": "{\"candidateId\": \"{{flow_cand_a}}\", \"vacancyId\": \"{{flow_vac_a}}\"}",
+    "status": 201,
+    "script": "flow-app-new"
+  },
+  {
+    "operation": "startScreening",
+    "name": "plan the screening (offer)",
+    "as": "recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-startScreening-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"scheduledAt\": \"2090-01-10T10:00:00+02:00\", \"meetUrl\": \"https://meet.google.com/abc-defg-hij\"}",
+    "status": 200,
+    "script": "flow-app-work"
+  },
+  {
+    "operation": "submitToTeamLead",
+    "name": "submit to the Team Lead (offer)",
+    "as": "recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-submitToTeamLead-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"screeningNotes\": \"Перевірка API\", \"tlSummary\": \"Перевірка API\"}",
+    "status": 200,
+    "script": "flow-app-submitted"
+  },
+  {
+    "operation": "acceptByTeamLead",
+    "name": "the Team Lead accepts (offer)",
+    "as": "tl_vasyl",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-acceptByTeamLead-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}}",
+    "status": 200,
+    "script": "flow-app-submitted"
+  },
+  {
+    "operation": "scheduleTlInterview",
+    "name": "plan the Team Lead interview a few seconds ahead (offer)",
+    "as": "recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-scheduleTlInterview-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"scheduledAt\": \"{{flow_soon}}\", \"meetUrl\": \"https://meet.google.com/abc-defg-hij\"}",
+    "status": 200,
+    "script": "flow-app-interview"
+  },
+  {
+    "operation": "passTlInterview",
+    "name": "the held interview passes to the polygraph (offer)",
+    "as": "recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-passTlInterview-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"feedback\": \"Перевірка API\"}",
+    "status": 200,
+    "script": "flow-app-polygraph",
+    "waitMs": 7000
+  },
+  {
+    "operation": "assignPolygraph",
+    "name": "HR takes the attempt (offer)",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-assignPolygraph-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"hrUserId\": \"13edb8c8-47d3-4530-ae87-55b9624212d0\"}",
+    "status": 200,
+    "script": "flow-app"
+  },
+  {
+    "operation": "schedulePolygraph",
+    "name": "HR schedules a session a few seconds ahead (offer)",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-schedulePolygraph-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"city\": \"Демо-місто\", \"address\": \"вул. Демонстраційна, 1\", \"scheduledAt\": \"{{flow_soon}}\"}",
+    "status": 200,
+    "script": "flow-app"
+  },
+  {
+    "operation": "createFileUploadIntent",
+    "name": "upload intent for the conclusion (offer)",
+    "as": "hr",
+    "body": "{\"purpose\": \"polygraph\", \"entityType\": \"application\", \"entityId\": \"{{flow_app}}\", \"filename\": \"conclusion.pdf\", \"size\": 32, \"mime\": \"application/pdf\"}",
+    "status": 201,
+    "script": "flow-upload",
+    "waitMs": 7000
+  },
+  {
+    "operation": "completeFileUpload",
+    "name": "complete the conclusion upload (offer)",
+    "as": "hr",
+    "params": {
+      "fileId": "{{flow_file}}"
+    },
+    "body": "{}",
+    "status": 200
+  },
+  {
+    "operation": "recordPolygraphResult",
+    "name": "HR records the passed polygraph (offer)",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-recordPolygraphResult-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"fileId\": \"{{flow_file}}\", \"outcome\": \"PASS\", \"comment\": \"Перевірка API\"}",
+    "status": 200,
+    "script": "flow-app"
+  },
+  {
+    "operation": "reviewPolygraph",
+    "name": "Head HR confirms and the application reaches the offer stage",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-reviewPolygraph-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"decision\": \"CONFIRM\"}",
+    "status": 200,
+    "script": "offer-stage"
+  },
+  {
+    "operation": "getOfferTemplate",
+    "name": "no token",
+    "as": null,
+    "status": 401,
+    "code": "UNAUTHENTICATED",
+    "freshRateWindow": true
+  },
+  {
+    "operation": "getOfferTemplate",
+    "name": "Finance has no access",
+    "as": "finance",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getOfferTemplate",
+    "name": "Head HR may not read the template",
+    "as": "head_hr",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "getOfferTemplate",
+    "name": "Recruiter may not read the template",
+    "as": "recruiter_gambling",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "getOfferTemplate",
+    "name": "Admin without the second factor is refused",
+    "as": "admin_aal1",
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "getOfferTemplate",
+    "name": "Admin reads the template or its absence",
+    "as": "admin",
+    "status": 200,
+    "script": "offer-template-read"
+  },
+  {
+    "operation": "saveOfferTemplate",
+    "name": "no token",
+    "as": null,
+    "headers": {
+      "Idempotency-Key": "newman-offer-tpl-refused-None-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": 0, \"body\": {\"type\": \"doc\", \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"x\"}]}]}, \"companyName\": \"\", \"signerTitle\": \"x\"}",
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "saveOfferTemplate",
+    "name": "Finance has no access",
+    "as": "finance",
+    "headers": {
+      "Idempotency-Key": "newman-offer-tpl-refused-finance-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": 0, \"body\": {\"type\": \"doc\", \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"x\"}]}]}, \"companyName\": \"\", \"signerTitle\": \"x\"}",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "saveOfferTemplate",
+    "name": "Head HR may not save the template",
+    "as": "head_hr",
+    "headers": {
+      "Idempotency-Key": "newman-offer-tpl-refused-head_hr-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": 0, \"body\": {\"type\": \"doc\", \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"x\"}]}]}, \"companyName\": \"\", \"signerTitle\": \"x\"}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "saveOfferTemplate",
+    "name": "HR may not save the template",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-offer-tpl-refused-hr-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": 0, \"body\": {\"type\": \"doc\", \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"x\"}]}]}, \"companyName\": \"\", \"signerTitle\": \"x\"}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "saveOfferTemplate",
+    "name": "an unknown merge field is refused",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-offer-tpl-unknown-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{offer_tpl_prev}}, \"body\": {\"type\": \"doc\", \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"{{невідоме поле}}\"}]}]}, \"companyName\": \"\", \"signerTitle\": \"Керівник HR\"}",
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.body",
+        "code": "unknown_field"
+      }
+    ]
+  },
+  {
+    "operation": "saveOfferTemplate",
+    "name": "Admin saves the template",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-offer-tpl-save-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{offer_tpl_prev}}, \"body\": {{offer_tpl_body}}, \"companyName\": {{offer_tpl_company}}, \"signerTitle\": \"Керівник HR (перевірка API)\"}",
+    "status": 200,
+    "script": "offer-template-saved",
+    "snapshot": "offer_tpl_saved"
+  },
+  {
+    "operation": "saveOfferTemplate",
+    "name": "the same key replays",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-offer-tpl-save-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{offer_tpl_prev}}, \"body\": {{offer_tpl_body}}, \"companyName\": {{offer_tpl_company}}, \"signerTitle\": \"Керівник HR (перевірка API)\"}",
+    "status": 200,
+    "sameAs": "offer_tpl_saved"
+  },
+  {
+    "operation": "saveOfferTemplate",
+    "name": "the same key with another body is refused",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-offer-tpl-save-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{offer_tpl_prev}}, \"body\": {{offer_tpl_body}}, \"companyName\": {{offer_tpl_company}}, \"signerTitle\": \"Керівник HR (інший текст)\"}",
+    "status": 409,
+    "code": "IDEMPOTENCY_KEY_REUSED"
+  },
+  {
+    "operation": "saveOfferTemplate",
+    "name": "a stale template version is refused",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-offer-tpl-stale-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{offer_tpl_prev}}, \"body\": {{offer_tpl_body}}, \"companyName\": {{offer_tpl_company}}, \"signerTitle\": \"Керівник HR (перевірка API)\"}",
+    "status": 409,
+    "code": "OFFER_TEMPLATE_CHANGED"
+  },
+  {
+    "operation": "previewOfferTemplate",
+    "name": "no token",
+    "as": null,
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "previewOfferTemplate",
+    "name": "Finance has no access",
+    "as": "finance",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "previewOfferTemplate",
+    "name": "HR may not preview the template",
+    "as": "hr",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "previewOfferTemplate",
+    "name": "Admin previews the template",
+    "as": "admin",
+    "status": 200,
+    "script": "offer-pdf"
+  },
+  {
+    "operation": "saveOfferTemplate",
+    "name": "Admin puts the earlier signature title back",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-offer-tpl-restore-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{offer_tpl_ver}}, \"body\": {{offer_tpl_body}}, \"companyName\": {{offer_tpl_company}}, \"signerTitle\": {{offer_tpl_title}}}",
+    "status": 200
+  },
+  {
+    "operation": "getApplicationOffer",
+    "name": "no token",
+    "as": null,
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "getApplicationOffer",
+    "name": "Finance has no access",
+    "as": "finance",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getApplicationOffer",
+    "name": "a Recruiter of another vertical sees nothing",
+    "as": "recruiter_crypto",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getApplicationOffer",
+    "name": "HR reads an application without an offer",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 200,
+    "script": "offer-read-none"
+  },
+  {
+    "operation": "createOfferVersion",
+    "name": "no token",
+    "as": null,
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-v-anon-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"terms\": {\"amountMinor\": \"350000\", \"currency\": \"USD\", \"grossNet\": \"NET\", \"period\": \"MONTH\", \"startDate\": \"{{offer_start}}\", \"probationDays\": 90}}",
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "createOfferVersion",
+    "name": "Finance has no access",
+    "as": "finance",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-v-finance-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"terms\": {\"amountMinor\": \"350000\", \"currency\": \"USD\", \"grossNet\": \"NET\", \"period\": \"MONTH\", \"startDate\": \"{{offer_start}}\", \"probationDays\": 90}}",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "createOfferVersion",
+    "name": "Recruiter may not draft",
+    "as": "recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-v-recruiter_gambling-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"terms\": {\"amountMinor\": \"350000\", \"currency\": \"USD\", \"grossNet\": \"NET\", \"period\": \"MONTH\", \"startDate\": \"{{offer_start}}\", \"probationDays\": 90}}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "createOfferVersion",
+    "name": "Head Recruiter may not draft",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-v-head_recruiter_gambling-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"terms\": {\"amountMinor\": \"350000\", \"currency\": \"USD\", \"grossNet\": \"NET\", \"period\": \"MONTH\", \"startDate\": \"{{offer_start}}\", \"probationDays\": 90}}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "createOfferVersion",
+    "name": "Team Lead may not draft",
+    "as": "tl_vasyl",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-v-tl_vasyl-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"terms\": {\"amountMinor\": \"350000\", \"currency\": \"USD\", \"grossNet\": \"NET\", \"period\": \"MONTH\", \"startDate\": \"{{offer_start}}\", \"probationDays\": 90}}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "createOfferVersion",
+    "name": "an unknown application is 404",
+    "as": "hr",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-v-unknown-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"terms\": {\"amountMinor\": \"350000\", \"currency\": \"USD\", \"grossNet\": \"NET\", \"period\": \"MONTH\", \"startDate\": \"{{offer_start}}\", \"probationDays\": 90}}",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "createOfferVersion",
+    "name": "a start date in the past is refused",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-v-past-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"terms\": {\"amountMinor\": \"350000\", \"currency\": \"USD\", \"grossNet\": \"NET\", \"period\": \"MONTH\", \"startDate\": \"{{offer_past}}\", \"probationDays\": 90}}",
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.terms.startDate",
+        "code": "date_in_past"
+      }
+    ]
+  },
+  {
+    "operation": "createOfferVersion",
+    "name": "HR may not change the probation length",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-v-probation-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"terms\": {\"amountMinor\": \"350000\", \"currency\": \"USD\", \"grossNet\": \"NET\", \"period\": \"MONTH\", \"startDate\": \"{{offer_start}}\", \"probationDays\": 60}}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "createOfferVersion",
+    "name": "HR creates the draft above the range",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-v1-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"terms\": {\"amountMinor\": \"350000\", \"currency\": \"USD\", \"grossNet\": \"NET\", \"period\": \"MONTH\", \"startDate\": \"{{offer_start}}\", \"probationDays\": 90}}",
+    "status": 200,
+    "script": "offer-written",
+    "snapshot": "offer_v1"
+  },
+  {
+    "operation": "createOfferVersion",
+    "name": "the same key replays",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-v1-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_prev}}, \"terms\": {\"amountMinor\": \"350000\", \"currency\": \"USD\", \"grossNet\": \"NET\", \"period\": \"MONTH\", \"startDate\": \"{{offer_start}}\", \"probationDays\": 90}}",
+    "status": 200,
+    "sameAs": "offer_v1"
+  },
+  {
+    "operation": "createOfferVersion",
+    "name": "the same key with another body is refused",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-v1-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_prev}}, \"terms\": {\"amountMinor\": \"340000\", \"currency\": \"USD\", \"grossNet\": \"NET\", \"period\": \"MONTH\", \"startDate\": \"{{offer_start}}\", \"probationDays\": 90}}",
+    "status": 409,
+    "code": "IDEMPOTENCY_KEY_REUSED"
+  },
+  {
+    "operation": "createOfferVersion",
+    "name": "a stale version is refused",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-v-stale-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_prev}}, \"terms\": {\"amountMinor\": \"350000\", \"currency\": \"USD\", \"grossNet\": \"NET\", \"period\": \"MONTH\", \"startDate\": \"{{offer_start}}\", \"probationDays\": 90}}",
+    "status": 409,
+    "code": "STALE_STATE"
+  },
+  {
+    "operation": "getApplicationOffer",
+    "name": "HR reads the draft with the range warning",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 200,
+    "script": "offer-read-draft"
+  },
+  {
+    "operation": "getApplicationOffer",
+    "name": "Admin reads the draft",
+    "as": "admin",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 200,
+    "script": "offer-read-draft"
+  },
+  {
+    "operation": "getApplicationOffer",
+    "name": "Recruiter sees only that an offer is prepared",
+    "as": "recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 200,
+    "script": "offer-read-preparing"
+  },
+  {
+    "operation": "getApplicationOffer",
+    "name": "Head Recruiter sees only that an offer is prepared",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 200,
+    "script": "offer-read-preparing"
+  },
+  {
+    "operation": "getApplicationOffer",
+    "name": "Team Lead sees only that an offer is prepared",
+    "as": "tl_vasyl",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 200,
+    "script": "offer-read-preparing"
+  },
+  {
+    "operation": "updateOfferDraft",
+    "name": "no token",
+    "as": null,
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-e-anon-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"terms\": {\"amountMinor\": \"360000\", \"currency\": \"USD\", \"grossNet\": \"NET\", \"period\": \"MONTH\", \"startDate\": \"{{offer_start}}\", \"probationDays\": 90}}",
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "updateOfferDraft",
+    "name": "Finance has no access",
+    "as": "finance",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-e-finance-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"terms\": {\"amountMinor\": \"360000\", \"currency\": \"USD\", \"grossNet\": \"NET\", \"period\": \"MONTH\", \"startDate\": \"{{offer_start}}\", \"probationDays\": 90}}",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "updateOfferDraft",
+    "name": "Recruiter may not edit",
+    "as": "recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-e-recruiter_gambling-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"terms\": {\"amountMinor\": \"360000\", \"currency\": \"USD\", \"grossNet\": \"NET\", \"period\": \"MONTH\", \"startDate\": \"{{offer_start}}\", \"probationDays\": 90}}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "updateOfferDraft",
+    "name": "Head Recruiter may not edit",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-e-head_recruiter_gambling-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"terms\": {\"amountMinor\": \"360000\", \"currency\": \"USD\", \"grossNet\": \"NET\", \"period\": \"MONTH\", \"startDate\": \"{{offer_start}}\", \"probationDays\": 90}}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "updateOfferDraft",
+    "name": "Team Lead may not edit",
+    "as": "tl_vasyl",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-e-tl_vasyl-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"terms\": {\"amountMinor\": \"360000\", \"currency\": \"USD\", \"grossNet\": \"NET\", \"period\": \"MONTH\", \"startDate\": \"{{offer_start}}\", \"probationDays\": 90}}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "updateOfferDraft",
+    "name": "an unchanged draft is refused",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-e-same-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"terms\": {\"amountMinor\": \"350000\", \"currency\": \"USD\", \"grossNet\": \"NET\", \"period\": \"MONTH\", \"startDate\": \"{{offer_start}}\", \"probationDays\": 90}}",
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.terms",
+        "code": "nothing_changed"
+      }
+    ]
+  },
+  {
+    "operation": "updateOfferDraft",
+    "name": "a stale version is refused",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-e-stale-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": 1, \"offerId\": \"{{offer_id}}\", \"terms\": {\"amountMinor\": \"360000\", \"currency\": \"USD\", \"grossNet\": \"NET\", \"period\": \"MONTH\", \"startDate\": \"{{offer_start}}\", \"probationDays\": 90}}",
+    "status": 409,
+    "code": "STALE_STATE"
+  },
+  {
+    "operation": "updateOfferDraft",
+    "name": "HR edits the draft",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-edit-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"terms\": {\"amountMinor\": \"360000\", \"currency\": \"USD\", \"grossNet\": \"NET\", \"period\": \"MONTH\", \"startDate\": \"{{offer_start}}\", \"probationDays\": 90}}",
+    "status": 200,
+    "script": "offer-written"
+  },
+  {
+    "operation": "listOfferSigners",
+    "name": "no token",
+    "as": null,
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "listOfferSigners",
+    "name": "Finance has no access",
+    "as": "finance",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listOfferSigners",
+    "name": "Recruiter may not list signers",
+    "as": "recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "listOfferSigners",
+    "name": "Head Recruiter may not list signers",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "listOfferSigners",
+    "name": "Team Lead may not list signers",
+    "as": "tl_vasyl",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "listOfferSigners",
+    "name": "HR may not list signers",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "listOfferSigners",
+    "name": "Head HR lists the signers",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 200,
+    "script": "offer-signers"
+  },
+  {
+    "operation": "previewOfferLetter",
+    "name": "no token",
+    "as": null,
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "previewOfferLetter",
+    "name": "Finance gets no draft PDF",
+    "as": "finance",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "previewOfferLetter",
+    "name": "Recruiter gets no draft PDF",
+    "as": "recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "previewOfferLetter",
+    "name": "Head Recruiter gets no draft PDF",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "previewOfferLetter",
+    "name": "Team Lead gets no draft PDF",
+    "as": "tl_vasyl",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "previewOfferLetter",
+    "name": "HR previews the draft letter",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 200,
+    "script": "offer-pdf"
+  },
+  {
+    "operation": "markOfferSent",
+    "name": "a draft without a letter cannot be sent",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-s-early-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\"}",
+    "status": 409,
+    "code": "OFFER_LETTER_MISSING"
+  },
+  {
+    "operation": "getOfferFileUrl",
+    "name": "a version without a letter has no file",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{flow_app}}",
+      "offerId": "{{offer_id}}"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "formOfferLetter",
+    "name": "no token",
+    "as": null,
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-l-anon-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"letterDate\": \"{{offer_today}}\"}",
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "formOfferLetter",
+    "name": "Finance has no access",
+    "as": "finance",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-l-finance-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"letterDate\": \"{{offer_today}}\"}",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "formOfferLetter",
+    "name": "Recruiter may not form the letter",
+    "as": "recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-l-recruiter_gambling-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"letterDate\": \"{{offer_today}}\"}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "formOfferLetter",
+    "name": "Head Recruiter may not form the letter",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-l-head_recruiter_gambling-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"letterDate\": \"{{offer_today}}\"}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "formOfferLetter",
+    "name": "Team Lead may not form the letter",
+    "as": "tl_vasyl",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-l-tl_vasyl-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"letterDate\": \"{{offer_today}}\"}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "formOfferLetter",
+    "name": "HR may not form the letter",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-l-hr-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"letterDate\": \"{{offer_today}}\"}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "formOfferLetter",
+    "name": "a past letter date is refused",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-l-past-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"letterDate\": \"{{offer_past}}\"}",
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.letterDate",
+        "code": "date_in_past"
+      }
+    ]
+  },
+  {
+    "operation": "formOfferLetter",
+    "name": "Admin has to choose the signer",
+    "as": "admin",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-l-nosigner-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"letterDate\": \"{{offer_today}}\"}",
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.signerId",
+        "code": "required"
+      }
+    ]
+  },
+  {
+    "operation": "formOfferLetter",
+    "name": "Admin may not print a person who is not Head HR",
+    "as": "admin",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-l-wrong-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"letterDate\": \"{{offer_today}}\", \"signerId\": \"13edb8c8-47d3-4530-ae87-55b9624212d0\"}",
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.signerId",
+        "code": "not_eligible"
+      }
+    ]
+  },
+  {
+    "operation": "formOfferLetter",
+    "name": "Head HR forms the letter",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-l1-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"letterDate\": \"{{offer_today}}\"}",
+    "status": 200,
+    "script": "offer-written"
+  },
+  {
+    "operation": "formOfferLetter",
+    "name": "the same key replays",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-l1-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_prev}}, \"offerId\": \"{{offer_id}}\", \"letterDate\": \"{{offer_today}}\"}",
+    "status": 200,
+    "script": "offer-unchanged"
+  },
+  {
+    "operation": "formOfferLetter",
+    "name": "the same key with another body is refused",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-l1-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_prev}}, \"offerId\": \"{{offer_id}}\", \"letterDate\": \"{{offer_start}}\"}",
+    "status": 409,
+    "code": "IDEMPOTENCY_KEY_REUSED"
+  },
+  {
+    "operation": "formOfferLetter",
+    "name": "a stale version is refused",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-l-stale-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_prev}}, \"offerId\": \"{{offer_id}}\", \"letterDate\": \"{{offer_today}}\"}",
+    "status": 409,
+    "code": "STALE_STATE"
+  },
+  {
+    "operation": "getOfferFileUrl",
+    "name": "no token",
+    "as": null,
+    "params": {
+      "applicationId": "{{flow_app}}",
+      "offerId": "{{offer_id}}"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "getOfferFileUrl",
+    "name": "Finance gets no letter file",
+    "as": "finance",
+    "params": {
+      "applicationId": "{{flow_app}}",
+      "offerId": "{{offer_id}}"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getOfferFileUrl",
+    "name": "Recruiter gets no letter file",
+    "as": "recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}",
+      "offerId": "{{offer_id}}"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getOfferFileUrl",
+    "name": "Head Recruiter gets no letter file",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}",
+      "offerId": "{{offer_id}}"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getOfferFileUrl",
+    "name": "Team Lead gets no letter file",
+    "as": "tl_vasyl",
+    "params": {
+      "applicationId": "{{flow_app}}",
+      "offerId": "{{offer_id}}"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getOfferFileUrl",
+    "name": "an unknown version is 404",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{flow_app}}",
+      "offerId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getOfferFileUrl",
+    "name": "Head HR opens the letter",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{flow_app}}",
+      "offerId": "{{offer_id}}"
+    },
+    "query": {
+      "disposition": "inline"
+    },
+    "status": 200,
+    "script": "offer-file"
+  },
+  {
+    "operation": "getOfferFileUrl",
+    "name": "HR downloads the letter",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}",
+      "offerId": "{{offer_id}}"
+    },
+    "query": {
+      "disposition": "attachment"
+    },
+    "status": 200,
+    "script": "offer-file"
+  },
+  {
+    "operation": "markOfferSent",
+    "name": "no token",
+    "as": null,
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-s-anon-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\"}",
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "markOfferSent",
+    "name": "Finance has no access",
+    "as": "finance",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-s-finance-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\"}",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "markOfferSent",
+    "name": "Recruiter may not mark it sent",
+    "as": "recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-s-recruiter_gambling-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\"}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "markOfferSent",
+    "name": "Head Recruiter may not mark it sent",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-s-head_recruiter_gambling-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\"}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "markOfferSent",
+    "name": "Team Lead may not mark it sent",
+    "as": "tl_vasyl",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-s-tl_vasyl-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\"}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "markOfferSent",
+    "name": "HR may not mark it sent",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-s-hr-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\"}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "markOfferSent",
+    "name": "a stale version is refused",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-s-stale-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": 1, \"offerId\": \"{{offer_id}}\"}",
+    "status": 409,
+    "code": "STALE_STATE"
+  },
+  {
+    "operation": "markOfferSent",
+    "name": "Head HR marks the offer sent",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-s1-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\"}",
+    "status": 200,
+    "script": "offer-written",
+    "snapshot": "offer_sent"
+  },
+  {
+    "operation": "markOfferSent",
+    "name": "the same key replays",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-s1-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_prev}}, \"offerId\": \"{{offer_id}}\"}",
+    "status": 200,
+    "sameAs": "offer_sent"
+  },
+  {
+    "operation": "updateOfferDraft",
+    "name": "a sent version is not edited",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-e-sent-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"terms\": {\"amountMinor\": \"370000\", \"currency\": \"USD\", \"grossNet\": \"NET\", \"period\": \"MONTH\", \"startDate\": \"{{offer_start}}\", \"probationDays\": 90}}",
+    "status": 409,
+    "code": "INVALID_TRANSITION"
+  },
+  {
+    "operation": "getApplicationOffer",
+    "name": "Recruiter sees the sent terms without the letter",
+    "as": "recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 200,
+    "script": "offer-read-sent-ordinary"
+  },
+  {
+    "operation": "getApplicationOffer",
+    "name": "Head Recruiter sees the sent terms without the letter",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 200,
+    "script": "offer-read-sent-ordinary"
+  },
+  {
+    "operation": "getApplicationOffer",
+    "name": "Team Lead sees the sent terms without the letter",
+    "as": "tl_vasyl",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 200,
+    "script": "offer-read-sent-ordinary"
+  },
+  {
+    "operation": "getApplicationOffer",
+    "name": "Finance still has no access",
+    "as": "finance",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getOfferFileUrl",
+    "name": "Recruiter gets no file of a sent offer",
+    "as": "recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}",
+      "offerId": "{{offer_id}}"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "createOfferVersion",
+    "name": "HR may not replace a sent offer",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-r-hr-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "createOfferVersion",
+    "name": "Recruiter may not replace a sent offer",
+    "as": "recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-r-rec-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "createOfferVersion",
+    "name": "Head HR replaces the sent offer with version 2",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-v2-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}}",
+    "status": 200,
+    "script": "offer-written"
+  },
+  {
+    "operation": "getApplicationOffer",
+    "name": "Head HR reads version 2 and the replaced version 1",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 200,
+    "script": "offer-read-replaced"
+  },
+  {
+    "operation": "getApplicationOffer",
+    "name": "the owner Recruiter does not see version 2",
+    "as": "recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 200,
+    "script": "offer-read-replaced-ordinary"
+  },
+  {
+    "operation": "formOfferLetter",
+    "name": "Head HR forms version 2",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-l2-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"letterDate\": \"{{offer_today}}\"}",
+    "status": 200,
+    "script": "offer-written"
+  },
+  {
+    "operation": "markOfferSent",
+    "name": "Head HR sends version 2",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-s2-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\"}",
+    "status": 200,
+    "script": "offer-written"
+  },
+  {
+    "operation": "acceptOffer",
+    "name": "no token",
+    "as": null,
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-a-anon-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"confirmedStartDate\": \"{{offer_start}}\"}",
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "acceptOffer",
+    "name": "Finance has no access",
+    "as": "finance",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-a-finance-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"confirmedStartDate\": \"{{offer_start}}\"}",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "acceptOffer",
+    "name": "Recruiter may not record the answer",
+    "as": "recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-a-recruiter_gambling-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"confirmedStartDate\": \"{{offer_start}}\"}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "acceptOffer",
+    "name": "Head Recruiter may not record the answer",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-a-head_recruiter_gambling-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"confirmedStartDate\": \"{{offer_start}}\"}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "acceptOffer",
+    "name": "Team Lead may not record the answer",
+    "as": "tl_vasyl",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-a-tl_vasyl-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"confirmedStartDate\": \"{{offer_start}}\"}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "acceptOffer",
+    "name": "a start before the letter date is refused",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-a-early-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"confirmedStartDate\": \"{{offer_past}}\"}",
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.confirmedStartDate",
+        "code": "before_letter_date"
+      }
+    ]
+  },
+  {
+    "operation": "acceptOffer",
+    "name": "an answer to the replaced version is stale",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-a-old-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_first_id}}\", \"confirmedStartDate\": \"{{offer_start}}\"}",
+    "status": 409,
+    "code": "STALE_STATE"
+  },
+  {
+    "operation": "acceptOffer",
+    "name": "a stale version is refused",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-a-stale-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": 1, \"offerId\": \"{{offer_id}}\", \"confirmedStartDate\": \"{{offer_start}}\"}",
+    "status": 409,
+    "code": "STALE_STATE"
+  },
+  {
+    "operation": "acceptOffer",
+    "name": "HR records the acceptance",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-accept-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"confirmedStartDate\": \"{{offer_start}}\"}",
+    "status": 200,
+    "script": "offer-written",
+    "snapshot": "offer_accepted"
+  },
+  {
+    "operation": "acceptOffer",
+    "name": "the same key replays",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-accept-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_prev}}, \"offerId\": \"{{offer_id}}\", \"confirmedStartDate\": \"{{offer_start}}\"}",
+    "status": 200,
+    "sameAs": "offer_accepted"
+  },
+  {
+    "operation": "acceptOffer",
+    "name": "the same key with another body is refused",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-accept-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_prev}}, \"offerId\": \"{{offer_id}}\", \"confirmedStartDate\": \"{{offer_later}}\"}",
+    "status": 409,
+    "code": "IDEMPOTENCY_KEY_REUSED"
+  },
+  {
+    "operation": "createOfferVersion",
+    "name": "HR may not replace an accepted offer",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-x-hr-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"comment\": \"Приватна причина заміни\"}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "createOfferVersion",
+    "name": "replacing an accepted offer needs a comment",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-x-nocomment-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}}",
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.comment",
+        "code": "required"
+      }
+    ]
+  },
+  {
+    "operation": "createOfferVersion",
+    "name": "Head HR replaces the accepted offer with version 3",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-v3-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"comment\": \"Приватна причина заміни\"}",
+    "status": 200,
+    "script": "offer-written"
+  },
+  {
+    "operation": "getApplicationOffer",
+    "name": "HR reads version 3",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 200,
+    "script": "offer-read-third"
+  },
+  {
+    "operation": "getApplicationOffer",
+    "name": "Recruiter does not see version 3 or the replacement reason",
+    "as": "recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 200,
+    "script": "offer-read-third-ordinary"
+  },
+  {
+    "operation": "getApplicationOffer",
+    "name": "Head Recruiter does not see version 3 or the replacement reason",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 200,
+    "script": "offer-read-third-ordinary"
+  },
+  {
+    "operation": "getApplicationOffer",
+    "name": "Team Lead does not see version 3 or the replacement reason",
+    "as": "tl_vasyl",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 200,
+    "script": "offer-read-third-ordinary"
+  },
+  {
+    "operation": "formOfferLetter",
+    "name": "Head HR forms version 3",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-l3-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"letterDate\": \"{{offer_today}}\"}",
+    "status": 200,
+    "script": "offer-written"
+  },
+  {
+    "operation": "markOfferSent",
+    "name": "Head HR sends version 3",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-s3-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\"}",
+    "status": 200,
+    "script": "offer-written"
+  },
+  {
+    "operation": "declineOffer",
+    "name": "no token",
+    "as": null,
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-d-anon-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"reasonCode\": \"SALARY_MISMATCH\", \"comment\": \"Приватна причина відмови\"}",
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "declineOffer",
+    "name": "Finance has no access",
+    "as": "finance",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-d-finance-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"reasonCode\": \"SALARY_MISMATCH\", \"comment\": \"Приватна причина відмови\"}",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "declineOffer",
+    "name": "Recruiter may not record the refusal",
+    "as": "recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-d-recruiter_gambling-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"reasonCode\": \"SALARY_MISMATCH\", \"comment\": \"Приватна причина відмови\"}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "declineOffer",
+    "name": "Head Recruiter may not record the refusal",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-d-head_recruiter_gambling-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"reasonCode\": \"SALARY_MISMATCH\", \"comment\": \"Приватна причина відмови\"}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "declineOffer",
+    "name": "Team Lead may not record the refusal",
+    "as": "tl_vasyl",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-d-tl_vasyl-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"reasonCode\": \"SALARY_MISMATCH\", \"comment\": \"Приватна причина відмови\"}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "declineOffer",
+    "name": "an unknown reason is refused",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-d-reason-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"reasonCode\": \"NOPE\", \"comment\": \"Приватна причина відмови\"}",
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.reasonCode",
+        "code": "unknown_reason"
+      }
+    ]
+  },
+  {
+    "operation": "declineOffer",
+    "name": "the reason OTHER needs a comment",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-d-other-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"reasonCode\": \"OTHER\"}",
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.comment",
+        "code": "required"
+      }
+    ]
+  },
+  {
+    "operation": "declineOffer",
+    "name": "a stale version is refused",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-d-stale-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": 1, \"offerId\": \"{{offer_id}}\", \"reasonCode\": \"SALARY_MISMATCH\", \"comment\": \"Приватна причина відмови\"}",
+    "status": 409,
+    "code": "STALE_STATE"
+  },
+  {
+    "operation": "declineOffer",
+    "name": "HR records the refusal",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-decline-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"offerId\": \"{{offer_id}}\", \"reasonCode\": \"SALARY_MISMATCH\", \"comment\": \"Приватна причина відмови\"}",
+    "status": 200,
+    "script": "offer-written",
+    "snapshot": "offer_declined"
+  },
+  {
+    "operation": "declineOffer",
+    "name": "the same key replays",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-decline-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_prev}}, \"offerId\": \"{{offer_id}}\", \"reasonCode\": \"SALARY_MISMATCH\", \"comment\": \"Приватна причина відмови\"}",
+    "status": 200,
+    "sameAs": "offer_declined"
+  },
+  {
+    "operation": "declineOffer",
+    "name": "the same key with another body is refused",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-decline-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_prev}}, \"offerId\": \"{{offer_id}}\", \"reasonCode\": \"OFFER_DECLINED_BY_CANDIDATE\", \"comment\": \"Приватна причина відмови\"}",
+    "status": 409,
+    "code": "IDEMPOTENCY_KEY_REUSED"
+  },
+  {
+    "operation": "getApplicationOffer",
+    "name": "HR reads the decline comment",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 200,
+    "script": "offer-read-declined"
+  },
+  {
+    "operation": "getApplicationOffer",
+    "name": "Recruiter sees the reason without the comment",
+    "as": "recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 200,
+    "script": "offer-read-declined-ordinary"
+  },
+  {
+    "operation": "getApplicationOffer",
+    "name": "Head Recruiter sees the reason without the comment",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 200,
+    "script": "offer-read-declined-ordinary"
+  },
+  {
+    "operation": "getApplicationOffer",
+    "name": "Team Lead sees the reason without the comment",
+    "as": "tl_vasyl",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 200,
+    "script": "offer-read-declined-ordinary"
+  },
+  {
+    "operation": "getApplicationOffer",
+    "name": "Finance sees no declined offer",
+    "as": "finance",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getCandidate",
+    "name": "the Recruiter card carries no salary or private text",
+    "as": "recruiter_gambling",
+    "params": {
+      "candidateId": "{{flow_cand_a}}"
+    },
+    "status": 200,
+    "script": "offer-no-leak"
+  },
+  {
+    "operation": "getCandidateHistory",
+    "name": "the Recruiter history carries no salary or private text",
+    "as": "recruiter_gambling",
+    "params": {
+      "candidateId": "{{flow_cand_a}}"
+    },
+    "status": 200,
+    "script": "offer-no-leak"
+  },
+  {
+    "operation": "getCandidateHistory",
+    "name": "the Team Lead history carries no salary or private text",
+    "as": "tl_vasyl",
+    "params": {
+      "candidateId": "{{flow_cand_a}}"
+    },
+    "status": 200,
+    "script": "offer-no-leak"
+  },
+  {
+    "operation": "listMyTasks",
+    "name": "the Recruiter tasks carry no salary or private text",
+    "as": "recruiter_gambling",
+    "status": 200,
+    "script": "offer-no-leak"
+  },
+  {
+    "operation": "withdrawApplication",
+    "name": "the Recruiter closes the throwaway application",
+    "as": "recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-withdrawApplication-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_ver}}, \"comment\": \"Перевірка API\"}",
+    "status": 200,
+    "script": "flow-app-withdrawn"
+  },
+  {
+    "operation": "getApplicationOffer",
+    "name": "a closed application keeps the sent history for the owner",
+    "as": "recruiter_gambling",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 200,
+    "script": "offer-read-closed"
+  },
+  {
+    "operation": "getCandidate",
+    "name": "the offer candidate has no open application",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "candidateId": "{{flow_cand_a}}"
+    },
+    "status": 200,
+    "script": "flow-card-a"
+  },
+  {
+    "operation": "deleteCandidate",
+    "name": "Admin removes the offer candidate",
+    "as": "admin",
+    "params": {
+      "candidateId": "{{flow_cand_a}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-offer-delete-{{offer_run}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_cand_a_ver}}, \"reason\": \"Тестовий запис\"}",
+    "status": 200
+  },
+  {
+    "operation": "getApplicationOffer",
+    "name": "a deleted candidate has no offer",
+    "as": "admin",
+    "params": {
+      "applicationId": "{{flow_app}}"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "changeVacancyStatus",
+    "name": "Admin cancels the offer vacancy",
+    "as": "admin",
+    "params": {
+      "vacancyId": "{{flow_vac_a}}"
+    },
+    "body": "{\"action\": \"CANCEL\", \"reason\": \"Тест API {{offer_run}}\", \"expectedVersion\": {{flow_vac_a_ver}}}",
+    "status": 200
+  },
+  {
+    "operation": "patchPosition",
+    "name": "the offer position is switched off",
+    "as": "admin",
+    "params": {
+      "positionId": "{{flow_position}}"
+    },
+    "body": "{\"expectedVersion\": {{flow_position_ver}}, \"isActive\": false}",
+    "status": 200,
+    "freshRateWindow": true
+  }
+]
