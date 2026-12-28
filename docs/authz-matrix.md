@@ -91,6 +91,8 @@ Clone (VAC-05) = `vacancy.read` on source **and** `vacancy.create` in the vertic
 
 ¹⁴ D235: A Team Lead of a closed application (refused, withdrawn or probation failed) sees only the comments written up to the close, in the text they had then, and his own; so he does not learn that the candidate was passed on (D225). Private notes (CAND-07) have no permission code: the author alone, on a card he can open; no Admin exception (D192).
 
+¹⁵ Listed only when the caller may also read the rejected source application and the candidate is in the caller’s pool scope. A clone the caller cannot read is 404; readable without the right to add is 403. The list cursor is bound to the user and the vacancy.
+
 ### 2.3 Applications & pipeline (actions map 1:1 to `docs/pipeline-state-machine.md`)
 
 | Permission                                                                                                      | ADM | HREC     | REC   | HHR | HR  | TL  | FIN | PRD                                                                              |
@@ -100,6 +102,7 @@ Clone (VAC-05) = `vacancy.read` on source **and** `vacancy.create` in the vertic
 | `application.reactivate`                                                                                        | G   | V        | own ⚠ | —   | —   | —   | —   | ARCH-01, ROUTE-11, D188                                                          |
 | `application.route` (next Team Lead: options and pick)                                                          | G   | V        | own   | —   | —   | —   | —   | ROUTE-08, ADR-026 §7                                                             |
 | «Група розподілу» panel (`vacancy.read` + `application.create` in the vertical; no own code)                    | G   | V        | V     | —   | —   | —   | —   | D188, ADR-026 §7                                                                 |
+| Clone suggestions, block and list (`vacancy.read` + `application.create` on the clone; no own code) ¹⁵          | G   | V        | own   | —   | —   | —   | —   | VAC-05, D192, D296                                                               |
 | `application.move.in_work`                                                                                      | G   | V        | own   | —   | —   | —   | —   | §6.1                                                                             |
 | `application.move.submitted_to_tl`                                                                              | G   | V        | own   | —   | —   | —   | —   | §6.1 ¹³                                                                          |
 | `application.tl_decision` (accept/decline)                                                                      | G   | —        | —     | —   | —   | sub | —   | §6.1 #3                                                                          |

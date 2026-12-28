@@ -1,5 +1,11 @@
 # PROGRESS
 
+## 2026-12-28 — Clone suggestions (3.7) [VAC-05, D154, D192, D296]
+
+- Card of a clone shows «Відхилені, але хороші»; `GET /api/v1/vacancies/{id}/clone-suggestions`; adding uses `POST /applications`. No migration.
+- Not done here: E2E and screen captures (QA), build and bundle budgets (CI).
+- Known limit: the Head Recruiter query reads `candidate` by a sequential scan (hash join), about 16 ms at the perf seed.
+
 ## 2026-12-28 — Closing: probation (3.6) [PROB-01..07, SHOT-01..03, D282-D295]
 
 | Part      | In the product                                                                                                     |
