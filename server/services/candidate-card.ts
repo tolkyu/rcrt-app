@@ -34,7 +34,7 @@ import { addsApplicationsIn, vacancyReadWhere } from '../authz/vacancy-scope';
 import { rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
 import type { DbExecutor } from '../db';
-import { stageEntryProgress } from '../domain/probation/stage-entry';
+import { runningProbation } from '../domain/probation/period';
 import { NotFoundError, ValidationError } from '../http/errors';
 import { uuidOf } from '../http/params';
 import { logger } from '../observability/logger';
@@ -109,14 +109,7 @@ export function presentApplication(
     visibleIds.has(app.reactivatedFromApplicationId)
       ? { reactivatedFromApplicationId: app.reactivatedFromApplicationId }
       : {}),
-    ...(app.stage === 'PROBATION'
-      ? {
-          probation: stageEntryProgress(
-            { startedAt: app.stageEnteredAt, lengthDays: app.probationDays },
-            ctx.clock,
-          ),
-        }
-      : {}),
+    ...runningProbation(app.stage, app.probation, ctx.clock),
   };
 }
 

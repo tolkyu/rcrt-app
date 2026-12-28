@@ -477,7 +477,7 @@ Reading uses `application.read`; no new read code. `ApplicationWritePermission` 
 | C13 | Automatic `FILLED` is 3.6                                                                                 | Code S6: remove the note in `domain/vacancy-status/transitions.ts`                                     |
 | C14 | «Випробування · {n} дн.» (D289)                                                                           | Code S10: `messages/uk.json`                                                                           |
 
-## 11. Open owner questions
+## 11. Owner questions (answered)
 
 | №     | Question                                                                                          | Recommendation                                                                                                                                                                                                 |
 | ----- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -485,7 +485,7 @@ Reading uses `application.read`; no new read code. `ApplicationWritePermission` 
 | Q-272 | Texts outside D289: correction and undo history rows, two undo refusals                           | «Дату початку виправлено» · «Завершення випробування скасовано» · «Минуло більше 7 днів. Скасувати завершення не можна.» · «Кандидат уже має активну кандидатуру на цю посаду. Скасувати завершення не можна.» |
 | Q-273 | Labels in «Журнал дій» for the five audit actions                                                 | «Випробування розпочато» · «Випробування пройдено» · «Випробувальний термін не пройдено» · «Дату початку виправлено» · «Завершення випробування скасовано»                                                     |
 
-Q-271 blocks the reopen part of S6; Q-272 and Q-273 block S13 and S15 texts only.
+Answered 2026-12-28: D290 (Q-271), D291 (Q-272), D292 (Q-273).
 
 ## 12. Slices (≤ 400 changed lines each, tests included)
 
@@ -545,10 +545,19 @@ Q-271 blocks the reopen part of S6; Q-272 and Q-273 block S13 and S15 texts only
 
 ## 15. Errata (slice S2a)
 
-| Topic                       | As built                                                                                                                          |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Probation event payloads    | All five take optional `recipientUserIds` (§4.3 recipients).                                                                      |
-| `NOTHING_CHANGED` (no §4.1) | 400 on `body.startDate`.                                                                                                          |
-| Missing reason              | Plain `reasonCode` schema error (400 `VALIDATION_FAILED`); no own code.                                                           |
-| Audit actions               | `probation.*` are not in `AUDIT_ACTION_GROUPS` until Q-273 gives labels: «Журнал дій» shows «Інша дія» and cannot filter by them. |
-| `vacancy.status_changed`    | S6 must not return `recipientUserIds` from the vacancy history service.                                                           |
+| Topic                       | As built                                                                |
+| --------------------------- | ----------------------------------------------------------------------- |
+| Probation event payloads    | All five take optional `recipientUserIds` (§4.3 recipients).            |
+| `NOTHING_CHANGED` (no §4.1) | 400 on `body.startDate`.                                                |
+| Missing reason              | Plain `reasonCode` schema error (400 `VALIDATION_FAILED`); no own code. |
+| `vacancy.status_changed`    | S6 must not return `recipientUserIds` from the vacancy history service. |
+
+## 16. Errata (slice S7)
+
+| Topic                      | As built                                                                                                                   |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Event subject              | Every `probation.*` event has `subjectType = 'probation'` and `subjectId` = the probation row id.                          |
+| Seeded `probation.started` | No `offerId`, `offerVersionNo`: seeded probations have no offer (`offer_id` null).                                         |
+| `GET probation`            | Also answers `applicationVersion` for `expectedVersion`.                                                                   |
+| Vacancy rows               | A correlated probe on the unique index, not a join: the join became a sequential scan of `probation`.                      |
+| `probation.started` offer  | The schema takes `offerId` and `offerVersionNo` as optional or null (`offer_id` may be null, §2.1). The writer sends both. |

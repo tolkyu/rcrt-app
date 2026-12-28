@@ -9,12 +9,6 @@ import {
   offerSalaryReadWhere,
 } from '../authz/candidate-scope';
 import type { PermissionCode } from '../authz/permissions';
-import {
-  STAGES,
-  type ApplicationRef,
-  type UserId,
-  type VerticalId,
-} from '../authz/types';
 import type { RequestContext } from '../context/request-context';
 import { offerActions } from '../domain/offer/actions';
 import {
@@ -32,6 +26,7 @@ import {
   type OfferVersionRead,
 } from '../repositories/offer-read';
 import { liveApplicationWhere } from '../repositories/polygraph';
+import { applicationRef } from './shared/application-ref';
 
 const CLOSING_PERMISSIONS = [
   'application.reject.hr',
@@ -39,21 +34,6 @@ const CLOSING_PERMISSIONS = [
   'application.move_back.hr',
   'offer.send',
 ] as const satisfies readonly PermissionCode[];
-
-const applicationRef = (
-  applicationId: string,
-  facts: OfferApplicationRead,
-): ApplicationRef => ({
-  type: 'application',
-  id: applicationId,
-  verticalId: facts.verticalId as VerticalId,
-  stage: facts.stage,
-  maxStageReached: STAGES[facts.maxStageReached - 1]!,
-  ownerId: facts.ownerId as UserId,
-  sourcerId: facts.sourcerId as UserId,
-  teamLeadId: facts.teamLeadId as UserId | null,
-  splitRecipientIds: [],
-});
 
 function termsOf(row: OfferVersionRead): OfferTerms | null {
   const { amountMinor, currency, grossNet, period, startDate, probationDays } =

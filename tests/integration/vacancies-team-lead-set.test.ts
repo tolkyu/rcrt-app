@@ -9,6 +9,7 @@ import { positionNameKey } from '../../lib/position-name';
 import { VACANCY_WRITE_RATE_LIMIT } from '../../lib/schemas/vacancy';
 import type { RequestContext } from '../../server/context/request-context';
 import * as schema from '../../server/db/schema';
+import { getApplication } from '../../server/services/application-read';
 import { getVacancyDetail } from '../../server/services/vacancy';
 import { patchVacancyDraft } from '../../server/services/vacancy-draft';
 import { setVacancyTeamLead } from '../../server/services/vacancy-team-lead-set';
@@ -82,7 +83,6 @@ type Scenario = Parameters<Parameters<typeof scenario>[0]>[0];
 const leadRole = (verticalId = world.verticals.v1): Roles => [
   { role: 'TEAM_LEAD', verticalId },
 ];
-/** Open vacancy of the first vertical with no Team Lead. */
 const free = () => world.v.recruiterInitiated;
 
 const set = (
@@ -119,7 +119,6 @@ const piiOf = async (s: Scenario, id: string) => {
 const auditsOf = (s: Scenario, id: string) =>
   s.tx.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, id));
 
-/** A refused or no-op request leaves the row, the events, their PII rows and the audit trail exactly as they were. */
 async function expectUntouched(
   s: Scenario,
   id: string,
@@ -189,13 +188,7 @@ async function addApplication(
 }
 
 describe('Team Lead replacement and removal [D189]', () => {
-  it.each([
-    'SUBMITTED_TO_TL',
-    'TL_INTERVIEW',
-    'POLYGRAPH',
-    'OFFER',
-    'PROBATION',
-  ] as const)(
+  it.each(['SUBMITTED_TO_TL', 'TL_INTERVIEW', 'POLYGRAPH', 'OFFER'] as const)(
     'refuses replacement with an active application at %s without partial propagation',
     async (stage) => {
       await scenario(async (s) => {
@@ -378,7 +371,7 @@ describe('Team Lead replacement and removal [D189]', () => {
       expect(
         (await getVacancyDetail(head, world.v.assignedOpen))
           .teamLeadApplications,
-      ).toEqual({ movable: 2, passed: 2 });
+      ).toEqual({ movable: 2, passed: 2, probation: 0 });
       expect(
         await getVacancyDetail(head, world.v.recruiterInitiated),
       ).not.toHaveProperty('teamLeadApplications');
@@ -433,6 +426,137 @@ describe('Team Lead replacement and removal [D189]', () => {
       await expectUntouched(s, world.v.assignedOpen, world.users.tlA);
     });
   });
+});
+
+describe('Team Lead takeover of people on probation [D286]', () => {
+  const STATUSES = ['OPEN', 'ON_HOLD', 'FILLED', 'CANCELLED'] as const;
+  const closedColumns = (status: (typeof STATUSES)[number]) => ({
+    status,
+    closedAt: status === 'FILLED' || status === 'CANCELLED' ? NOW : null,
+    cancelledAt: status === 'CANCELLED' ? NOW : null,
+  });
+  const inStatus = (s: Scenario, status: (typeof STATUSES)[number]) =>
+    s.tx
+      .update(schema.vacancy)
+      .set(closedColumns(status))
+      .where(eq(schema.vacancy.id, world.v.assignedOpen));
+
+  it.each(STATUSES)(
+    '%s with a person on probation: moves them, keeps closed ones, old lead loses access',
+    async (status) => {
+      await scenario(async (s) => {
+        const lead = await addUser(s.tx, { roles: leadRole() });
+        await inStatus(s, status);
+        const moved = await addApplication(s, 'PROBATION');
+        const kept = await addApplication(s, 'PROBATION_FAILED');
+        const asOld = s.asNew(leadRole(), { userId: world.users.tlA });
+        const asNew = s.asNew(leadRole(), { userId: lead });
+        expect(await getApplication(asOld, moved.id)).toMatchObject({
+          id: moved.id,
+        });
+        const head = await s.as(roles().head);
+        expect(
+          await getVacancyDetail(head, world.v.assignedOpen),
+        ).toMatchObject({
+          canSetTeamLead: true,
+          teamLeadApplications: { movable: 0, passed: 0, probation: 1 },
+        });
+        expect(await set(head, world.v.assignedOpen, lead)).toMatchObject({
+          status,
+          version: 2,
+          teamLead: { id: lead },
+        });
+        expect(
+          await s.tx
+            .select()
+            .from(schema.application)
+            .where(eq(schema.application.id, moved.id)),
+        ).toEqual([{ ...moved, teamLeadId: lead, version: 2, updatedAt: NOW }]);
+        expect(
+          await s.tx
+            .select()
+            .from(schema.application)
+            .where(eq(schema.application.id, kept.id)),
+        ).toEqual([kept]);
+        expect(
+          (await eventsOf(s, world.v.assignedOpen))
+            .filter(({ type }) => type === 'application.team_lead_changed')
+            .map(({ applicationId }) => applicationId),
+        ).toEqual([moved.id]);
+        expect(await problem(getApplication(asOld, moved.id))).toMatchObject({
+          status: 404,
+        });
+        expect(await getApplication(asNew, moved.id)).toMatchObject({
+          id: moved.id,
+        });
+      });
+    },
+  );
+
+  it.each(['FILLED', 'CANCELLED'] as const)(
+    '%s without a person on probation stays closed, also to the same lead',
+    async (status) => {
+      await scenario(async (s) => {
+        const ctx = await s.as(roles().head);
+        const lead = await addUser(s.tx, { roles: leadRole() });
+        await inStatus(s, status);
+        await addApplication(s, 'PROBATION', { deleted: true });
+        await addApplication(s, 'PROBATION_PASSED');
+        expect(await getVacancyDetail(ctx, world.v.assignedOpen)).toMatchObject(
+          { canSetTeamLead: false },
+        );
+        for (const target of [lead, world.users.tlA, null])
+          expect(await problem(set(ctx, world.v.assignedOpen, target))).toEqual(
+            { status: 409, code: 'VACANCY_CLOSED' },
+          );
+        await expectUntouched(s, world.v.assignedOpen, world.users.tlA);
+      });
+    },
+  );
+
+  it.each(STATUSES)('refuses removal on %s with probation', async (status) => {
+    await scenario(async (s) => {
+      const ctx = await s.as(roles().admin);
+      await inStatus(s, status);
+      await addApplication(s, 'PROBATION');
+      expect(await problem(set(ctx, world.v.assignedOpen, null))).toEqual({
+        status: 409,
+        code: 'TEAM_LEAD_REMOVE_BLOCKED',
+      });
+      await expectUntouched(s, world.v.assignedOpen, world.users.tlA);
+    });
+  });
+
+  it('a blocking stage still refuses on a closed vacancy with probation', async () => {
+    await scenario(async (s) => {
+      const ctx = await s.as(roles().head);
+      const lead = await addUser(s.tx, { roles: leadRole() });
+      await inStatus(s, 'CANCELLED');
+      await addApplication(s, 'PROBATION');
+      await addApplication(s, 'OFFER');
+      expect(await problem(set(ctx, world.v.assignedOpen, lead))).toEqual({
+        status: 409,
+        code: 'TEAM_LEAD_CHANGE_BLOCKED',
+      });
+      await expectUntouched(s, world.v.assignedOpen, world.users.tlA);
+    });
+  });
+
+  it.each(['recruiter', 'teamLead'] as const)(
+    '%s may not take over a filled vacancy',
+    async (who) => {
+      await scenario(async (s) => {
+        const lead = await addUser(s.tx, { roles: leadRole() });
+        await inStatus(s, 'FILLED');
+        await addApplication(s, 'PROBATION');
+        const ctx = await s.as(roles()[who]);
+        expect(
+          await problem(set(ctx, world.v.assignedOpen, lead)),
+        ).toMatchObject({ status: 403 });
+        await expectUntouched(s, world.v.assignedOpen, world.users.tlA);
+      });
+    },
+  );
 });
 
 describe('First Team Lead assignment, allowed callers [STORY-VAC-03-2, D130 (3)]', () => {
@@ -645,7 +769,6 @@ describe('Team Lead assignment, denied callers [STORY-VAC-03-2, SEC-VC-03]', () 
   it('someone else draft is 404 for a Head Recruiter and for an Admin who is not the author', async () => {
     await scenario(async (s) => {
       const lead = await addUser(s.tx, { roles: leadRole() });
-      // The world's drafts are authored by `world.users.admin`; the scenario actor is a different Admin.
       for (const who of ['admin', 'head'] as const)
         expect(
           await problem(set(await s.as(roles()[who]), open.ownDraft, lead)),

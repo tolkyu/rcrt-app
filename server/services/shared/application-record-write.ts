@@ -77,6 +77,7 @@ export async function writeApplicationRecord(
     readonly permissions: readonly ApplicationWritePermission[];
     readonly body: { readonly expectedVersion: number };
     readonly otherUserIds?: readonly string[];
+    readonly vacancyLock?: Parameters<typeof lockVacancyForTransition>[2];
     readonly write: (
       step: ApplicationRecordStep,
     ) => Promise<ApplicationRecordChange>;
@@ -120,7 +121,11 @@ export async function writeApplicationRecord(
     if (!refs) throw new NotFoundError();
     if (!(await lockCandidateRow(tx, refs.candidateId)))
       throw new NotFoundError();
-    const vacancy = await lockVacancyForTransition(tx, refs.vacancyId);
+    const vacancy = await lockVacancyForTransition(
+      tx,
+      refs.vacancyId,
+      definition.vacancyLock,
+    );
     if (!vacancy) throw new NotFoundError();
     const locked = await lockApplicationForTransition(tx, applicationId, {
       read,

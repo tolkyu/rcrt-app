@@ -39,7 +39,7 @@ import {
   canSelfAssign,
   canSetTeamLead,
 } from '../authz/vacancy-assignment';
-import { needsMfa } from '../authz/vacancy-mfa';
+import { needsMfa, needsTeamLeadMfa } from '../authz/vacancy-mfa';
 import { permittedStatusActions } from '../authz/vacancy-status';
 import { canChangeUrgency } from '../authz/vacancy-urgency';
 import { isTeamEditable } from '../authz/vacancy-assignment';
@@ -225,11 +225,19 @@ export async function readVacancy(
       ),
     );
   const verticalId = detail.vertical.id as VerticalId;
+  const hasProbation = teamLeadApplications.probation > 0;
   const setsTeamLead = canSetTeamLead(ctx.auth, {
     verticalId,
     status: detail.status,
     teamLead: detail.teamLead,
+    hasProbation,
   });
+  const mfaFacts = {
+    verticalId,
+    status: detail.status,
+    teamLead: detail.teamLead,
+    hasProbation,
+  };
   return {
     ...detail,
     vertical: { ...detail.vertical, id: verticalId },
@@ -257,11 +265,10 @@ export async function readVacancy(
     canDelete: await canDeleteVacancy(ctx, db, detail),
     canProposeFromPool: await canProposeFromPool(ctx, db, detail),
     canReadRoutingGroup: addsApplicationsIn(ctx.auth, verticalId),
-    needsMfa: needsMfa(ctx.auth, {
-      verticalId,
-      status: detail.status,
-      teamLead: detail.teamLead,
-    }),
+    needsMfa: needsMfa(ctx.auth, mfaFacts),
+    ...(needsTeamLeadMfa(ctx.auth, mfaFacts)
+      ? { needsTeamLeadMfa: true as const }
+      : {}),
   };
 }
 

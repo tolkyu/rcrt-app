@@ -19,6 +19,7 @@ import type { UserId, Stage } from '../../server/authz/types';
 import type { RequestContext } from '../../server/context/request-context';
 import * as schema from '../../server/db/schema';
 import { fixedClock } from '../../server/domain/clock';
+import { insertProbations } from '../../server/repositories/probation';
 import { recountStageCounts } from '../../server/repositories/vacancy-stage-count';
 import { userHasOpenVacancyWork } from '../../server/repositories/open-work';
 import { deactivateUser } from '../../server/services/user-activation';
@@ -136,6 +137,16 @@ async function add(
   });
   applicationIds.push(id);
   rows.set(label, id);
+  if (stage === 'PROBATION')
+    await insertProbations(writer, [
+      {
+        id: randomUUID(),
+        applicationId: id,
+        startDate: '2026-11-08',
+        probationDays: 90,
+        createdBy: owner,
+      },
+    ]);
   return { id, candidateId };
 }
 beforeAll(async () => {
@@ -183,8 +194,13 @@ beforeAll(async () => {
 afterAll(async () => {
   if (world) {
     await admin`delete from app.vacancy_stage_count where vacancy_id in ${admin(Object.values(world.v))}`;
-    if (applicationIds.length)
+    if (applicationIds.length) {
+      await admin.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`delete from app.probation where application_id in ${tx(applicationIds)}`;
+      });
       await admin`delete from app.application where id in ${admin(applicationIds)}`;
+    }
     if (candidateIds.length) {
       await admin`update app.candidate set merged_into_id=null where id in ${admin(candidateIds)}`;
       await admin`delete from app.candidate where id in ${admin(candidateIds)}`;
@@ -384,7 +400,12 @@ describe('native vacancy application scope and counts', () => {
       result.find((row) => row.id === rows.get('transferred'))?.candidate,
     ).toMatchObject({ id: null, fullName: 'Private fixture transferred' });
     const prob = result.find((row) => row.id === rows.get('probation'));
-    expect(prob?.probation).toEqual({ day: 35, length: 90, daysLeft: 55 });
+    expect(prob?.probation).toEqual({
+      day: 35,
+      length: 90,
+      daysLeft: 55,
+      phase: 'RUNNING',
+    });
     const historicalOwnerId = randomUUID();
     const actorId = randomUUID();
     await writer.insert(schema.appUser).values([

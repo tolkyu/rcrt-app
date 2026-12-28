@@ -21,7 +21,8 @@ export default function RemoveTeamLeadDialog({
   const failureText = useFailureText();
   const { pending, failure, set, mountedRef } = useSetTeamLead(vacancy);
   const counts = vacancy.teamLeadApplications;
-  const active = (counts?.movable ?? 0) + (counts?.passed ?? 0);
+  const active =
+    (counts?.movable ?? 0) + (counts?.passed ?? 0) + (counts?.probation ?? 0);
   const retired = failure === 'teamLeadRemoveBlocked' || failure === 'closed';
   return (
     <ConfirmDialog

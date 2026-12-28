@@ -42,7 +42,9 @@ export default function TeamLeadDialog({
   const loaded = query.data !== undefined;
   const chosen = items.find((item) => item.id === choice);
   const changed = chosen !== undefined && chosen.id !== vacancy.teamLead?.id;
-  const movable = vacancy.teamLeadApplications?.movable ?? 0;
+  const movable =
+    (vacancy.teamLeadApplications?.movable ?? 0) +
+    (vacancy.teamLeadApplications?.probation ?? 0);
   const passed = vacancy.teamLeadApplications?.passed ?? 0;
   const retired = failure === 'teamLeadChangeBlocked';
   const closeRef = useRef<HTMLButtonElement>(null);

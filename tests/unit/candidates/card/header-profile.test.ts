@@ -68,7 +68,7 @@ function build(overrides: Record<string, unknown> = {}): CandidateCard {
         closedAt: null,
         vacancy: { id: VACANCY, number: 'V-0001', title: 'Тестова вакансія' },
         owner: { id: ID, fullName: 'Тестовий відповідальний', isActive: true },
-        probation: { day: 35, length: 90, daysLeft: 55 },
+        probation: { day: 35, length: 90, daysLeft: 55, phase: 'RUNNING' },
       },
     ],
     ...overrides,

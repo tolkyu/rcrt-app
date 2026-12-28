@@ -6,19 +6,21 @@ import { PipelineFormDialog } from '@/components/applications/pipeline-form-dial
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { ApiError } from '@/lib/api-client';
+import { kyivDate } from '@/lib/kyiv-date';
 import { OfferWarnings } from './offer-warnings';
 import { useOfferDialog, type OfferDialogProps } from './use-offer-dialog';
 
-type StartError = 'startDateRequired' | 'beforeLetterDate';
+type StartError = 'startDateRequired' | 'beforeLetterDate' | 'beforeAcceptance';
 
 export default function OfferAcceptDialog(props: OfferDialogProps) {
   const t = useTranslations('applications.offer');
   const id = useId();
   const startRef = useRef<HTMLInputElement>(null);
-  const [date, setDate] = useState(
-    props.opened.versions[0]?.terms?.startDate ?? '',
+  const planned = props.opened.versions[0]?.terms?.startDate ?? '';
+  const [date, setDate] = useState(planned);
+  const [refused, setRefused] = useState<StartError | null>(() =>
+    planned && planned < kyivDate(new Date()) ? 'beforeAcceptance' : null,
   );
-  const [refused, setRefused] = useState<StartError | null>(null);
   const refuse = (error: StartError) => {
     setRefused(error);
     startRef.current?.focus();
@@ -34,13 +36,17 @@ export default function OfferAcceptDialog(props: OfferDialogProps) {
       refuse(
         issue.code === 'before_letter_date'
           ? 'beforeLetterDate'
-          : 'startDateRequired',
+          : issue.code === 'date_in_past'
+            ? 'beforeAcceptance'
+            : 'startDateRequired',
       );
       return true;
     },
   });
   const { latest, target } = dialog;
   const letterDate = latest?.letter?.letterDate;
+  const today = kyivDate(new Date());
+  const min = letterDate && letterDate > today ? letterDate : today;
   return (
     <PipelineFormDialog
       title={t('actions.ACCEPT')}
@@ -58,6 +64,7 @@ export default function OfferAcceptDialog(props: OfferDialogProps) {
         if (!latest) return;
         if (!date) return refuse('startDateRequired');
         if (letterDate && date < letterDate) return refuse('beforeLetterDate');
+        if (date < kyivDate(new Date())) return refuse('beforeAcceptance');
         setRefused(null);
         dialog.submit({
           path: 'accept',
@@ -81,7 +88,7 @@ export default function OfferAcceptDialog(props: OfferDialogProps) {
             {...control}
             ref={startRef}
             type="date"
-            min={letterDate}
+            min={min}
             max="2100-12-31"
             value={date}
             readOnly={dialog.pending}

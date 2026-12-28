@@ -18,7 +18,7 @@ import {
 } from '../authz/candidate-scope';
 import { rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
-import { stageEntryProgress } from '../domain/probation/stage-entry';
+import { runningProbation } from '../domain/probation/period';
 import { ValidationError } from '../http/errors';
 import {
   listCandidateOwners,
@@ -55,14 +55,7 @@ function present(
         number: formatVacancyNumber(BigInt(app.vacancy.publicNo)),
         title: app.vacancy.title,
       },
-      ...(app.stage === 'PROBATION'
-        ? {
-            probation: stageEntryProgress(
-              { startedAt: app.stageEnteredAt, lengthDays: app.probationDays },
-              ctx.clock,
-            ),
-          }
-        : {}),
+      ...runningProbation(app.stage, app.probation, ctx.clock),
     })),
     lastActivityAt: row.lastActivityAt.toISOString(),
     ...(row.status === null ? {} : { status: row.status }),

@@ -101,7 +101,12 @@ describe('supplied stepper facts', () => {
   it.each(APPLICATION_STAGES)(
     'exposes probation only when supplied at PROBATION: %s',
     (stage) => {
-      const probation = { day: 35, length: 90, daysLeft: 55 };
+      const probation = {
+        day: 35,
+        length: 90,
+        daysLeft: 55,
+        phase: 'RUNNING' as const,
+      };
       expect(probationProgress({ stage, probation })).toBe(
         stage === 'PROBATION' ? probation : undefined,
       );

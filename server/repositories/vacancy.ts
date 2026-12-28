@@ -5,12 +5,16 @@ import {
   getTableColumns,
   inArray,
   isNull,
+  notInArray,
   sql,
   type SQL,
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
-import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
+import {
+  ACTIVE_APPLICATION_STAGES,
+  TEAM_LEAD_MOVABLE_STAGES,
+} from '../../lib/candidate-options';
 import type { ResolvedVacancyListQuery } from '../../lib/schemas/vacancy';
 import { vacancyContentSchema } from '../../lib/schemas/vacancy-content';
 import { VACANCY_STATUSES } from '../../lib/vacancy-filters';
@@ -30,11 +34,7 @@ type VacancyInsert = typeof vacancy.$inferInsert;
 
 export async function findVacancyHead(db: DbExecutor, scope: SQL, id: string) {
   const [row] = await db
-    .select({
-      id: vacancy.id,
-      verticalId: vacancy.verticalId,
-      probationDays: vacancy.probationDays,
-    })
+    .select({ id: vacancy.id, verticalId: vacancy.verticalId })
     .from(vacancy)
     .where(and(eq(vacancy.id, id), isNull(vacancy.deletedAt), scope));
   return row ?? null;
@@ -79,6 +79,7 @@ const detailRowSchema = summaryRowSchema.extend({
   teamLeadApplications: z.object({
     movable: z.number().int(),
     passed: z.number().int(),
+    probation: z.number().int(),
   }),
 });
 export type VacancyDetailRow = z.infer<typeof detailRowSchema>;
@@ -91,11 +92,11 @@ const summaryColumns = sql`
   ${vacancy.status} as status, ${vacancy.priorityFlag} as priority, ${vacancy.source} as source,
   ${vacancy.openedAt} as "openedAt", ${vacancy.createdAt} as "createdAt", ${vacancy.updatedAt} as "updatedAt"
 `;
-const movableStage = sql`${application.stage} in ('NEW', 'IN_WORK')`;
 const teamLeadApplications = sql`(
   select jsonb_build_object(
-    'movable', count(*) filter (where ${movableStage}),
-    'passed', count(*) filter (where not ${movableStage}))
+    'movable', count(*) filter (where ${inArray(application.stage, ['NEW', 'IN_WORK'])}),
+    'passed', count(*) filter (where ${notInArray(application.stage, [...TEAM_LEAD_MOVABLE_STAGES])}),
+    'probation', count(*) filter (where ${eq(application.stage, 'PROBATION')}))
   from ${application}
   where ${application.vacancyId} = ${vacancy.id} and ${application.deletedAt} is null
     and ${inArray(application.stage, [...ACTIVE_APPLICATION_STAGES])}

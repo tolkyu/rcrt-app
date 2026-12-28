@@ -3,6 +3,7 @@ import {
   ACTIVE_APPLICATION_STAGES,
   APPLICATION_STAGES,
 } from '../candidate-options';
+import { probationProgressSchema } from './probation-progress';
 
 export const VACANCY_APPLICATION_PAGE_SIZE = 25;
 export const VACANCY_APPLICATION_STATES = ['active', 'closed'] as const;
@@ -32,12 +33,6 @@ export type VacancyApplicationQuery = z.output<
   typeof vacancyApplicationQuerySchema
 >;
 
-const probation = z.strictObject({
-  day: z.number().int().positive(),
-  length: z.number().int().positive(),
-  daysLeft: z.number().int().min(0),
-});
-
 export const vacancyApplicationItemSchema = z
   .strictObject({
     id: z.uuid(),
@@ -58,7 +53,7 @@ export const vacancyApplicationItemSchema = z
       isActive: z.boolean(),
     }),
     lastActivityAt: z.iso.datetime(),
-    probation: probation.optional().meta({
+    probation: probationProgressSchema.optional().meta({
       description: 'Only for an application at PROBATION.',
     }),
   })

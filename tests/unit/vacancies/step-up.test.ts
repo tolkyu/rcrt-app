@@ -71,6 +71,23 @@ describe('step-up reason for Admin actions at aal1 [D63, STORY-VAC-02-1, VAC-03-
     expect(screen.queryByRole('link')).toBeNull();
   });
 
+  it.each(['FILLED', 'CANCELLED'] as const)(
+    'offers the Team Lead step-up on a %s vacancy when the server reports it [D286]',
+    (status) => {
+      stubApi({});
+      panel({ needsMfa: true, needsTeamLeadMfa: true, status });
+      expect(
+        screen
+          .getByRole('button', { name: team.setTeamLead })
+          .getAttribute('aria-disabled'),
+      ).toBe('true');
+      expect(screen.queryByRole('button', { name: team.assign })).toBeNull();
+      expect(screen.getAllByRole('link', { name: step.verify })).toHaveLength(
+        1,
+      );
+    },
+  );
+
   it.each([
     ['OPEN', menu.hold],
     ['ON_HOLD', menu.resume],

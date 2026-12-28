@@ -358,6 +358,42 @@ describe('mark sent and answers [OFFER-02, OFFER-03]', () => {
     });
   });
 
+  it('flags a planned day in the past and sends nothing before today', async () => {
+    at('2099-03-05');
+    const card = mount({ data: sent() });
+    const dialog = await openDialog(copy.actions.ACCEPT);
+    expect(dialog.textContent).toContain(copy.errors.beforeAcceptance);
+    expect(dateInput(dialog).min).toBe('2099-03-05');
+    press(dialog, copy.actions.ACCEPT);
+    fireEvent.change(dateInput(dialog), { target: { value: '2099-03-04' } });
+    press(dialog, copy.actions.ACCEPT);
+    expect(dialog.textContent).toContain(copy.errors.beforeAcceptance);
+    expect(card.sent).toHaveLength(0);
+    fireEvent.change(dateInput(dialog), { target: { value: '2099-03-05' } });
+    press(dialog, copy.actions.ACCEPT);
+    await closed();
+    expect(card.sent[0]).toMatchObject({
+      body: { confirmedStartDate: '2099-03-05' },
+    });
+  });
+
+  it('shows the server refusal of a day before the acceptance', async () => {
+    const card = mount({
+      data: sent(),
+      write: () =>
+        problem(400, 'VALIDATION', [
+          { path: 'body.confirmedStartDate', code: 'date_in_past' },
+        ]),
+    });
+    const dialog = await openDialog(copy.actions.ACCEPT);
+    expect(dialog.textContent).not.toContain(copy.errors.beforeAcceptance);
+    press(dialog, copy.actions.ACCEPT);
+    await waitFor(() =>
+      expect(dialog.textContent).toContain(copy.errors.beforeAcceptance),
+    );
+    expect(card.sent).toHaveLength(1);
+  });
+
   it('keeps the expiry text when the refreshed offer has no answer action', async () => {
     const card = mount({
       data: sent(),

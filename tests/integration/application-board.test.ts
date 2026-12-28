@@ -115,6 +115,7 @@ describe('board role scope and VIS-02 counts', () => {
             'polygraph',
             'offerState',
             'blocked',
+            ...(card.stage === 'PROBATION' ? ['probation'] : []),
           ].sort(),
         );
         expect(Object.keys(card.candidate).sort()).toEqual(

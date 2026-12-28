@@ -56,11 +56,11 @@ const changeBlockedThree =
 const removeBlockedFive =
   'Не можна прибрати тімліда: у вакансії є 5 активних кандидатур. Спершу завершіть їх чи відмовте.';
 
-const withLead = (movable: number, passed: number) =>
+const withLead = (movable: number, passed: number, probation = 0) =>
   vacancy({
     teamLead: OKSANA,
     canSetTeamLead: true,
-    teamLeadApplications: { movable, passed },
+    teamLeadApplications: { movable, passed, probation },
   });
 
 const button = (name: string) => screen.getByRole('button', { name });
@@ -99,7 +99,7 @@ describe('Team Lead replacement and removal [D189, VAC-08]', () => {
         canSetTeamLead: true,
         version: 2,
         ...(teamLead && {
-          teamLeadApplications: { movable: 2, passed: 0 },
+          teamLeadApplications: { movable: 2, passed: 0, probation: 0 },
         }),
       }),
     );
@@ -128,7 +128,7 @@ describe('Team Lead replacement and removal [D189, VAC-08]', () => {
     expect(current.getAttribute('aria-checked')).toBe('true');
     expect(within(dialog).getByText(t.teamLeadDialog.current)).toBeTruthy();
     expect(dialog.textContent).toContain(
-      '2 кандидатури на етапах «Новий» і «В роботі» буде передано новому тімліду.',
+      '2 кандидатури на етапах «Новий», «В роботі» і «Випробування» буде передано новому тімліду.',
     );
     expect(within(dialog).queryByText(t.teamLeadDialog.noteChange)).toBeNull();
     expect(within(dialog).getAllByRole('radio')).toHaveLength(2);
@@ -151,6 +151,24 @@ describe('Team Lead replacement and removal [D189, VAC-08]', () => {
     );
     await waitFor(() =>
       expect(document.activeElement).toBe(button(changeName)),
+    );
+  });
+
+  it.each(['FILLED', 'CANCELLED'] as const)(
+    'offers «Змінити» on a %s vacancy with probation and keeps removal off [D286]',
+    async (status) => {
+      await setup({}, { ...withLead(0, 0, 5), status });
+      expect(button(changeName).getAttribute('aria-disabled')).not.toBe('true');
+      expect(button(removeName).getAttribute('aria-disabled')).toBe('true');
+      expect(screen.getByText(removeBlockedFive)).toBeTruthy();
+    },
+  );
+
+  it('counts people on probation among those who move [D286]', async () => {
+    await setup({}, withLead(0, 0, 5));
+    const dialog = await openChange();
+    expect(dialog.textContent).toContain(
+      '5 кандидатур на етапах «Новий», «В роботі» і «Випробування» буде передано новому тімліду.',
     );
   });
 
@@ -337,7 +355,6 @@ const mount = (initial: VacancyDetail, onLost?: () => void) =>
   mountTeam(createElement(Live, { initial, onLost }));
 const press = (name: string | RegExp) =>
   userEvent.click(screen.getByRole('button', { name }));
-/** The panel's own button carries the same label as the dialog's, so the dialog is awaited first. */
 const inDialog = async (role: 'dialog' | 'alertdialog', name: string) =>
   within(await screen.findByRole(role)).getByRole('button', { name });
 const heading = (name: string) => screen.getByRole('heading', { name });
@@ -711,7 +728,6 @@ describe('assign recruiters [STORY-VAC-03-2]', () => {
     expect(
       within(dialog).queryByRole('button', { name: /Призначити/ }),
     ).toBeNull();
-    // The footer button and the corner cross share the name.
     expect(
       within(dialog).getAllByRole('button', { name: t.assignDialog.close }),
     ).toHaveLength(2);

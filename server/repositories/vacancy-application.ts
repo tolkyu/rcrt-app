@@ -2,8 +2,12 @@ import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
 import type { VacancyApplicationState } from '../../lib/schemas/vacancy-application';
 import { vacancyApplicationStateWhere } from '../authz/candidate-scope';
 import type { DbExecutor } from '../db';
-import { appUser, application, candidate } from '../db/schema';
+import { appUser, application, candidate, probation } from '../db/schema';
 import type { ApplicationCursorPosition } from '../security/candidate-cursor';
+import {
+  probationPeriodJson,
+  type ProbationPeriodRow,
+} from './probation-period';
 
 export async function listVacancyApplications(
   db: DbExecutor,
@@ -23,7 +27,6 @@ export async function listVacancyApplications(
       candidateId: application.candidateId,
       ownerId: application.ownerId,
       stage: application.stage,
-      stageEnteredAt: application.stageEnteredAt,
       lastActivityAt: application.lastActivityAt,
     })
     .from(application)
@@ -45,7 +48,7 @@ export async function listVacancyApplications(
     .select({
       id: page.id,
       stage: page.stage,
-      stageEnteredAt: page.stageEnteredAt,
+      probation: sql<ProbationPeriodRow | null>`(select ${probationPeriodJson} from ${probation} where ${probation.applicationId} = ${page.id} and ${page.stage} = 'PROBATION')`,
       lastActivityAt: page.lastActivityAt,
       cursorTime: sql<string>`to_char(${page.lastActivityAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
       candidate: {

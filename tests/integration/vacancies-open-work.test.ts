@@ -8,6 +8,7 @@ import {
   deactivateUser,
   reactivateUser,
 } from '../../server/services/user-activation';
+import { setVacancyTeamLead } from '../../server/services/vacancy-team-lead-set';
 import { updateUserRoles } from '../../server/services/user-roles';
 import { createAuthFixture } from '../support/auth-fixture';
 import { startJwksFixture } from '../unit/auth/jwks-fixture';
@@ -85,7 +86,7 @@ async function vacancy(
   positionId: string,
   values: {
     teamLeadId?: string;
-    status?: 'DRAFT' | 'OPEN' | 'ON_HOLD' | 'CANCELLED';
+    status?: 'DRAFT' | 'OPEN' | 'ON_HOLD' | 'FILLED' | 'CANCELLED';
     recruiters?: string[];
     deleted?: boolean;
   },
@@ -102,7 +103,7 @@ async function vacancy(
       recruiterInitiated: !values.teamLeadId,
       status,
       openedAt: status === 'DRAFT' ? null : now,
-      closedAt: status === 'CANCELLED' ? now : null,
+      closedAt: status === 'CANCELLED' || status === 'FILLED' ? now : null,
       cancelledAt: status === 'CANCELLED' ? now : null,
       createdBy: args.user.id,
       deletedAt: values.deleted ? now : null,
@@ -121,7 +122,40 @@ async function vacancy(
   return row!.id;
 }
 
-/** Everything a refused operation must leave untouched. */
+async function probation(args: Fixture, vacancyId: string, teamLeadId: string) {
+  const now = args.ctx.clock.now();
+  const [row] = await args.ctx.db
+    .select({ positionId: schema.vacancy.positionId })
+    .from(schema.vacancy)
+    .where(eq(schema.vacancy.id, vacancyId));
+  const candidateId = randomUUID();
+  await args.ctx.db.insert(schema.candidate).values({
+    id: candidateId,
+    fullName: 'Кандидат на випробуванні',
+    searchName: 'кандидат на випробуванні',
+    verticalId: args.user.verticalId,
+    ownerId: args.user.id,
+    sourcerId: args.user.id,
+    sourcerSince: now,
+    lastActivityAt: now,
+    createdBy: args.user.id,
+  });
+  await args.ctx.db.insert(schema.application).values({
+    candidateId,
+    vacancyId,
+    verticalId: args.user.verticalId,
+    positionId: row!.positionId!,
+    teamLeadId,
+    stage: 'PROBATION',
+    maxStageReached: 8,
+    ownerId: args.user.id,
+    sourcerId: args.user.id,
+    sourceType: 'DIRECT',
+    stageEnteredAt: now,
+    lastActivityAt: now,
+  });
+}
+
 async function stored(args: Fixture, userId: string) {
   const [user, roles, sessions, events, audits] = await Promise.all([
     args.ctx.db
@@ -272,6 +306,46 @@ describe('Deactivation keeps open vacancy work [ROLE-06, D24, D43, STORY-ROLE-06
       expect(after).toEqual(before);
     });
   });
+});
+
+describe('Probation keeps a Team Lead busy on any vacancy status [D286]', () => {
+  it.each(['OPEN', 'ON_HOLD', 'FILLED', 'CANCELLED'] as const)(
+    'refuses deactivation and role removal on %s until the lead is replaced',
+    async (status) => {
+      await fixture.run(async (args) => {
+        const ctx = await adminCaller(args);
+        const roles = [{ role: 'TEAM_LEAD', verticalId: args.user.verticalId }];
+        const target = await member(args, roles);
+        const next = await member(args, roles);
+        const id = await vacancy(args, await position(args), {
+          status,
+          teamLeadId: target.userId,
+        });
+        await probation(args, id, target.userId);
+        const { deps: provider, setBanned } = deps(args);
+        await expect(
+          deactivateUser(provider, ctx, target.userId, { expectedVersion: 1 }),
+        ).rejects.toMatchObject({ code: 'USER_HAS_OPEN_WORK', status: 409 });
+        await expect(
+          updateUserRoles(ctx, target.userId, {
+            expectedVersion: 1,
+            roles: [],
+          }),
+        ).rejects.toMatchObject({ code: 'USER_HAS_OPEN_WORK', status: 409 });
+        expect(setBanned).not.toHaveBeenCalled();
+
+        await setVacancyTeamLead(ctx, id, {
+          teamLeadId: next.userId,
+          expectedVersion: 1,
+        });
+        expect(
+          await deactivateUser(provider, ctx, target.userId, {
+            expectedVersion: 1,
+          }),
+        ).toEqual({ version: 2, status: 'DEACTIVATED' });
+      });
+    },
+  );
 });
 
 describe('Role removal keeps open vacancy work [ROLE-06, D24, D43, STORY-ROLE-06-1]', () => {

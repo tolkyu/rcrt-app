@@ -175,7 +175,15 @@ describe('candidate display cells [CAND-04, VIS-01/02]', () => {
           item: {
             ...item,
             applications: [
-              { ...application, probation: { day: 30, length: 37, daysLeft } },
+              {
+                ...application,
+                probation: {
+                  day: 30,
+                  length: 37,
+                  daysLeft,
+                  phase: 'RUNNING',
+                },
+              },
             ],
           },
         }),
@@ -219,7 +227,10 @@ describe('candidate display cells [CAND-04, VIS-01/02]', () => {
       ...item,
       status: 'POOL',
       applications: [
-        { ...application, probation: { day: 30, length: 37, daysLeft: 7 } },
+        {
+          ...application,
+          probation: { day: 30, length: 37, daysLeft: 7, phase: 'RUNNING' },
+        },
       ],
     };
     const view = mount(cells(full));

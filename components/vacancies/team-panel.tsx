@@ -84,10 +84,11 @@ export function TeamPanel({
   const stepUp =
     vacancy.needsMfa && (status === 'OPEN' || status === 'ON_HOLD');
   const stepUpAssign = stepUp && !vacancy.canAssignRecruiters;
-  const stepUpTeamLead = stepUp && !vacancy.canSetTeamLead;
+  const stepUpTeamLead =
+    !vacancy.canSetTeamLead && (stepUp || vacancy.needsTeamLeadMfa === true);
   const counts = vacancy.teamLeadApplications;
   const passed = counts?.passed ?? 0;
-  const active = passed + (counts?.movable ?? 0);
+  const active = passed + (counts?.movable ?? 0) + (counts?.probation ?? 0);
   const shown = expanded ? recruiters : recruiters.slice(0, VISIBLE);
 
   const close = (next: TeamNext | null) => {
