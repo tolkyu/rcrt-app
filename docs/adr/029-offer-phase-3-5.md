@@ -140,13 +140,20 @@ export function offerPlan(
     stage: Stage;
     vacancyStatus: VacancyStatus;
     vacancyDeleted: boolean;
+    verticalHasHeadHr: boolean;
   },
   clock: Clock,
 ):
   | { ok: true; writes: readonly OfferWrite[] }
   | { ok: false; code: OfferRefusal };
+export function offerExpiry(
+  offers: readonly (OfferLifecycle & { versionNo: number })[],
+  offerId: string,
+  stage: Stage,
+  clock: Clock,
+): OfferWrite | null;
 export function offerExit(
-  offers: readonly OfferFacts[],
+  offers: readonly OfferLifecycle[],
   to: 'REJECTED' | 'WITHDRAWN' | 'POLYGRAPH',
   clock: Clock,
 ): readonly OfferWrite[];

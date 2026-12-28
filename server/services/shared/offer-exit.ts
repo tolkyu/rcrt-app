@@ -2,7 +2,6 @@ import { writeAudit } from '../../audit';
 import type { RequestContext } from '../../context/request-context';
 import type { DbExecutor } from '../../db';
 import { offerExit, type OfferExit } from '../../domain/offer/exit';
-import type { OfferLifecycle } from '../../domain/offer/model';
 import { appendEvent } from '../../events';
 import { ConflictError } from '../../http/errors';
 import type { LockedApplication } from '../../repositories/application-transition';
@@ -11,18 +10,9 @@ import {
   expireOffer,
   lockOfferVersions,
   supersedeOffers,
-  type LockedOfferVersion,
 } from '../../repositories/offer';
 import { addressees } from './addressees';
-
-function lifecycleOf(row: LockedOfferVersion): OfferLifecycle {
-  const { id, status, letterDate, validThrough, validUntil } = row;
-  const term =
-    letterDate && validThrough && validUntil
-      ? { letterDate, validThrough, validUntil }
-      : null;
-  return { id, status, term };
-}
+import { lifecycleOf } from './offer-lifecycle';
 
 export async function exitOffers(
   tx: DbExecutor,
