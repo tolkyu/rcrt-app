@@ -669,6 +669,14 @@ Side states: `CANCELLED` (trigger never reached, e.g. probation failed before tr
 | D278 | Part 3.5: more UI texts | **Approved by owner 2026-12-28.** Template: «Є невідоме поле. Видаліть його та скористайтеся «Вставити поле».», «Забагато полів у тексті: не більше 30.», «Перегляд показує збережений шаблон.». Audit: «Змінені поля». Offer form: «Тип суми», «Період оплати», «Рядків: {count} із {max}», «Не більше {max} рядків.». Board chip when the last offer is replaced or cancelled and there is no new one: «Немає оферу». Outcome dialogs: «Вакансія не відкрита. Дія з офером недоступна.», «Дата виходу не може бути раніше дати листа.» |
 | D279 | Part 3.5: letter with a future date | **Decided by owner 2026-12-28 (option A).** An offer can be marked sent only from the letter date (Kyiv date). Before it the refusal is «Дата листа ще не настала.» |
 | D280 | Part 3.5: letter form errors | **Approved by owner 2026-12-28 («Тексти ок»).** «Вкажіть дату надсилання.», «Дата надсилання вже минула.», «Ця людина не може підписати лист. Оберіть іншу.» |
+| D282 | Part 3.6: wrong start date (Q-264) | **Decided by owner 2026-12-28 («все за реками»).** Only Admin may correct it, only to an earlier date, with a comment. |
+| D283 | Part 3.6: wrong «Пройдено» or «Не пройдено» (Q-265) | **Decided by owner 2026-12-28 («все за реками»).** Admin may undo it within 7 days; the dates do not change. |
+| D284 | Part 3.6: vacancy status (Q-266) | **Decided by owner 2026-12-28 («все за реками»).** The first day may be confirmed on an open or filled vacancy (full places = warning), not on hold or cancelled. Probation may be closed in any vacancy status. |
+| D285 | Part 3.6: place after a fail (Q-267) | **Decided by owner 2026-12-28 («все за реками»).** A person who failed does not hold a place: only people on probation and hired count (corrects VAC-02). The vacancy stays filled until someone reopens it; the task «Відкрити знову?» goes away after the reopening or after 14 days. |
+| D286 | Part 3.6: Team Lead left or changed (Q-268) | **Decided by owner 2026-12-28 («все за реками»).** The new Team Lead of the vacancy takes over its people on probation and may close it (corrects D189 for probation). |
+| D287 | Part 3.6: who sees the task «Випробування закінчується» (Q-269) | **Decided by owner 2026-12-28 («все за реками»).** Recruiter, Team Lead and Head HR. |
+| D288 | Part 3.6: calendar (Q-270) | **Decided by owner 2026-12-28 («все за реками»).** Probation is not in the calendar. |
+| D289 | Part 3.6: UI texts | **Approved by owner 2026-12-28 («тексти ок»).** All texts of [stories §5](stories/phase-3-6.md); the confirm text is «Випробування буде завершено.» because D283 allows an undo. |
 
 ---
 

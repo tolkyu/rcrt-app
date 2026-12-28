@@ -191,7 +191,7 @@ As a **Team Lead**, I want to finish a good probation early, so that the person 
 - Given day 30 or earlier, Then my button is disabled: «Доступно з {date}.» A direct call → `PROBATION_MIN_30_DAYS`.
 - Given day 30 or earlier, When Head HR or Admin uses «Завершити з винятком» with a comment, Then it passes, history says «Достроково з винятком». No comment → «Додайте коментар».
 - The override is possible from day 1.
-- The confirmation says «Випробування буде завершено. Змінити це не можна.» **[Q-265]**
+- The confirmation says «Випробування буде завершено.» **[Q-265]**
 - (negative) Recruiter, Head Recruiter, HR → 403. Team Lead of another vacancy → 404. Finance → 404.
 
 **Data:** comment (required for override), `expectedVersion`. **Events:** `probation.passed`. **Notifications:** owner, Team Lead, Head HR. **Statistics:** passed; early passes; counters.
@@ -359,7 +359,7 @@ Without approval this story is not built. PRD today gives no way out of a probat
 
 `security-engineer`: S3, S4, S14, S15. `performance-engineer`: S7, S10, S11.
 
-## 5. New Ukrainian texts — **NOT approved**
+## 5. New Ukrainian texts — **approved by the owner 2026-12-28 (D289)**
 
 | Where                  | Text                                                                                                                                                                                                                                                                                                                    |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
