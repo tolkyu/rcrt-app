@@ -477,7 +477,7 @@ Reading uses `application.read`; no new read code. `ApplicationWritePermission` 
 | C13 | Automatic `FILLED` is 3.6                                                                                 | Code S6: remove the note in `domain/vacancy-status/transitions.ts`                                     |
 | C14 | «Випробування · {n} дн.» (D289)                                                                           | Code S10: `messages/uk.json`                                                                           |
 
-## 11. Open owner questions
+## 11. Owner questions (answered)
 
 | №     | Question                                                                                          | Recommendation                                                                                                                                                                                                 |
 | ----- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -485,7 +485,7 @@ Reading uses `application.read`; no new read code. `ApplicationWritePermission` 
 | Q-272 | Texts outside D289: correction and undo history rows, two undo refusals                           | «Дату початку виправлено» · «Завершення випробування скасовано» · «Минуло більше 7 днів. Скасувати завершення не можна.» · «Кандидат уже має активну кандидатуру на цю посаду. Скасувати завершення не можна.» |
 | Q-273 | Labels in «Журнал дій» for the five audit actions                                                 | «Випробування розпочато» · «Випробування пройдено» · «Випробувальний термін не пройдено» · «Дату початку виправлено» · «Завершення випробування скасовано»                                                     |
 
-Q-271 blocks the reopen part of S6; Q-272 and Q-273 block S13 and S15 texts only.
+Answered 2026-12-28: D290 (Q-271), D291 (Q-272), D292 (Q-273).
 
 ## 12. Slices (≤ 400 changed lines each, tests included)
 
