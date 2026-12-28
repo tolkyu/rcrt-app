@@ -21,6 +21,32 @@
 - QA: `positions.spec.ts` on mobile 85/85 (five repeats).
 - Added E2E: `candidates-close.spec.ts` checks four refused characters on the withdraw comment.
 
+## 2026-12-28 — Polygraph Q1: local demo seed [POLY-01, POLY-02, POLY-05]
+
+- New opt-in step `pnpm db:seed:polygraph`, after `db:seed`, `db:seed:auth`, `db:seed:vacancies` and `db:seed:candidates`. `db:seed`, `pnpm setup` and CI do not run it, so no existing count, spec or screenshot changes.
+- It adds the vacancy «Медіабаєр — Facebook (демо поліграфа)» (Team Lead `vasyl.tl@demo`), «Демо-місце 1» and «Демо-місце 2», and 12 candidates. Every polygraph change goes through the application services with a fixed clock.
+- All times are fixed. The future session is 15.06.2027, so that it is still ahead on the real clock of local dev.
+- Without a reachable local Storage the step finishes, warns, and leaves six candidates at «Очікує висновку»; a later run completes them. A run never changes an application that someone changed after the seed.
+- Validation: unit 10372/10372 (456 files); integration 4334/4334 (175 files, 2 shards) before the review fixes, which ran their targeted tests; ESLint on changed files, Prettier and `tsc --noEmit` passed. No build or browser run.
+- QA (2026-12-28, stack `hris-recruiting-u1`, real Storage): the first run gave no storage warning and added 1 vacancy, 2 places, 12 candidates and applications, 13 attempts, 7 results with 7 files; the second run changed nothing. The run also recounts the stage counters of all vacancies.
+- QA: each card shows the state from the table for `hr@demo` and `head.hr@demo`; 7 PDFs open with the seeded bytes. `recruiter1.gambling@demo` and `vasyl.tl@demo` see no outcome before the Head HR decision and no file (file link 404); demo places show in the scheduling dialog and in the Admin list. The seed rows and files were removed after the check.
+- Gap: no committed E2E or screenshots for the seed.
+
+| Candidate         | State                                         | Open as                                           |
+| ----------------- | --------------------------------------------- | ------------------------------------------------- |
+| Кирило Ткаченко   | Unassigned                                    | `head.hr@demo` (assign), `hr@demo` («Взяти собі») |
+| Соломія Бабенко   | Assigned, no time                             | `head.hr@demo` (the assignee)                     |
+| Тимофій Ярошенко  | Scheduled, 15.06.2027 11:00                   | `hr@demo`                                         |
+| Мілана Гнатенко   | Session passed, no result                     | `hr@demo`                                         |
+| Остап Вдовиченко  | No-show                                       | `head.hr@demo` (the assignee)                     |
+| Уляна Семенюк     | Waiting for review, PDF                       | `head.hr@demo`                                    |
+| Арсен Пономаренко | Returned for correction, two revisions, PDFs  | `hr@demo`                                         |
+| Злата Кириленко   | Confirmed fail, PDF                           | `head.hr@demo`                                    |
+| Даниїл Шевченко   | Not confirmed, PDF                            | `head.hr@demo`                                    |
+| Єва Тимошенко     | Attempt 1 failed, attempt 2 assigned          | `head.hr@demo`                                    |
+| Марко Лук’яненко  | Passed, stage «Офер», PDF                     | `hr@demo` or `head.hr@demo`                       |
+| Поліна Мартиненко | Cancelled: withdrawn with a scheduled session | `recruiter1.gambling@demo` or `hr@demo`           |
+
 ## 2026-12-28 Bundle room, step 1 [PERF-04]
 
 - Candidate photo uses a native `img` with the same attributes; `next/image` (about 5 kB) left the card. ESLint rule is off for that one file.
