@@ -110,6 +110,22 @@ const POLYGRAPH_EVENT_PAYLOADS = {
   'polygraph.cancelled': attemptRef.strict(),
 } as const satisfies Record<string, z.ZodType<Record<string, unknown>>>;
 
+const offerRef = z.object({ offerId: id, versionNo: z.int().positive() });
+const offerTerms = offerRef
+  .extend({ salaryOutsideRange: z.boolean() })
+  .strict();
+const addressedOffer = offerRef.extend(addressed).strict();
+const OFFER_EVENT_PAYLOADS = {
+  'offer.drafted': offerTerms.extend(addressed).strict(),
+  'offer.updated': offerTerms,
+  'offer.letter_prepared': offerRef.strict(),
+  'offer.sent': addressedOffer,
+  'offer.accepted': addressedOffer,
+  'offer.declined': addressedOffer,
+  'offer.expired': addressedOffer,
+  'offer.superseded': addressedOffer,
+} as const satisfies Record<string, z.ZodType<Record<string, unknown>>>;
+
 const PIPELINE_EVENT_PAYLOADS = {
   'interview.scheduled': z.union([
     screeningInterview,
@@ -328,6 +344,7 @@ export const EVENT_PAYLOADS = {
   'position.reactivated': empty,
   ...PIPELINE_EVENT_PAYLOADS,
   ...POLYGRAPH_EVENT_PAYLOADS,
+  ...OFFER_EVENT_PAYLOADS,
   'comment.added': z.object({ commentId: id, ...addressed }).strict(),
   'comment.edited': z.object({ commentId: id, ...addressed }).strict(),
   'comment.deleted': z.object({ commentId: id }).strict(),
@@ -394,6 +411,11 @@ export async function appendEvent<T extends EventType>(
     if (!allowedPii || data.sensitivity !== 'GENERAL')
       throw new Error(`${data.type} holds no PII and is GENERAL`);
   }
+  if (
+    data.type in OFFER_EVENT_PAYLOADS &&
+    (data.pii !== null || data.sensitivity !== 'GENERAL')
+  )
+    throw new Error(`${data.type} holds no PII and is GENERAL`);
   const payload = EVENT_PAYLOADS[data.type].parse(data.payload);
   const pii =
     data.type === 'vacancy.updated' && data.pii !== null

@@ -63,6 +63,7 @@ export const MATRIX = `
 058 | offer.draft | G | 403 | 403 | V | V | 403 | 404
 059 | offer.send | G | 403 | 403 | V | 403 | 403 | 404
 060 | offer.outcome.record | G | 403 | 403 | V | V | 403 | 404
+060a | offer.file.read | G | 404 | 404 | V≥P | V≥P | 404 | 404
 061 | application.move.probation | G | 403 | 403 | V | V | 403 | 404
 062 | probation.length.set | G | 403 | 403 | V | 403 | 403 | 404
 063 | probation.pass | G | 403 | 403 | V | 403 | sub | 404
