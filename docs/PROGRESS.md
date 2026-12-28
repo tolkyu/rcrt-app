@@ -5,7 +5,6 @@
 - Every passed, current and closed stage on the card shows the date of its last entry; the author and time show on hover, focus or tap. Rules: ADR-003.
 - Below 1024 px the bar shows three stages around the current one, as before; the other dates are in «Історія».
 - Captures of late-stage test fixtures show no date after «У тімліда»: the fixtures set the stage without a stage event.
-- The open author bubble covers the line «День N з M» until it closes (capture 448).
 
 ## 2026-12-28 — Closing: offer (3.5) [OFFER-01..05, PIPE-06, VIS-01]
 

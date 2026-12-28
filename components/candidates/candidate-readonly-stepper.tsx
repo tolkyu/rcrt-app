@@ -105,7 +105,6 @@ function StepItem({
       {step.state !== 'current' && (
         <span className="sr-only">{t(`card.step.${step.state}`)}</span>
       )}
-      {entry && <StageDate entry={entry} interactive={!offscreen} />}
       {probation && step.stage === 'PROBATION' && (
         <span className="text-muted-foreground text-xs">
           {t('card.probation', {
@@ -114,6 +113,7 @@ function StepItem({
           })}
         </span>
       )}
+      {entry && <StageDate entry={entry} interactive={!offscreen} />}
     </li>
   );
 }

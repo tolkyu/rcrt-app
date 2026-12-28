@@ -81,7 +81,7 @@ function StageDateButton({
         ref={button}
         type="button"
         title={failed ? `${author}, ${time}` : undefined}
-        className="text-muted-foreground hover:text-foreground -my-1.5 inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-xs underline underline-offset-4"
+        className="group text-muted-foreground hover:text-foreground -my-1.5 inline-flex min-h-11 min-w-11 items-center justify-center text-xs outline-none"
         onPointerEnter={(event) => {
           if (event.pointerType !== 'touch') show();
         }}
@@ -94,7 +94,9 @@ function StageDateButton({
         onBlur={close}
         onClick={show}
       >
-        {children}
+        <span className="group-focus-visible:ring-ring rounded-sm px-0.5 underline underline-offset-4 group-focus-visible:ring-2">
+          {children}
+        </span>
       </button>
       {wanted && (
         <LoadBoundary fallback={null} onError={() => setFailed(true)}>
