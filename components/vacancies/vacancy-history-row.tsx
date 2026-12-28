@@ -10,9 +10,11 @@ import { formatVacancyMoney } from './money';
 export function VacancyHistoryRow({ event }: { event: VacancyHistoryEvent }) {
   const t = useTranslations('vacancies');
   const stages = useTranslations('candidates.stages');
+  const candidates = useTranslations('candidates');
   const { sentence, details } = describeVacancyHistoryEvent(event, {
     t,
     stages,
+    candidates,
     money: formatVacancyMoney,
   });
   const { actor } = event;

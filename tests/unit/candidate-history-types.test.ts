@@ -4,6 +4,7 @@ import {
   HISTORY_EVENT_TYPES,
   OFFER_HISTORY_TYPES,
   POLYGRAPH_HISTORY_TYPES,
+  PROBATION_HISTORY_TYPES,
   historyTypes,
 } from '@/lib/candidate-history';
 import { STAGE_CHANGE_VIA } from '@/lib/application-actions';
@@ -14,6 +15,7 @@ describe('history filters [STORY-CAND-04-2]', () => {
   it('«Усі» is the whole allowlist; the other filters take parts of it', () => {
     expect(historyTypes('all', true)).toEqual([...HISTORY_EVENT_TYPES]);
     expect(historyTypes('stages', true)).toEqual([
+      ...PROBATION_HISTORY_TYPES,
       ...POLYGRAPH_HISTORY_TYPES,
       ...OFFER_HISTORY_TYPES,
       'application.created',

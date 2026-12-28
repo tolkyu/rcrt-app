@@ -78,6 +78,11 @@ const sentences = [
   ['interview.reschedule_requested', 'Запит на перенесення'],
   ['interview.reschedule_escalated', 'Тімлід повторно переносить співбесіду'],
   ['interview.no_show', 'Подія кандидата'],
+  ['probation.started', 'Перший робочий день підтверджено'],
+  ['probation.passed', 'Випробування пройдено'],
+  ['probation.failed', 'Випробувальний термін не пройдено'],
+  ['probation.corrected', 'Дату початку виправлено'],
+  ['probation.reopened', 'Завершення випробування скасовано'],
 ] satisfies readonly (readonly [HistoryEventType, string])[];
 
 describe('projected history sentences with real Ukrainian translations', () => {

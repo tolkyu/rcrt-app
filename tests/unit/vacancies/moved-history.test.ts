@@ -9,6 +9,11 @@ import messages from '@/messages/uk.json';
 const base = { id: '1', occurredAt: '2026-12-21T08:00:00.000Z', actor: null };
 const vacancy = {
   t: createTranslator({ locale: 'uk', messages, namespace: 'vacancies' }),
+  candidates: createTranslator({
+    locale: 'uk',
+    namespace: 'candidates',
+    messages,
+  }),
   stages: createTranslator({
     locale: 'uk',
     messages,

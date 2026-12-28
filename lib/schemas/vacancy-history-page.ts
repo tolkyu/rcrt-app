@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { movedVacancyNumbersSchema } from './moved-vacancy';
+import { probationFactsSchema } from './probation-history';
+import { PROBATION_HISTORY_TYPES } from '../candidate-history';
 import { APPLICATION_STAGES } from '../candidate-options';
 import { VACANCY_PRIORITIES, VACANCY_STATUSES } from '../vacancy-filters';
 import { VACANCY_HISTORY_PAGE_SIZE } from '../vacancy-history-types';
@@ -107,7 +109,15 @@ export const vacancyHistoryEventSchema = z
       ...eventBase,
       type: z.literal('application.stage_changed'),
       candidate,
-      data: z.object({ from: stage, to: stage }).optional(),
+      data: z
+        .object({ from: stage, to: stage, noShow: z.literal(true).optional() })
+        .optional(),
+    }),
+    z.object({
+      ...eventBase,
+      type: z.enum(PROBATION_HISTORY_TYPES),
+      candidate,
+      data: probationFactsSchema.optional(),
     }),
     z.object({
       ...eventBase,

@@ -569,7 +569,6 @@ Answered 2026-12-28: D290 (Q-271), D291 (Q-272), D292 (Q-273).
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Fill helper          | `fillIfFull(tx, ctx, vacancyId)`: the context gives the actor, clock and mutation id. Returns `true` when it filled.                                 |
 | Reopen guard         | Built: Q-271 approved by the owner as D290 (relayed by the coordinator). Text: «Усі місця зайняті. Щоб відкрити вакансію, збільште кількість місць.» |
-| History row          | «Статус змінено: … → Заповнена». The approved text «Вакансію заповнено» is for S13.                                                                  |
 | Vacancy history read | Returns only `from`, `to`, `reason` of `vacancy.status_changed`.                                                                                     |
 
 ## 18. Errata (slice S15a)
@@ -580,3 +579,12 @@ Answered 2026-12-28: D290 (Q-271), D291 (Q-272), D292 (Q-273).
 | `correct` in `actions` | Omitted when the start is on or before the acceptance day: every earlier date is refused.                                                    |
 | Inactive Team Lead     | Undo takes `vacancy.team_lead_id` as is, like «Скасувати відмову»: a Team Lead deactivated after the close can come back to the application. |
 | Fill after an undo     | Only an undo of a fail (§5.1).                                                                                                               |
+
+## 19. Errata (slice S13)
+
+| Topic              | As built                                                                                                                   |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| One row per action | Both histories filter `stage_changed` by `via` in SQL (`CONFIRM_FIRST_DAY`, `PROBATION_PASS`, `PROBATION_FAIL`, `_UNDO`).  |
+| Older stage rows   | Rows without `via` (before 3.6, backfilled people) stay. The demo seed now writes `via`.                                   |
+| No-show            | Its `stage_changed` row reads «Не вийшов на роботу», with the comment in the candidate history.                            |
+| Vacancy history    | Shows the same probation rows and dates, never the reason or the comment. A change to `FILLED` reads «Вакансію заповнено». |

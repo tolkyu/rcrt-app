@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { PROBATION_COMPANION_VIA } from '../../lib/candidate-history';
 import type { HistoryCursor } from '../security/candidate-cursor';
 import type { DbExecutor } from '../db';
 import {
@@ -10,6 +11,11 @@ import {
   position,
   vacancy,
 } from '../db/schema';
+
+export const notProbationCompanion = sql`not (${entityEvent.type} = 'application.stage_changed' and coalesce(${entityEvent.payload}->>'via', '') in (${sql.join(
+  PROBATION_COMPANION_VIA.map((via) => sql`${via}`),
+  sql`, `,
+)}))`;
 
 export const movedVacancyNumber = (
   scope: SQL,
@@ -37,6 +43,7 @@ export function vacancyHistoryQuery(
     .where(
       and(
         scope,
+        notProbationCompanion,
         cursor
           ? sql`(${entityEvent.occurredAt}, ${entityEvent.id}) < (${cursor.occurredAt.toISOString()}::timestamptz, ${cursor.eventId.toString()}::bigint)`
           : undefined,

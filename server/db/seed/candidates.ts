@@ -1045,6 +1045,7 @@ export async function insertSeedCandidates(
               payload: {
                 from: previous.stage,
                 to: step.stage,
+                ...probationVia(step.stage),
                 ...(step.stage === 'REJECTED' ||
                 step.stage === 'PROBATION_FAILED'
                   ? { reasonCode: a.reason }
@@ -1154,6 +1155,19 @@ export async function seedDemoCandidates(
     });
   } finally {
     await client.end();
+  }
+}
+
+function probationVia(to: string) {
+  switch (to) {
+    case 'PROBATION':
+      return { via: 'CONFIRM_FIRST_DAY' };
+    case 'PROBATION_PASSED':
+      return { via: 'PROBATION_PASS' };
+    case 'PROBATION_FAILED':
+      return { via: 'PROBATION_FAIL' };
+    default:
+      return {};
   }
 }
 

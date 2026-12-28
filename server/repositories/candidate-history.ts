@@ -2,8 +2,14 @@ import { and, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { HistoryEventType } from '../../lib/candidate-history';
 import type { HistoryCursor } from '../security/candidate-cursor';
 import type { DbExecutor } from '../db';
-import { appUser, application, entityEvent } from '../db/schema';
-import { movedVacancyNumber } from './vacancy-history';
+import {
+  appUser,
+  application,
+  entityEvent,
+  entityEventPii,
+  rejectionReason,
+} from '../db/schema';
+import { movedVacancyNumber, notProbationCompanion } from './vacancy-history';
 
 export function candidateEventsQuery(
   db: DbExecutor,
@@ -34,6 +40,12 @@ export function candidateEventsQuery(
       teamLeadTo: sql<
         string | null
       >`case when ${entityEvent.type} = 'application.team_lead_changed' then (select u.full_name from ${appUser} u where u.id::text = ${entityEvent.payload}->>'to') end`,
+      comment: sql<
+        string | null
+      >`case when ${entityEvent.type} like 'probation.%' or ${entityEvent.payload}->>'via' = 'FIRST_DAY_NO_SHOW' then ${entityEventPii.data}->>'comment' end`,
+      reason: sql<
+        string | null
+      >`case when ${entityEvent.type} = 'probation.failed' then (select r.label_uk from ${rejectionReason} r where r.code = ${entityEvent.payload}->>'reasonCode') end`,
       movedFrom: movedVacancyNumber(vacancyReadable, 'fromVacancyId'),
       movedTo: movedVacancyNumber(vacancyReadable, 'toVacancyId'),
       actor: {
@@ -44,9 +56,11 @@ export function candidateEventsQuery(
     })
     .from(entityEvent)
     .leftJoin(appUser, eq(appUser.id, entityEvent.actorId))
+    .leftJoin(entityEventPii, eq(entityEventPii.eventId, entityEvent.id))
     .where(
       and(
         scope,
+        notProbationCompanion,
         sql`${entityEvent.type} in (${sql.join(
           types.map((type) => sql`${type}`),
           sql`, `,
