@@ -11,16 +11,22 @@ import {
 import { refreshApplicationCaches } from '@/lib/application-refresh';
 import { createAttemptKeys } from '@/lib/attempt-keys';
 import type {
+  AcceptOfferInput,
   CreateOfferVersionInput,
+  DeclineOfferInput,
+  FormOfferLetterInput,
+  MarkOfferSentInput,
   UpdateOfferDraftInput,
 } from '@/lib/schemas/offer';
 import type { OfferAccess } from './candidate-offer';
 
 export type OfferWriteRequest =
-  | { readonly method: 'POST'; readonly body: CreateOfferVersionInput }
-  | { readonly method: 'PATCH'; readonly body: UpdateOfferDraftInput };
-
-const PATHS = { POST: 'versions', PATCH: 'draft' } as const;
+  | { readonly path: 'versions'; readonly body: CreateOfferVersionInput }
+  | { readonly path: 'draft'; readonly body: UpdateOfferDraftInput }
+  | { readonly path: 'letter'; readonly body: FormOfferLetterInput }
+  | { readonly path: 'sent'; readonly body: MarkOfferSentInput }
+  | { readonly path: 'accept'; readonly body: AcceptOfferInput }
+  | { readonly path: 'decline'; readonly body: DeclineOfferInput };
 
 export function useOfferWrite({
   candidateId,
@@ -35,7 +41,7 @@ export function useOfferWrite({
   applicationId: string;
   vacancyId: string;
   access: OfferAccess;
-  onStored: () => void;
+  onStored?: (() => void) | undefined;
   onSaved: () => void;
   onRefused: (failure: PipelineFailure, error: unknown) => void;
 }) {
@@ -43,7 +49,7 @@ export function useOfferWrite({
   const { mountedRef, tryLock, release } = useSubmissionLock();
   const attempts = useRef(createAttemptKeys());
   const [pending, setPending] = useState(false);
-  const submit = async ({ method, body }: OfferWriteRequest) => {
+  const submit = async ({ path, body }: OfferWriteRequest) => {
     if (!access.enabled() || !tryLock()) return;
     const capture = access.capture();
     const current = () => mountedRef.current && capture.isCurrent();
@@ -52,16 +58,16 @@ export function useOfferWrite({
       const { applicationSchema } = await import('@/lib/schemas/application');
       if (!current()) return;
       await apiRequest(
-        `/applications/${encodeURIComponent(applicationId)}/offer/${PATHS[method]}`,
+        `/applications/${encodeURIComponent(applicationId)}/offer/${path}`,
         {
-          method,
+          method: path === 'draft' ? 'PATCH' : 'POST',
           body,
           headers: { 'Idempotency-Key': attempts.current.keyFor(body) },
           schema: applicationSchema,
         },
       );
       attempts.current.reset();
-      onStored();
+      onStored?.();
       refreshApplicationCaches(client, candidateId, vacancyId);
       if (current()) onSaved();
     } catch (error) {

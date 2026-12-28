@@ -5,6 +5,7 @@ import { createElement } from 'react';
 import { vi } from 'vitest';
 import CandidateOffer from '@/components/offer/candidate-offer';
 import { queryKeys } from '@/lib/query-keys';
+import type { Me } from '@/lib/schemas/me';
 import type { OfferView, OfferVersionView } from '@/lib/schemas/offer-read';
 import messages from '@/messages/uk.json';
 
@@ -75,11 +76,15 @@ export interface Sent {
 export function mount({
   data = view(),
   canSetProbation = false,
+  permissions = ['offer.send', 'offer.file.read'],
+  global = false,
   write,
   range,
 }: {
   data?: OfferView | null;
   canSetProbation?: boolean;
+  permissions?: Me['grants'][number]['permission'][];
+  global?: boolean;
   write?: (sent: Sent) => Response | Promise<Response>;
   range?: { min: string; max: string; currency: string };
 } = {}) {
@@ -133,9 +138,19 @@ export function mount({
           candidateId: id,
           applicationId: id,
           vacancyId: id,
+          verticalId: id,
           candidateName: 'Кандидат',
+          telegram: '@candidate',
           state: data?.state ?? 'NONE',
-          canSetProbation,
+          grants: [
+            ...permissions,
+            ...(canSetProbation ? ['probation.length.set' as const] : []),
+          ].map((permission) => ({
+            permission,
+            scope: global ? ('GLOBAL' as const) : ('VERTICAL' as const),
+            stage: null,
+            verticalIds: global ? null : [id],
+          })),
           access,
         }),
       }),

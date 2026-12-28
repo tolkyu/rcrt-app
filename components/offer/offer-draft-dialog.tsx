@@ -4,7 +4,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useId, useRef, useState } from 'react';
-import { PipelineError } from '@/components/applications/pipeline-error';
 import { PipelineFormDialog } from '@/components/applications/pipeline-form-dialog';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
@@ -12,7 +11,6 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Textarea } from '@/components/ui/textarea';
 import { ApiError } from '@/lib/api-client';
-import type { PipelineFailure } from '@/lib/application-pipeline';
 import { kyivDate } from '@/lib/kyiv-date';
 import {
   OFFER_ADDITIONAL_TERMS_MAX,
@@ -27,7 +25,8 @@ import type { OfferView } from '@/lib/schemas/offer-read';
 import { VACANCY_SALARY_CURRENCIES } from '@/lib/vacancy-options';
 import { normalizeSalaryText, parseSalaryAmount } from '@/lib/vacancy-salary';
 import { salaryOutsideRange } from '@/server/domain/offer/salary';
-import type { OfferAccess, OfferDialogMode } from './candidate-offer';
+import type { OfferDialogMode } from './candidate-offer';
+import { OfferCommentField, useOfferComment } from './offer-comment-field';
 import {
   additionalTermsError,
   initialOfferValues,
@@ -41,7 +40,7 @@ import {
   type OfferFormField,
   type OfferFormValues,
 } from './offer-form';
-import { useOfferWrite } from './use-offer-write';
+import { useOfferDialog, type OfferDialogProps } from './use-offer-dialog';
 
 interface KeptDraft {
   readonly base: string;
@@ -56,33 +55,10 @@ const baseOf = (mode: OfferDialogMode, view: OfferView) =>
 
 export default function OfferDraftDialog({
   mode,
-  opened,
-  live,
-  candidateId,
-  applicationId,
-  vacancyId,
-  candidateName,
   canSetProbation,
-  access,
-  refresh,
-  onClose,
-  onSaved,
-  onCloseAutoFocus,
-}: {
-  mode: OfferDialogMode;
-  opened: OfferView;
-  live: OfferView;
-  candidateId: string;
-  applicationId: string;
-  vacancyId: string;
-  candidateName: string;
-  canSetProbation: boolean;
-  access: OfferAccess;
-  refresh: () => Promise<OfferView | undefined>;
-  onClose: () => void;
-  onSaved: () => void;
-  onCloseAutoFocus: (event: Event) => void;
-}) {
+  ...props
+}: OfferDialogProps & { mode: OfferDialogMode; canSetProbation: boolean }) {
+  const { opened, candidateId, applicationId, vacancyId } = props;
   const t = useTranslations('applications.offer');
   const common = useTranslations('common');
   const salaryText = useTranslations('vacancyForm.errors');
@@ -91,23 +67,19 @@ export default function OfferDraftDialog({
   const client = useQueryClient();
   const id = useId();
   const draftKey = queryKeys.offerDraft(candidateId, applicationId, mode);
-  const [target, setTarget] = useState(opened);
   const [initial] = useState(() => baseOf(mode, opened));
   const [values, setValues] = useState(() => {
     const kept = client.getQueryData<KeptDraft>(draftKey);
     return kept?.base === JSON.stringify(initial) ? kept.values : initial;
   });
   const [errors, setErrors] = useState<OfferFormErrors>({});
-  const [failure, setFailure] = useState<PipelineFailure | 'unchanged' | null>(
-    null,
-  );
+  const [unchanged, setUnchanged] = useState(false);
+  const comment = useOfferComment();
+  const replacesAccepted = mode === 'REPLACE_ACCEPTED';
   const amountRef = useRef<HTMLInputElement>(null);
   const startRef = useRef<HTMLInputElement>(null);
   const probationRef = useRef<HTMLInputElement>(null);
   const termsRef = useRef<HTMLTextAreaElement>(null);
-  const probationLocked = canSetProbation
-    ? undefined
-    : Number(baseOf(mode, target).probationDays);
   const vacancy = useQuery(vacancyDetailQuery(vacancyId));
 
   const keep = (base: OfferFormValues, next: OfferFormValues) => {
@@ -129,7 +101,7 @@ export default function OfferDraftDialog({
       delete rest[key as OfferFormField];
       return rest;
     });
-    if (failure === 'unchanged') setFailure(null);
+    setUnchanged(false);
   };
   const show = (refused: OfferFormErrors) => {
     setErrors(refused);
@@ -143,53 +115,60 @@ export default function OfferDraftDialog({
       })[first].current?.focus();
     return Boolean(first);
   };
-  const write = useOfferWrite({
-    candidateId,
-    applicationId,
-    vacancyId,
-    access,
+  const dialog = useOfferDialog(props, mode, {
+    cancels: mode === 'REPLACE_SENT' || mode === 'REPLACE_ACCEPTED',
     onStored: () => client.removeQueries({ queryKey: draftKey }),
-    onSaved,
-    onRefused: (next, error) => {
+    onFieldErrors: (error) => {
       const issues = error instanceof ApiError ? error.fieldErrors : [];
-      if (show(refusedOfferFields(issues))) return;
-      if (issues.some(({ code }) => code === 'nothing_changed'))
-        return setFailure('unchanged');
-      setFailure(next);
-      if (next === 'stale')
-        refresh()
-          .then((view) => {
-            if (!view) return;
-            const fresh = baseOf(mode, view);
-            const merged = rebaseOfferValues(
-              values,
-              baseOf(mode, target),
-              fresh,
-            );
-            setTarget(view);
-            setValues(merged);
-            keep(fresh, merged);
-          })
-          .catch(() => undefined);
+      if (issues.some(({ path }) => path === 'body.comment')) {
+        comment.require();
+        return true;
+      }
+      if (show(refusedOfferFields(issues))) return true;
+      if (!issues.some(({ code }) => code === 'nothing_changed')) return false;
+      setUnchanged(true);
+      return true;
+    },
+    onRebase: (view) => {
+      const fresh = baseOf(mode, view);
+      const merged = rebaseOfferValues(values, baseOf(mode, target), fresh);
+      setValues(merged);
+      keep(fresh, merged);
     },
   });
+  const { target } = dialog;
+  const probationLocked = canSetProbation
+    ? undefined
+    : Number(baseOf(mode, target).probationDays);
   const save = () => {
     const read = readOfferForm(values, {
       today: kyivDate(new Date()),
       probationLocked,
     });
     if (!read.ok) return void show(read.errors);
+    const text = comment.value.trim();
+    if (replacesAccepted) {
+      if (comment.focusIfInvalid()) return;
+      if (!text) return comment.require();
+    }
     const expectedVersion = target.applicationVersion;
     const offerId = target.versions[0]?.id;
-    setFailure(null);
+    setUnchanged(false);
     setErrors({});
-    void write.submit(
+    dialog.submit(
       mode === 'EDIT' && offerId
         ? {
-            method: 'PATCH',
+            path: 'draft',
             body: { expectedVersion, offerId, terms: read.terms },
           }
-        : { method: 'POST', body: { expectedVersion, terms: read.terms } },
+        : {
+            path: 'versions',
+            body: {
+              expectedVersion,
+              terms: read.terms,
+              ...(replacesAccepted ? { comment: text } : {}),
+            },
+          },
     );
   };
 
@@ -233,27 +212,25 @@ export default function OfferDraftDialog({
   };
   const textError =
     additionalTermsError(values.additionalTerms) ?? errors.additionalTerms;
-  const unavailable = !live.actions.includes(mode);
-  const shown = failure ?? (unavailable ? 'stale' : null);
   return (
     <PipelineFormDialog
       title={t(`actions.${mode}`)}
-      description={candidateName}
-      consequence={[]}
-      confirmLabel={submitText('submit')}
-      pending={write.pending}
-      initialFocus={amountRef}
-      error={
-        shown === 'unchanged' ? (
-          content('saveNoChanges')
-        ) : shown ? (
-          <PipelineError failure={shown} />
-        ) : null
+      description={props.candidateName}
+      consequence={
+        mode === 'REPLACE_SENT'
+          ? [t('notes.replaceSent')]
+          : replacesAccepted
+            ? [t('notes.replaceAccepted')]
+            : []
       }
-      confirmBlocked={unavailable || !access.enabled()}
+      confirmLabel={submitText('submit')}
+      pending={dialog.pending}
+      initialFocus={amountRef}
+      error={unchanged ? content('saveNoChanges') : dialog.error}
+      confirmBlocked={dialog.blocked}
       blockedReason={null}
-      onClose={onClose}
-      onCloseAutoFocus={onCloseAutoFocus}
+      onClose={props.onClose}
+      onCloseAutoFocus={props.onCloseAutoFocus}
       onConfirm={save}
     >
       <FormField
@@ -269,7 +246,7 @@ export default function OfferDraftDialog({
             inputMode="decimal"
             autoComplete="off"
             value={values.amount}
-            readOnly={write.pending}
+            readOnly={dialog.pending}
             onChange={(event) => change('amount', event.target.value)}
             onBlur={() => {
               const next = normalizeSalaryText(values.amount);
@@ -298,7 +275,7 @@ export default function OfferDraftDialog({
           <SegmentedControl
             {...control}
             className="self-start"
-            disabled={write.pending}
+            disabled={dialog.pending}
             value={values.currency}
             options={VACANCY_SALARY_CURRENCIES.map((value) => ({
               value,
@@ -321,7 +298,7 @@ export default function OfferDraftDialog({
         {(control) => (
           <RadioGroup
             {...control}
-            disabled={write.pending}
+            disabled={dialog.pending}
             value={values.grossNet}
             onValueChange={(value) => {
               const next = OFFER_GROSS_NET.find((item) => item === value);
@@ -348,7 +325,7 @@ export default function OfferDraftDialog({
           <SegmentedControl
             {...control}
             className="self-start"
-            disabled={write.pending}
+            disabled={dialog.pending}
             value={values.period}
             options={OFFER_PAY_PERIODS.map((value) => ({
               value,
@@ -375,7 +352,7 @@ export default function OfferDraftDialog({
             min={kyivDate(new Date())}
             max="2100-12-31"
             value={values.startDate}
-            readOnly={write.pending}
+            readOnly={dialog.pending}
             onChange={(event) => change('startDate', event.target.value)}
           />
         )}
@@ -394,7 +371,7 @@ export default function OfferDraftDialog({
             value={
               canSetProbation ? values.probationDays : String(probationLocked)
             }
-            readOnly={!canSetProbation || write.pending}
+            readOnly={!canSetProbation || dialog.pending}
             className={canSetProbation ? undefined : 'bg-surface-muted'}
             onChange={(event) => change('probationDays', event.target.value)}
           />
@@ -418,11 +395,19 @@ export default function OfferDraftDialog({
             {...control}
             ref={termsRef}
             value={values.additionalTerms}
-            readOnly={write.pending}
+            readOnly={dialog.pending}
             onChange={(event) => change('additionalTerms', event.target.value)}
           />
         )}
       </FormField>
+      {replacesAccepted && (
+        <OfferCommentField
+          id={`${id}-comment`}
+          comment={comment}
+          required
+          readOnly={dialog.pending}
+        />
+      )}
     </PipelineFormDialog>
   );
 }

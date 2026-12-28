@@ -19,3 +19,23 @@ export const candidateOfferQuery = (
         background: true,
       }),
   });
+
+export const offerSignersQuery = (candidateId: string, applicationId: string) =>
+  queryOptions({
+    queryKey: [
+      ...queryKeys.candidateOffer(candidateId, applicationId),
+      'signers',
+    ],
+    retry: retryServerErrors,
+    staleTime: 0,
+    queryFn: ({ signal }) =>
+      apiRequest(
+        `/applications/${encodeURIComponent(applicationId)}/offer/signers`,
+        {
+          schema: async () =>
+            (await import('@/lib/schemas/offer')).offerSignersSchema,
+          signal,
+          background: true,
+        },
+      ),
+  });

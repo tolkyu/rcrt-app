@@ -916,14 +916,11 @@ export function CandidatePipelinePanel({
               candidateId={props.candidateId}
               applicationId={application.id}
               vacancyId={application.vacancy.id}
+              verticalId={application.verticalId ?? ''}
               candidateName={candidateName ?? t('title')}
+              telegram={telegram}
               state={application.offerState!.state}
-              canSetProbation={props.grants.some(
-                (grant) =>
-                  grant.permission === 'probation.length.set' &&
-                  (grant.verticalIds === null ||
-                    grant.verticalIds.includes(application.verticalId ?? '')),
-              )}
+              grants={props.grants}
               access={access}
             />
           )}
