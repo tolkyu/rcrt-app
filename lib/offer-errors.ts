@@ -22,6 +22,8 @@ export const OFFER_FIELD_CODES = [
   'unknown_reason',
   'unknown_field',
   'nothing_changed',
+  'too_many_fields',
+  'unsupported_char',
 ] as const;
 export type OfferFieldCode = (typeof OFFER_FIELD_CODES)[number];
 

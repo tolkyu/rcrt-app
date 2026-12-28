@@ -1,3 +1,5 @@
+import type { OfferUnavailableCode } from '../../lib/offer-errors';
+
 export interface FieldError {
   readonly path: string;
   readonly code: string;
@@ -111,5 +113,12 @@ export class StorageUnavailableError extends DomainError {
   readonly status = 503;
   constructor() {
     super('STORAGE_UNAVAILABLE');
+  }
+}
+
+export class OfferRenderFailedError extends DomainError {
+  readonly status = 503;
+  constructor() {
+    super('OFFER_RENDER_FAILED' satisfies OfferUnavailableCode);
   }
 }

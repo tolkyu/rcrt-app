@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   OFFER_TEMPLATE_FIELDS,
+  OFFER_TEMPLATE_MAX_FIELDS,
+  hasTooManyOfferFields,
   fillOfferTemplate,
   offerTemplateToken,
   unknownOfferTokens,
@@ -132,5 +134,38 @@ describe('offer template tokens', () => {
         ],
       }),
     ).toEqual(['{{', '}}']);
+  });
+});
+
+describe('offer template field limit', () => {
+  const repeated = (count: number) =>
+    paragraph(offerTemplateToken('additionalTerms').repeat(count));
+
+  it('accepts the limit and refuses one more', () => {
+    expect(hasTooManyOfferFields(repeated(OFFER_TEMPLATE_MAX_FIELDS))).toBe(
+      false,
+    );
+    expect(hasTooManyOfferFields(repeated(OFFER_TEMPLATE_MAX_FIELDS + 1))).toBe(
+      true,
+    );
+  });
+
+  it('counts fields across blocks and lists', () => {
+    const token = offerTemplateToken('salary');
+    const line = repeated(1).content[0] as Extract<
+      RichTextDoc['content'][number],
+      { type: 'paragraph' }
+    >;
+    const items = Array.from({ length: OFFER_TEMPLATE_MAX_FIELDS }, () => ({
+      type: 'listItem' as const,
+      content: [line],
+    }));
+    const doc: RichTextDoc = {
+      type: 'doc',
+      content: [{ type: 'bulletList', content: items }],
+    };
+    expect(hasTooManyOfferFields(doc)).toBe(false);
+    doc.content.push(...paragraph(token).content);
+    expect(hasTooManyOfferFields(doc)).toBe(true);
   });
 });

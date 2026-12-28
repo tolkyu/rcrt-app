@@ -4,13 +4,17 @@ import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import type { RichTextDoc } from '@/lib/schemas/rich-text';
 import {
+  TooManyOfferFieldsError,
   UnknownOfferTokenError,
+  UnprintableOfferCharacterError,
+  findUnprintableCharacters,
   renderOfferLetter,
 } from '@/server/integrations/pdf/offer-letter';
 import {
   offerLetterValues,
   type OfferLetterData,
 } from '@/server/integrations/pdf/offer-values';
+import { OFFER_TEMPLATE_MAX_FIELDS } from '@/lib/offer-template';
 import { readPdf } from '../support/pdf-text';
 
 const data: OfferLetterData = {
@@ -208,6 +212,41 @@ describe('offer letter PDF', () => {
     await expect(
       render({ type: 'doc', content: [line('{{бонус}}')] }),
     ).rejects.toEqual(new UnknownOfferTokenError(['{{бонус}}']));
+  });
+
+  it('finds the characters the committed font cannot print', async () => {
+    expect(
+      await findUnprintableCharacters(['Ґандзя їжак є ’ ʼ ₴ € № «» —\u00a0\n']),
+    ).toEqual([]);
+    expect(await findUnprintableCharacters(['a 中 b', '😀 中'])).toEqual([
+      '中',
+      '😀',
+    ]);
+  });
+
+  it('refuses unprintable characters in the template and in values', async () => {
+    await expect(
+      render({ type: 'doc', content: [line('中')] }),
+    ).rejects.toEqual(new UnprintableOfferCharacterError(['中']));
+    await expect(render(template, { candidateName: '王' })).rejects.toEqual(
+      new UnprintableOfferCharacterError(['王']),
+    );
+    await expect(
+      render(template, { additionalTerms: 'Бонус 🎉' }),
+    ).rejects.toBeInstanceOf(UnprintableOfferCharacterError);
+  });
+
+  it('renders the field limit and refuses one more', async () => {
+    const fields = (count: number): RichTextDoc => ({
+      type: 'doc',
+      content: [line('{{посада}} '.repeat(count))],
+    });
+    await expect(
+      render(fields(OFFER_TEMPLATE_MAX_FIELDS)),
+    ).resolves.toMatchObject({ missingGlyphs: 0 });
+    await expect(render(fields(OFFER_TEMPLATE_MAX_FIELDS + 1))).rejects.toEqual(
+      new TooManyOfferFieldsError(),
+    );
   });
 
   it('keeps the PDF library behind the server-only module', () => {

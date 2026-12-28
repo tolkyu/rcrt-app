@@ -55,8 +55,9 @@ export interface RouteSpec<
   readonly response: R;
   readonly successStatus?: 200 | 201;
   readonly download?: {
-    readonly mediaType: 'text/calendar';
+    readonly mediaType: 'text/calendar' | 'application/pdf';
     readonly fileName: string;
+    readonly disposition?: 'attachment' | 'inline';
   };
   readonly idempotent?: I;
   readonly errors: readonly ErrorStatus[];
@@ -254,15 +255,23 @@ export function createRouteFactory(deps: RouteFactoryDependencies) {
             'X-Request-Id': meta.requestId,
             ...(spec.download
               ? {
-                  'Content-Type': `${spec.download.mediaType}; charset=utf-8`,
-                  'Content-Disposition': `attachment; filename="${spec.download.fileName}"`,
+                  'Content-Type':
+                    spec.download.mediaType === 'text/calendar'
+                      ? `${spec.download.mediaType}; charset=utf-8`
+                      : spec.download.mediaType,
+                  'Content-Disposition': `${spec.download.disposition ?? 'attachment'}; filename="${spec.download.fileName}"`,
                   'X-Content-Type-Options': 'nosniff',
                 }
               : {}),
           },
         };
         response = spec.download
-          ? new Response(String(output), init)
+          ? new Response(
+              output instanceof Uint8Array
+                ? new Uint8Array(output)
+                : String(output),
+              init,
+            )
           : Response.json(output, init);
       } catch (error) {
         const mapped = mapError(error, meta.requestId);
