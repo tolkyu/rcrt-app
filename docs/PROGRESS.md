@@ -1,5 +1,11 @@
 # PROGRESS
 
+## 2026-12-28 — Wave 3 CI contract follow-up [PROB-01, PROB-06]
+
+- Offer acceptance on the confirmed first day now expects the HR and Head HR task `PROBATION_FIRST_DAY` instead of an empty task list.
+- Checked: 117 offer-outcome and probation-task integration cases, 38 task unit cases, TypeScript, focused ESLint and formatting.
+- Pending: the Head HR task query still needs a stable plan within the unchanged 40 ms budget; the direct-join candidate and an inconclusive temporary index experiment were not retained.
+
 ## 2026-12-28 — Probation (3.6), wave 3: screens, tasks, history [PROB-01..07, D282-D293]
 
 - Built: card block «Випробування», dialogs for the first day, «Не вийшов на роботу», «Пройдено», «Не пройдено», board move «Офер» → «Випробування», progress on the board and in the list, probation tasks, records in both histories, vacancy fill and reopen guard, API for the date correction and the undo.
