@@ -1,5 +1,6 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
+import { and, inArray, isNull, sql } from 'drizzle-orm';
 import {
   assertDisposableLocalData,
   parseLocalDatabaseTargets,
@@ -27,10 +28,65 @@ const A_STARTED_DAYS_AGO = 45;
 const B_STARTED_DAYS_AGO = 100;
 const PROBATION_DAYS = 90;
 
+type FixtureVariables = { key: string; value: string }[];
+
+export interface ProbationFixture {
+  variables: FixtureVariables;
+  cleanup: () => Promise<void>;
+}
+
+async function cleanupRun(
+  migrationUrl: string,
+  applicationIds: string[],
+  candidateIds: string[],
+  vacancyIds: string[],
+) {
+  const client = postgres(migrationUrl, { prepare: false, max: 1 });
+  const markDeleted = {
+    deletedAt: sql`now()`,
+    deleteReason: 'Прибирання після перерваної перевірки API',
+  };
+  try {
+    await assertDisposableLocalData(client);
+    await drizzle(client, { schema }).transaction(async (tx) => {
+      await tx
+        .update(schema.application)
+        .set({ ...markDeleted, deletedBy: schema.application.createdBy })
+        .where(
+          and(
+            inArray(schema.application.id, applicationIds),
+            isNull(schema.application.deletedAt),
+          ),
+        );
+      await tx
+        .update(schema.candidate)
+        .set({ ...markDeleted, deletedBy: schema.candidate.createdBy })
+        .where(
+          and(
+            inArray(schema.candidate.id, candidateIds),
+            isNull(schema.candidate.deletedAt),
+          ),
+        );
+      await tx
+        .update(schema.vacancy)
+        .set({ ...markDeleted, deletedBy: schema.vacancy.createdBy })
+        .where(
+          and(
+            inArray(schema.vacancy.id, vacancyIds),
+            isNull(schema.vacancy.deletedAt),
+          ),
+        );
+      await recountStageCounts(tx);
+    });
+  } finally {
+    await client.end();
+  }
+}
+
 export async function createProbationFixture(
   source: Record<string, string | undefined>,
   now: Date = new Date(),
-): Promise<{ key: string; value: string }[]> {
+): Promise<ProbationFixture> {
   const { migrationUrl } = parseLocalDatabaseTargets({
     ...source,
     APP_ENV: 'local',
@@ -128,5 +184,17 @@ export async function createProbationFixture(
     prob_vac_1: demoVacancyId(vacancies[0]!),
     prob_vac_2: demoVacancyId(vacancies[1]!),
   };
-  return Object.entries(variables).map(([key, value]) => ({ key, value }));
+  return {
+    variables: Object.entries(variables).map(([key, value]) => ({
+      key,
+      value,
+    })),
+    cleanup: () =>
+      cleanupRun(
+        migrationUrl,
+        [variables.prob_a_app, variables.prob_b_app, variables.prob_c_app],
+        [variables.prob_a_cand, variables.prob_b_cand, variables.prob_c_cand],
+        [variables.prob_vac_1, variables.prob_vac_2],
+      ),
+  };
 }

@@ -10,7 +10,10 @@ import {
   removeThrowawayPlaces,
   removeThrowawayPositions,
 } from '../tests/postman/cleanup';
-import { createProbationFixture } from '../tests/postman/probation-fixture';
+import {
+  createProbationFixture,
+  type ProbationFixture,
+} from '../tests/postman/probation-fixture';
 import { signInForApi, type ApiSession } from '../tests/postman/sessions';
 import { API_USERS } from '../tests/postman/users';
 import { testedFolders, type PmCollection } from './postman-cases';
@@ -213,6 +216,8 @@ async function main() {
   await assertPortFree();
   const server = startServer(env);
   const sessions = new Map<string, ApiSession>();
+  let fixture: Promise<ProbationFixture> | undefined;
+  let latePassed = false;
   let cleaned: Promise<boolean> | undefined;
   const cleanup = () =>
     (cleaned ??= (async () => {
@@ -226,6 +231,12 @@ async function main() {
       const removed = await Promise.all([
         removeThrowawayPositions(process.env),
         removeThrowawayPlaces(process.env),
+        !latePassed
+          ? fixture?.then(
+              (created) => created.cleanup(),
+              () => undefined,
+            )
+          : undefined,
       ]).then(
         ([positions, places]) => {
           console.info(
@@ -254,11 +265,12 @@ async function main() {
       main.items,
     );
     const late = testedItems((folder) => folder === FIXTURE_FOLDER);
-    const fixture = await createProbationFixture(process.env);
-    const latePassed = verdict(
+    fixture = createProbationFixture(process.env);
+    const { variables } = await fixture;
+    latePassed = verdict(
       await runNewman(
         late.folders,
-        [...environment(sessions), ...fixture],
+        [...environment(sessions), ...variables],
         FIXTURE_JUNIT,
       ),
       late.items,
