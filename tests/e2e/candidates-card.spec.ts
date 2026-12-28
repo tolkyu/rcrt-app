@@ -273,3 +273,54 @@ test.describe('vasyl.tl@demo opens candidates outside the own vacancies [CAND-04
     ).toHaveCount(0);
   });
 });
+
+test.describe('admin@demo reads the date and author on the stage bar [HIST-02, D281]', () => {
+  test.use({ storageState: sessionFile('admin@demo') });
+
+  test('opens the author by hover and keyboard on desktop and by tap on a phone', async ({
+    page,
+    isMobile,
+  }, testInfo) => {
+    await openHydrated(page, `/candidates/${IHOR.id}`);
+    const view = page
+      .getByRole('group', { name: card.stepper })
+      .locator(`[data-view="${isMobile ? 'compact' : 'full'}"]`);
+    const date = view.locator('[data-stage="PROBATION"] button');
+    const bubble = page.locator('[data-stage-author]');
+    await expect(date).toHaveText(/^\d{2}\.\d{2}\.\d{4}, \S/);
+    await expectTouchTarget(testInfo, date);
+    const before = await date.boundingBox();
+
+    if (isMobile) {
+      await date.tap();
+      await expect(bubble).toHaveText(/\d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}$/);
+      await checkAccessibility(page, testInfo);
+      await page.getByRole('heading', { level: 1 }).tap();
+      await expect(bubble).toBeHidden();
+      await page.setViewportSize({ width: 320, height: 720 });
+      await date.tap();
+      await expect(bubble).toBeInViewport({ ratio: 1 });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(320);
+      return;
+    }
+
+    await date.hover();
+    await expect(bubble).toHaveText(/\d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}$/);
+    expect(await date.boundingBox()).toEqual(before);
+    await bubble.hover();
+    await expect(bubble).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expect(bubble).toBeHidden();
+
+    await view.locator('[data-stage="OFFER"] button').focus();
+    await page.keyboard.press('Tab');
+    await expect(date).toBeFocused();
+    await expect(bubble).toBeVisible();
+    await checkAccessibility(page, testInfo);
+    await page.keyboard.press('Escape');
+    await expect(bubble).toBeHidden();
+    await expect(date).toBeFocused();
+  });
+});

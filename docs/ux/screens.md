@@ -85,14 +85,14 @@
 - **Filters (shared bar):** вертикаль, рекрутер, тімлід, посада, етап, терміновість (Звичайна/Термінова), період; «Зберегти фільтр»; saved filters as chips. URL-synced.
 - **My tasks per role:**
 
-| Role           | Task types (title copy)                                                                                                                                                                                                                |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Team Lead      | «Розгляньте кандидата» (accept/decline) · «Внесіть результат співбесіди» · «Відповідь на перенесення» (recruiter counter-proposal) · «Завершіть випробувальний термін» (≤14 дн. / overdue)                                             |
-| Recruiter      | «Запит на перенесення співбесіди» · «Додайте посилання Meet» · «Тімлід прийняв — призначте співбесіду» · «Оберіть наступного тімліда» (ROUTE-08/09) · «Позначте явку» (interview time passed, no result ⚠ OPEN-S4) · probation endings |
-| HR             | «Призначте поліграф» · «Завантажте висновок поліграфа» · «Підтвердіть перший робочий день» · «Внесіть відповідь на офер»                                                                                                               |
-| Head HR        | «Призначте HR-менеджера на поліграф» · «Створіть офер» · «Надішліть офер» (HR draft ready) · «Внесіть відповідь на офер» · probation endings                                                                                           |
-| Head Recruiter | «Затвердіть бонуси» · «Перепризначте кандидатури» (deactivated recruiter, ROLE-06) · «Повторне перенесення від тімліда» (RESCH-03) · probation endings                                                                                 |
-| Admin          | «Позначте бонуси виплаченими» · «Запропоновано видалення даних» (retention, ARCH-04) · (vacancy approvals dropped, D89)                                                                                                                |
+| Role           | Task types (title copy)                                                                                                                                                                                                                                         |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Team Lead      | «Розгляньте кандидата» (accept/decline) · «Внесіть результат співбесіди» · «Відповідь на перенесення» (recruiter counter-proposal) · «Завершіть випробувальний термін» (≤14 дн. / overdue) · probation endings (D287)                                           |
+| Recruiter      | «Запит на перенесення співбесіди» · «Додайте посилання Meet» · «Тімлід прийняв — призначте співбесіду» · «Оберіть наступного тімліда» (ROUTE-08/09) · «Позначте явку» (interview time passed, no result ⚠ OPEN-S4) · probation endings of own candidates (D287) |
+| HR             | «Призначте поліграф» · «Завантажте висновок поліграфа» · «Підтвердіть перший робочий день» · «Внесіть відповідь на офер»                                                                                                                                        |
+| Head HR        | «Призначте HR-менеджера на поліграф» · «Створіть офер» · «Надішліть офер» (HR draft ready) · «Внесіть відповідь на офер» · probation endings                                                                                                                    |
+| Head Recruiter | «Затвердіть бонуси» · «Перепризначте кандидатури» (deactivated recruiter, ROLE-06) · «Повторне перенесення від тімліда» (RESCH-03) · «Відкрити знову?» · «Вакансію заповнено: перевірте кандидатуру»                                                            |
+| Admin          | «Позначте бонуси виплаченими» · «Запропоновано видалення даних» (retention, ARCH-04) · (vacancy approvals dropped, D89)                                                                                                                                         |
 
 - **Kanban by role:** Admin/HRec — all 7 active columns; Recruiter — all columns, own applications, DnD allowed only up to Polygraph; TL — own vacancies, columns «У тімліда → Випробування», no DnD between columns except result drops ⚠ OPEN-S6, primary actions as card buttons; HHR/HR — Поліграф, Офер, Випробування only.
 - **States:** empty tasks «Усе зроблено. Нових задач немає.»; empty board per role (Rec: «Додайте першого кандидата» + button; TL: «Поки що немає кандидатів на ваші вакансії»); skeleton = 3 task rows + 6 vacancy cards + 7 columns×3 cards; section-level errors.
@@ -110,7 +110,7 @@
 
 - **Fields:** all VAC-01 fields grouped: Основне (назва, посада, вертикаль, тімлід, кількість місць, рівень, формат, тип зайнятості) · Умови (зарплатна вилка + валюта, випробувальний термін ≤ 90 дн.) · Опис (rich text, lazy) · Вимоги · Терміновість вакансії · Рекрутери · Схема бонусів: не в формі вакансії, налаштовується в окремому меню Адміна «Бонуси» (D114) · Пріоритет тімліда для цієї вакансії (Admin only).
 - **Role diff:** TL — vertical/TL prefilled & locked, title «Запит на вакансію», submit «Надіслати запит» (always `OPEN`, D87; fields per D86/D90: position, headcount, urgency, comment); Rec/HRec — TL optional → «Вакансія від рекрутера».
-- **Validation:** probation 1–90; salary min ≤ max; inline errors in Ukrainian.
+- **Validation:** probation 30–90; salary min ≤ max; inline errors in Ukrainian.
 
 ### S-06 Картка вакансії [VAC-04, VAC-05, PROB-07, ARCH-03]
 

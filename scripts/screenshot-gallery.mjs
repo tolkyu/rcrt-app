@@ -4104,6 +4104,18 @@ const groups3 = [
       },
     ],
   },
+  {
+    screen: 'Кандидати — дата й автор на шкалі етапів',
+    role: 'Адміністратор',
+    roles: ['Адміністратор'],
+    states: [
+      {
+        file: '448-admin-candidate-stage-author',
+        dir: 'phase-3',
+        heading: 'Дата етапу з відкритим підписом автора',
+      },
+    ],
+  },
 ];
 
 const listed = {

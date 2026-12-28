@@ -65,6 +65,11 @@ function describeStageChange(data: StageChange, t: Translate): string {
     case 'TL_INTERVIEW_PASS':
     case 'TL_INTERVIEW_REJECT':
     case 'POLYGRAPH_REVIEW':
+    case 'CONFIRM_FIRST_DAY':
+    case 'FIRST_DAY_NO_SHOW':
+    case 'PROBATION_PASS':
+    case 'PROBATION_FAIL':
+    case 'PROBATION_UNDO':
     case undefined:
       if (data.via === 'MOVE_BACK' && data.to === 'IN_WORK')
         return t('history.events.stageMovedBack');
@@ -262,18 +267,4 @@ export function describeHistoryEvent(
 
 function unknownHistoryEvent(_event: never, t: Translate): string {
   return t('history.events.unknown');
-}
-
-export function historyActorText(
-  actor: CandidateHistoryEvent['actor'] | undefined,
-  t: Translate,
-): string {
-  if (actor === null) return t('history.system');
-  if (!actor) return t('history.actorUnavailable');
-  return actor.isActive
-    ? t('history.actorName', { name: actor.fullName })
-    : t('history.actorWithStatus', {
-        name: actor.fullName,
-        status: t('list.inactive'),
-      });
 }

@@ -31,7 +31,10 @@ import * as schema from '../../server/db/schema';
 import { fixedClock } from '../../server/domain/clock';
 import { vacancyReadWhere } from '../../server/authz/vacancy-scope';
 import { calendarRowsQuery } from '../../server/repositories/calendar';
-import { candidateEventsQuery } from '../../server/repositories/candidate-history';
+import {
+  candidateEventsQuery,
+  candidateStageEventsQuery,
+} from '../../server/repositories/candidate-history';
 import { trigramSchemaOf } from '../../server/repositories/trigram-schema';
 import { paletteVacanciesQuery } from '../../server/repositories/vacancy';
 import { listCandidatePage } from '../../server/services/candidate';
@@ -979,6 +982,9 @@ describe('C1-API-2 card and history at PERF-01 volume [ADR-021 gate: card < 100 
       const scopes = candidateCardScopes(ctx.auth);
       const visible = await findVisibleCandidateOrThrow(ctx.auth, ctx.db, id!);
       const statements = {
+        stages: await explain(
+          candidateStageEventsQuery(ctx.db, id!, scopes.application),
+        ),
         row: await explain(candidateCardRowQuery(ctx.db, id!, scopes)),
         applications: await explain(
           candidateCardApplicationsQuery(ctx.db, id!, scopes),
@@ -1000,6 +1006,7 @@ describe('C1-API-2 card and history at PERF-01 volume [ADR-021 gate: card < 100 
         ),
       };
       expect(statements.row.text).toContain('candidate_pkey');
+      expect(statements.stages.text).toContain('entity_event_application_idx');
       expect(statements.applications.text).toMatch(
         /Index (?:Only )?Scan using application_\w+_idx|Bitmap Index Scan on application_\w+_idx/,
       );

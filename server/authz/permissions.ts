@@ -114,6 +114,9 @@ export const PERMISSIONS = {
   'probation.pass': write(['application'], [G, V, S]),
   'probation.pass.override': write(['application'], [G, V]),
   'probation.fail': write(['application'], [G, V, S]),
+  'probation.fail.after_end': write(['application'], [G], MFA),
+  'probation.correct': write(['application'], [G], MFA),
+  'probation.undo': write(['application'], [G], MFA),
 
   'bonus.read': read(['bonus_tranche'], [G, V, O]),
   'bonus.approve': guarded(['bonus_tranche'], [G, V]),

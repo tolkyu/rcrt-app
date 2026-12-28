@@ -8,6 +8,8 @@ import {
   parseLocalDatabaseTargets,
 } from '../../../lib/env';
 import { fixedClockNow } from '../../../lib/fixed-clock';
+import { kyivDate } from '../../../lib/kyiv-date';
+import { insertProbations } from '../../repositories/probation';
 import { recountStageCounts } from '../../repositories/vacancy-stage-count';
 import * as schema from '../schema';
 import { toolErrorSummary } from '../tool-error';
@@ -200,6 +202,7 @@ export const DEMO_CANDIDATES: readonly SeedCandidate[] = [
         kyiv('2026-11-05T17:20:00'),
         {
           end: 'PROBATION_FAILED',
+          reason: 'PROBATION_REQUIREMENTS_NOT_MET',
           comment:
             'Не виконав план першого місяця після двох зустрічей з тімлідом.',
         },
@@ -905,6 +908,32 @@ export async function insertSeedCandidates(
       });
       if (pipeline.interviews.length)
         await tx.insert(schema.interview).values(pipeline.interviews);
+      const started = path.find((step) => step.stage === 'PROBATION');
+      if (started) {
+        const status =
+          end === 'PROBATION_PASSED'
+            ? 'PASSED'
+            : end === 'PROBATION_FAILED'
+              ? 'FAILED'
+              : 'ACTIVE';
+        const finished = status !== 'ACTIVE';
+        await insertProbations(tx, [
+          {
+            id: demoId(`probation:${c.key}:${n}`),
+            applicationId,
+            startDate: kyivDate(started.at),
+            probationDays: vacancy.probationDays,
+            status,
+            actualEndDate: finished ? kyivDate(a.to) : null,
+            failReasonCode: status === 'FAILED' ? a.reason : null,
+            closedAt: finished ? a.to : null,
+            closedBy: finished ? actorOf(closer).actorId : null,
+            createdBy: need(stageActor('PROBATION', c.owner, leadEmail, a)!),
+            createdAt: started.at,
+            updatedAt: a.to,
+          },
+        ]);
+      }
       const common = {
         verticalId: vacancy.verticalId,
         vacancyId: vacancy.id,

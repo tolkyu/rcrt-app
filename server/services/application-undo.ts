@@ -73,12 +73,9 @@ export const undoApplicationClose = (
         locked.closedBy === null
       )
         return { state: { undo: null } };
-      const [systemRejection, inGroup] = await Promise.all([
-        isSystemRejectionReason(tx, locked.closedReasonCode),
-        locked.positionId
-          ? findActiveInGroup(tx, locked.candidateId, locked.positionId)
-          : Promise.resolve(null),
-      ]);
+      const inGroup = locked.positionId
+        ? await findActiveInGroup(tx, locked.candidateId, locked.positionId)
+        : null;
       return {
         state: {
           undo: {
@@ -91,7 +88,7 @@ export const undoApplicationClose = (
             handoverAt: locked.handoverAt,
             routed: locked.routed,
           },
-          systemRejection,
+          systemRejection: isSystemRejectionReason(locked.closedReasonCode),
           activeInGroup: inGroup !== null,
         },
       };

@@ -71,6 +71,7 @@ At the 1440 px desktop viewport the complete permitted action set occupies one f
 | Випробування | PROBATION        | start–end · «День X з Y» (ProbationProgress in tooltip/panel) |
 | Найнято      | PROBATION_PASSED | date · who («Достроково» tag)                                 |
 
+- Built (D281): date `dd.mm.yyyy` under each passed and current step, the closing date on the closed step; hover, focus or tap shows the author and date with time. Narrow view shows dates for the three visible steps.
 - Fallback if the owner keeps HIST-02 literally: merge «У тімліда» into «Співбесіда» (7 steps). The layout is unchanged.
 - Step states per `design-system.md` §1.5. Terminal REJECTED/WITHDRAWN/PROBATION_FAILED: the failed step shows a red ✕ with the reason; later steps are hidden behind «—».
 - Routed application: one line in the pipeline panel «Передано далі: {від кого} → {кому}», names only (D188, D221). No reason, comment, feedback, date or link for the next Team Lead. Design: `../phase-3-3-routing.md` §1.

@@ -334,7 +334,14 @@ export type ApplicationWritePermission =
   | 'polygraph.review'
   | 'offer.draft'
   | 'offer.send'
-  | 'offer.outcome.record';
+  | 'offer.outcome.record'
+  | 'application.move.probation'
+  | 'probation.pass'
+  | 'probation.pass.override'
+  | 'probation.fail'
+  | 'probation.fail.after_end'
+  | 'probation.correct'
+  | 'probation.undo';
 
 export function applicationWriteWhere(
   ctx: AuthContext,

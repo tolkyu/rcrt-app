@@ -11,11 +11,11 @@ import {
   entityEvent,
   entityEventPii,
   interview,
-  rejectionReason,
   vacancy,
 } from '../db/schema';
 import { SCREENING_DATA_EVENT_TYPES } from '../events';
 import { groupTakenSql } from './application-routing';
+import { SYSTEM_CLOSE_REASONS } from './application-undo';
 import { cardInterviewColumn } from './candidate-card-interview';
 import { cardOfferColumn } from './offer-read';
 import { cardPolygraphColumn } from './polygraph-read';
@@ -80,7 +80,7 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
       handoverOffer: sql<
         (typeof application.$inferSelect)['handoverOffer']
       >`case when ${application.handoverOffer} is not null and ${application.verticalId} = (select c.vertical_id from ${candidate} c where c.id = ${application.candidateId}) and not ${groupTakenSql} then ${application.handoverOffer} end`,
-      systemRejection: sql<boolean>`coalesce(not ${rejectionReason.offeredInForm}, false)`,
+      systemRejection: sql<boolean>`coalesce(${inArray(application.closedReasonCode, [...SYSTEM_CLOSE_REASONS])}, false)`,
       vacancyStatus: vacancy.status,
       vacancyTeamLeadId: vacancy.teamLeadId,
       vacancyDeleted: sql<boolean>`${vacancy.deletedAt} is not null`,
@@ -134,10 +134,6 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
         teamLead.id,
         sql`case when ${application.stage} = 'IN_WORK' then ${vacancy.teamLeadId} else ${application.teamLeadId} end`,
       ),
-    )
-    .leftJoin(
-      rejectionReason,
-      eq(rejectionReason.code, application.closedReasonCode),
     );
 }
 

@@ -103,4 +103,7 @@ export const MATRIX = `
 097 | user.invite.recruiter | G | V | 404 | 404 | 404 | 404 | 404
 098 | user.invite.hr | G | 404 | 404 | V | 404 | 404 | 404
 099 | application.route | G | V | own | 403 | 403 | 403 | 404
+100 | probation.fail.after_end | G | 403 | 403 | 403 | 403 | 403 | 404
+101 | probation.correct | G | 403 | 403 | 403 | 403 | 403 | 404
+102 | probation.undo | G | 403 | 403 | 403 | 403 | 403 | 404
 `;

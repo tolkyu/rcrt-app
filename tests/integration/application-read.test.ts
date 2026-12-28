@@ -796,7 +796,7 @@ describe('GET /applications/{id}: read side of the pipeline [CAND-04, VIS-02, AD
 });
 
 describe('the card carries the same per-application data [CAND-04]', () => {
-  it('equals GET /applications/{id} without candidateId for every role that reads it', async () => {
+  it('equals GET /applications/{id} without candidateId, apart from the stage bar dates, for every role that reads it', async () => {
     for (const email of [ADMIN, HEAD, REC1, REC2, VASYL])
       for (const key of [
         'submitted',
@@ -814,7 +814,10 @@ describe('the card carries the same per-application data [CAND-04]', () => {
         }
         const { candidateId, ...rest } = single;
         expect(candidateId).toBe(candidate);
-        expect(listed, `${email} ${key}`).toEqual(rest);
+        expect(
+          { ...listed, stageEntries: undefined },
+          `${email} ${key}`,
+        ).toEqual(rest);
       }
   });
 

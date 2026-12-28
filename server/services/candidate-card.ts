@@ -34,11 +34,15 @@ import { addsApplicationsIn, vacancyReadWhere } from '../authz/vacancy-scope';
 import { rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
 import type { DbExecutor } from '../db';
-import { probationProgress } from '../domain/probation';
+import { stageEntryProgress } from '../domain/probation/stage-entry';
 import { NotFoundError, ValidationError } from '../http/errors';
 import { uuidOf } from '../http/params';
 import { logger } from '../observability/logger';
-import { candidateEventsQuery } from '../repositories/candidate-history';
+import {
+  candidateEventsQuery,
+  candidateStageEventsQuery,
+} from '../repositories/candidate-history';
+import { stageEntries } from '../domain/pipeline/stage-entries';
 import { movedVacancyData } from './shared/moved-vacancy';
 import {
   candidateCardApplicationsQuery,
@@ -107,7 +111,7 @@ export function presentApplication(
       : {}),
     ...(app.stage === 'PROBATION'
       ? {
-          probation: probationProgress(
+          probation: stageEntryProgress(
             { startedAt: app.stageEnteredAt, lengthDays: app.probationDays },
             ctx.clock,
           ),
@@ -121,6 +125,7 @@ function presentCard(
   row: CandidateCardRow & { fullName: string },
   applications: readonly CardApplicationRow[],
   canClearFormerEmployee: boolean,
+  stageEvents: Awaited<ReturnType<typeof candidateStageEventsQuery>>,
 ): CandidateCard {
   if (row.status === null && applications.length === 0)
     throw new NotFoundError();
@@ -180,9 +185,16 @@ function presentCard(
           formerEmployee: row.formerEmployee,
           formerEmployeeLeftOn: row.formerEmployeeLeftOn,
         }),
-    applications: applications.map((app) =>
-      presentApplication(ctx, app, visibleIds),
-    ),
+    applications: applications.map((app) => ({
+      ...presentApplication(ctx, app, visibleIds),
+      stageEntries: stageEntries(
+        { stage: app.stage, reachedStage: reachedStage(app.maxStageReached) },
+        stageEvents.filter((event) => event.applicationId === app.id),
+      ).map((entry) => ({
+        ...entry,
+        enteredAt: entry.enteredAt.toISOString(),
+      })),
+    })),
   };
 }
 
@@ -192,9 +204,10 @@ export async function readCandidateCard(
   id: string,
 ): Promise<CandidateCard> {
   const scopes = candidateCardScopes(ctx.auth);
-  const [row, applications] = await Promise.all([
+  const [row, applications, stageEvents] = await Promise.all([
     findCandidateCardRow(db, id, scopes),
     candidateCardApplicationsQuery(db, id, scopes),
+    candidateStageEventsQuery(db, id, scopes.application),
   ]);
   if (!row || row.fullName === null) throw new NotFoundError();
   const canClear =
@@ -204,6 +217,7 @@ export async function readCandidateCard(
     { ...row, fullName: row.fullName },
     applications,
     canClear,
+    stageEvents,
   );
 }
 

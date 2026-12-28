@@ -138,6 +138,9 @@ Clone (VAC-05) = `vacancy.read` on source **and** `vacancy.create` in the vertic
 | `probation.pass` (guard: ≥ 30 days)                                                                             | G   | — ⚠      | —     | V   | —   | sub | —   | PROB-03                                                                          |
 | `probation.pass.override` (< 30 days, comment)                                                                  | G   | —        | —     | V   | —   | —   | —   | PROB-03                                                                          |
 | `probation.fail`                                                                                                | G   | — ⚠      | —     | V   | —   | sub | —   | PROB-04                                                                          |
+| `probation.fail.after_end` (after the end date, comment)                                                        | G   | —        | —     | —   | —   | —   | —   | D191, ADR-030                                                                    |
+| `probation.correct` (earlier start date)                                                                        | G   | —        | —     | —   | —   | —   | —   | D282                                                                             |
+| `probation.undo` (within 7 days)                                                                                | G   | —        | —     | —   | —   | —   | —   | D283                                                                             |
 
 Phase 3.4 (ADR-028): every polygraph write also needs `application.read` (out of scope 404). Denied: Head Recruiter, Recruiter and Team Lead get 403 on every polygraph action; HR gets 403 on `polygraph.review` and on assigning another person; without `polygraph.file.read` the file answers 404 and protected fields are absent; Finance 404. `polygraph.no_show.record` and `polygraph.message` are added to `permissions.ts` in 3.4.
 
@@ -364,6 +367,9 @@ export type PermissionCode =
   | 'probation.pass'
   | 'probation.pass.override'
   | 'probation.fail'
+  | 'probation.fail.after_end'
+  | 'probation.correct'
+  | 'probation.undo'
   | 'bonus.read'
   | 'bonus.approve'
   | 'bonus.hold'
