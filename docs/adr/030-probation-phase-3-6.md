@@ -597,3 +597,10 @@ Answered 2026-12-28: D290 (Q-271), D291 (Q-272), D292 (Q-273).
 | First-day offer probe | Lateral probe of the `ACCEPTED` offer: a plain join gave a sequential scan of `offer`.                              |
 | Row texts             | D289 card texts: «Планований перший день: {date}», «Залишилось {n} дн.», «Останній день», «Випробування до {date}». |
 | Card link             | `?app=` only. The probation card block (S8) has no scroll anchor yet.                                               |
+
+## 21. Errata (slice S12)
+
+| Topic                       | As built                                                                                                       |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Several failed on a vacancy | One «Відкрити знову?» row per failed probation (per application), as STORY-PROB-06-1: one row per probation.   |
+| Row date                    | Reopen: `actual_end_date`; filled check: `vacancy.closed_at`. Both rows show the date only and are never late. |

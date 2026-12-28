@@ -474,16 +474,21 @@ describe('GET /api/v1/me/tasks: review fixes [UI-01, PIPE-09, D196]', () => {
           })
           .where(eq(schema.vacancy.id, w.ownVacancy));
         const { body } = await tasksRoute(args, args.identity)();
-        const shown = status === 'OPEN';
-        expect([status, body?.total, kinds(body)?.sort()]).toEqual([
-          status,
-          shown ? 2 : 0,
-          shown
+        const rows =
+          status === 'OPEN'
             ? [
                 ['HAND_OVER', inWork.id],
                 ['START_SCREENING', fresh.id],
               ]
-            : [],
+            : status === 'FILLED'
+              ? [fresh.id, inWork.id]
+                  .sort()
+                  .map((id) => ['VACANCY_FILLED_CHECK', id])
+              : [];
+        expect([status, body?.total, kinds(body)?.sort()]).toEqual([
+          status,
+          rows.length,
+          rows,
         ]);
       }
     });

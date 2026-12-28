@@ -63,6 +63,8 @@ export const taskItemSchema = z
         'OFFER_SEND',
         'OFFER_ANSWER',
         'OFFER_RENEW',
+        'VACANCY_REOPEN',
+        'VACANCY_FILLED_CHECK',
       ] as const
     ).map((kind) => z.strictObject({ ...base, ...at, kind: z.literal(kind) })),
     ...(
