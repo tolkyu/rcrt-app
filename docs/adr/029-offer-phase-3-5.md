@@ -290,6 +290,8 @@ export interface OfferView {
 
 Errata (slice A1): the template PUT sends `expectedVersion` (0 creates), not `version`; a lost race answers 409 `OFFER_TEMPLATE_CHANGED`; extra 400 field codes `too_many_fields` (more than 30 merge fields) and `unsupported_char` (the letter font has no glyph).
 
+Errata (slice B1): `POST …/offer/versions` takes `{expectedVersion, terms?}`; `comment` arrives with B4b. Until then a version over `SENT` or `ACCEPTED` answers 403 without `offer.send`, else 409 `INVALID_TRANSITION`. For the first version the «unchanged» probation length is the vacancy value. Extra 400 field code `too_many_lines` (more than 40 lines in `additionalTerms`). The font check reads the TTF character map in `integrations/pdf/font-coverage.ts`, so a draft write does not load the PDF library; the two draft routes trace the fonts.
+
 `PREPARING` = a non-restricted reader while the latest version is a draft; the draft is not in `versions`. `message` appears for a live `SENT` or formed draft. `cancellation` appears for an actor who may close a sent version; the client takes it before the write.
 
 | Status | Codes                                                                                                                                                                                                                    |

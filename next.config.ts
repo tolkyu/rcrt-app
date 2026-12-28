@@ -5,8 +5,10 @@ import messages from './messages/uk.json';
 
 const development = process.env.NODE_ENV === 'development';
 
+const OFFER_FONT_FILES = ['./server/integrations/pdf/fonts/**/*'];
+
 const OFFER_LETTER_FILES = [
-  './server/integrations/pdf/fonts/**/*',
+  ...OFFER_FONT_FILES,
   './node_modules/.pnpm/@react-pdf+textkit*/node_modules/@react-pdf/hyphenate/{package.json,lib/index.js,lib/en-us.js}',
   './node_modules/.pnpm/node_modules/hyphen/{package.json,patterns/en-us.js}',
   './node_modules/.pnpm/pdfkit@*/node_modules/pdfkit/js/standard-fonts/{Helvetica*,chunks/*}.cjs',
@@ -75,6 +77,8 @@ const config: NextConfig = {
   },
   serverExternalPackages: ['pino', 'postgres', '@react-pdf/renderer'],
   outputFileTracingIncludes: {
+    '/api/v1/applications/*/offer/versions': OFFER_FONT_FILES,
+    '/api/v1/applications/*/offer/draft': OFFER_FONT_FILES,
     '/api/v1/applications/*/offer/letter': OFFER_LETTER_FILES,
     '/api/v1/applications/*/offer/letter-preview': OFFER_LETTER_FILES,
     '/api/v1/settings/offer-template': OFFER_LETTER_FILES,

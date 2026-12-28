@@ -40,6 +40,9 @@ const PERMISSIONS = [
   'application.interview.reject',
   'application.reject.hr',
   'application.move_back.hr',
+  'offer.draft',
+  'offer.send',
+  'offer.outcome.record',
 ] as const satisfies readonly ApplicationWritePermission[];
 
 let db: Awaited<ReturnType<typeof createTemporaryDatabase>>;

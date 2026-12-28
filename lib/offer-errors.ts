@@ -24,6 +24,7 @@ export const OFFER_FIELD_CODES = [
   'nothing_changed',
   'too_many_fields',
   'unsupported_char',
+  'too_many_lines',
 ] as const;
 export type OfferFieldCode = (typeof OFFER_FIELD_CODES)[number];
 
