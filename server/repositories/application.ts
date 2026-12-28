@@ -113,6 +113,7 @@ export async function lockReadableVacancy(
 export async function lockVacancyForTransition(
   db: DbExecutor,
   vacancyId: string,
+  strength: 'share' | 'no key update' = 'share',
 ) {
   const [row] = await db
     .select({
@@ -122,7 +123,7 @@ export async function lockVacancyForTransition(
     })
     .from(vacancy)
     .where(eq(vacancy.id, vacancyId))
-    .for('share')
+    .for(strength)
     .limit(1);
   return row ?? null;
 }

@@ -257,6 +257,17 @@ describe('accept [D182, D270]', () => {
     );
   });
 
+  it('refuses a date before the acceptance day', async () => {
+    const id = await w.seed('SENT');
+    const at = Date.parse('2026-11-18T09:00:00Z');
+    await expect(accept('hr', id, { at, date: '2026-11-17' })).rejects.toEqual(
+      new ValidationError([
+        { path: 'body.confirmedStartDate', code: 'date_in_past' },
+      ]),
+    );
+    expect(await w.offers()).toMatchObject([{ status: 'SENT' }]);
+  });
+
   it.each([
     ['ON_HOLD', 'VACANCY_ON_HOLD'],
     ['FILLED', 'VACANCY_NOT_OPEN'],

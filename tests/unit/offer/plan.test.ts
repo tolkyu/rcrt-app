@@ -269,26 +269,31 @@ describe('offer plan inputs and writes', () => {
     expect(outcome(planned)).toEqual(expected);
   });
 
-  it('accepts a start on the letter date and not before it', () => {
+  it('accepts a start from the acceptance day, never before the letter date', () => {
     const from = (confirmedStartDate: string) =>
       plan(STATES.sent, { ...accept, confirmedStartDate });
-    expect(from('2027-02-08')).toEqual({
+    expect(from(TODAY)).toEqual({
       ok: true,
       writes: [
         {
           type: 'accepted',
           offerId: 'offer-1',
-          confirmedStartDate: '2027-02-08',
+          confirmedStartDate: TODAY,
           answeredOn: TODAY,
           acceptedAt: NOW,
         },
       ],
     });
-    expect(from('2027-02-07')).toEqual({
-      ok: false,
-      code: 'before_letter_date',
-      field: 'confirmedStartDate',
-    });
+    for (const [date, code] of [
+      ['2027-02-09', 'date_in_past'],
+      ['2027-02-08', 'date_in_past'],
+      ['2027-02-07', 'before_letter_date'],
+    ] as const)
+      expect(from(date)).toEqual({
+        ok: false,
+        code,
+        field: 'confirmedStartDate',
+      });
   });
 
   it('needs a comment only for the OTHER reason', () => {
