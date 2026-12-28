@@ -68,6 +68,7 @@ export async function findProbationCase(
   const [row] = await db
     .select({
       applicationVersion: application.version,
+      createdAt: application.createdAt,
       application: {
         verticalId: application.verticalId,
         ownerId: application.ownerId,

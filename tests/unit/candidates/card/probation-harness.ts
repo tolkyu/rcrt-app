@@ -34,6 +34,7 @@ export const view = (patch: Partial<ProbationView> = {}): ProbationView => ({
   applicationVersion: 4,
   plannedFirstDay: '2026-11-20',
   acceptedOn: '2026-10-20',
+  createdOn: '2026-10-01',
   plannedDays: 60,
   probation: null,
   reason: null,

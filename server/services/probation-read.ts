@@ -1,4 +1,5 @@
 import { and } from 'drizzle-orm';
+import { kyivDate } from '../../lib/kyiv-date';
 import type { ProbationView } from '../../lib/schemas/probation';
 import { can, requirePermission } from '../authz/can';
 import { applicationReadWhere } from '../authz/candidate-scope';
@@ -51,6 +52,7 @@ export async function getApplicationProbation(
       vacancyTeamLeadId: found.vacancyTeamLeadId,
       acceptedOffer,
       activeInGroup: found.activeInGroup,
+      applicationCreatedAt: found.createdAt,
     },
     granted,
     ctx.clock,
@@ -59,6 +61,7 @@ export async function getApplicationProbation(
     applicationVersion: found.applicationVersion,
     plannedFirstDay: acceptedOffer?.confirmedStartDate ?? null,
     acceptedOn: acceptedOffer?.answeredOn ?? null,
+    createdOn: kyivDate(found.createdAt),
     plannedDays: acceptedOffer?.days ?? null,
     probation: current && {
       status: current.status,

@@ -63,6 +63,7 @@ const facts = (patch: Partial<ProbationCase> = {}): ProbationCase => ({
   acceptedOffer: offer,
   activeInGroup: false,
   vacancyTeamLeadId: 'lead-1',
+  applicationCreatedAt: new Date('2026-12-01T09:00:00Z'),
   ...patch,
 });
 
@@ -623,5 +624,59 @@ describe('correction and undo [PROB-05, D282, D283]', () => {
         noon('2027-05-11'),
       ),
     ).toEqual({ ok: false, code: 'COMMENT_REQUIRED' });
+  });
+});
+
+describe('correction without an accepted offer [PROB-05, D295]', () => {
+  const run = (
+    startDate: string,
+    createdAt: string,
+    patch: Partial<ProbationCase> = {},
+  ) =>
+    probationPlan(
+      active(),
+      { type: 'correct', startDate, comment: 'typo' },
+      facts({
+        acceptedOffer: null,
+        applicationCreatedAt: new Date(createdAt),
+        ...patch,
+      }),
+      admin,
+      noon('2027-03-10'),
+    );
+
+  it.each([
+    ['the day before', '2027-02-19', '2027-02-20T09:00:00Z', false],
+    ['the same day', '2027-02-20', '2027-02-20T09:00:00Z', true],
+    ['before Kyiv midnight', '2027-02-19', '2027-02-19T21:59:59.999Z', true],
+    ['at Kyiv midnight', '2027-02-19', '2027-02-19T22:00:00Z', false],
+  ])('start on %s', (_name, startDate, createdAt, allowed) => {
+    expect(run(startDate, createdAt)).toMatchObject(
+      allowed
+        ? { ok: true, write: { startDate } }
+        : { ok: false, code: 'DATE_BEFORE_APPLICATION' },
+    );
+  });
+
+  it('keeps the acceptance day as the only limit with an offer', () => {
+    expect(
+      run('2027-02-20', '2027-02-25T09:00:00Z', { acceptedOffer: offer }),
+    ).toMatchObject({ ok: true });
+  });
+
+  it.each([
+    ['2027-02-28T09:00:00Z', ['correct']],
+    ['2027-03-01T09:00:00Z', []],
+  ])('lists the action for an application created %s', (createdAt, listed) => {
+    const actions = probationActions(
+      active(),
+      facts({
+        acceptedOffer: null,
+        applicationCreatedAt: new Date(createdAt),
+      }),
+      new Set(['probation.correct']),
+      noon('2027-03-10'),
+    );
+    expect(actions.map(({ action }) => action)).toEqual(listed);
   });
 });

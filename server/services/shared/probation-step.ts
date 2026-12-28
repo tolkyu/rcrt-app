@@ -44,6 +44,7 @@ export function plannedProbationWrite<T extends ProbationCommand['type']>(
       vacancyTeamLeadId: step.vacancy.teamLeadId,
       acceptedOffer: facts.acceptedOffer ?? null,
       activeInGroup: facts.activeInGroup ?? false,
+      applicationCreatedAt: step.locked.createdAt,
     },
     facts.grants ?? new Set(step.authors.auth.grants.keys()),
     step.at.clock,
