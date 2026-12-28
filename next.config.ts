@@ -5,6 +5,13 @@ import messages from './messages/uk.json';
 
 const development = process.env.NODE_ENV === 'development';
 
+const OFFER_LETTER_FILES = [
+  './server/integrations/pdf/fonts/**/*',
+  './node_modules/.pnpm/@react-pdf+textkit*/node_modules/@react-pdf/hyphenate/{package.json,lib/index.js,lib/en-us.js}',
+  './node_modules/.pnpm/node_modules/hyphen/{package.json,patterns/en-us.js}',
+  './node_modules/.pnpm/pdfkit@*/node_modules/pdfkit/js/standard-fonts/{Helvetica*,chunks/*}.cjs',
+];
+
 const posix = (path: string) => path.replaceAll('\\', '/');
 
 const INTL_MODULES =
@@ -66,7 +73,12 @@ const config: NextConfig = {
       };
     return webpackConfig;
   },
-  serverExternalPackages: ['pino', 'postgres'],
+  serverExternalPackages: ['pino', 'postgres', '@react-pdf/renderer'],
+  outputFileTracingIncludes: {
+    '/api/v1/applications/*/offer/letter': OFFER_LETTER_FILES,
+    '/api/v1/applications/*/offer/letter-preview': OFFER_LETTER_FILES,
+    '/api/v1/settings/offer-template/preview': OFFER_LETTER_FILES,
+  },
   async headers() {
     return [
       {
