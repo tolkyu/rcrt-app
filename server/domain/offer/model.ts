@@ -1,18 +1,19 @@
+import type {
+  OFFER_GROSS_NET,
+  OFFER_PAY_PERIODS,
+  OfferStatus,
+} from '../../../lib/offer-options';
+import type { VACANCY_SALARY_CURRENCIES } from '../../../lib/vacancy-options';
 import type { Stage, VacancyStatus } from '../../authz/types';
 import type { KyivDate } from '../pipeline/working-days';
 
-export type OfferStatus =
-  'DRAFT' | 'SENT' | 'ACCEPTED' | 'DECLINED' | 'EXPIRED' | 'SUPERSEDED';
-
-export type SupersededCause = 'NEW_VERSION' | 'CLOSED' | 'MOVED_BACK';
-
-export type SalaryCurrency = 'UAH' | 'USD' | 'EUR';
+export type { OfferStatus };
 
 export interface OfferTerms {
   readonly amountMinor: bigint;
-  readonly currency: SalaryCurrency;
-  readonly grossNet: 'GROSS' | 'NET';
-  readonly period: 'MONTH' | 'YEAR';
+  readonly currency: (typeof VACANCY_SALARY_CURRENCIES)[number];
+  readonly grossNet: (typeof OFFER_GROSS_NET)[number];
+  readonly period: (typeof OFFER_PAY_PERIODS)[number];
   readonly startDate: KyivDate;
   readonly probationDays: number;
   readonly additionalTerms: string | null;

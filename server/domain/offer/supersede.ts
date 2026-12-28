@@ -1,4 +1,5 @@
-import { isLapsed, type OfferFacts, type SupersededCause } from './model';
+import type { OfferSupersededCause } from '../../../lib/offer-options';
+import { isLapsed, type OfferFacts } from './model';
 import type { OfferWrite } from './writes';
 
 export const expireWrite = (offerId: string, now: Date): OfferWrite => ({
@@ -9,7 +10,7 @@ export const expireWrite = (offerId: string, now: Date): OfferWrite => ({
 
 export const supersedeWrites = (
   offer: OfferFacts,
-  cause: SupersededCause,
+  cause: OfferSupersededCause,
   now: Date,
   comment: string | null = null,
 ): readonly OfferWrite[] => [

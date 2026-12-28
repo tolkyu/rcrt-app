@@ -1,5 +1,6 @@
 import type { KyivDate } from '../pipeline/working-days';
-import type { OfferTerms, OfferValidity, SupersededCause } from './model';
+import type { OfferSupersededCause } from '../../../lib/offer-options';
+import type { OfferTerms, OfferValidity } from './model';
 import type { OfferDeclineReason } from './rules';
 
 export type OfferWrite =
@@ -43,6 +44,6 @@ export type OfferWrite =
   | {
       readonly type: 'superseded';
       readonly offerId: string;
-      readonly cause: SupersededCause;
+      readonly cause: OfferSupersededCause;
       readonly comment: string | null;
     };

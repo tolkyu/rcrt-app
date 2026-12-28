@@ -3966,5 +3966,16 @@
       "staffSummary": "Співбесіда: {candidate}, {vacancy}",
       "polygraphSummary": "Поліграф: {candidate}, {vacancy}"
     }
+  },
+  "offerLetter": {
+    "grossNet": {
+      "GROSS": "брутто",
+      "NET": "нетто"
+    },
+    "period": {
+      "MONTH": "місяць",
+      "YEAR": "рік"
+    },
+    "probationDays": "{days, plural, one {# день} few {# дні} many {# днів} other {# дня}}"
   }
 }

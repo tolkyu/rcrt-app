@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { hasOnlyReasonChars } from '@/lib/reason-text';
 
 export function useReasonChars(
@@ -12,7 +12,7 @@ export function useReasonChars(
   const t = useTranslations('common');
   const ref = useRef<HTMLTextAreaElement>(null);
   const invalid = !hasOnlyReasonChars(value) || value === refused;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (refused !== null) ref.current?.focus();
   }, [refused]);
   const state = {

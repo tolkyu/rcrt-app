@@ -48,9 +48,20 @@ import {
   RESCHEDULE_STATUSES,
 } from '../../lib/interview-options';
 import {
+  OFFER_ADDITIONAL_TERMS_MAX,
+  OFFER_COMMENT_MAX,
+  OFFER_GROSS_NET,
+  OFFER_PAY_PERIODS,
+  OFFER_PROBATION_DAYS_MAX,
+  OFFER_PROBATION_DAYS_MIN,
+  OFFER_STATUSES,
+  OFFER_SUPERSEDED_CAUSES,
+} from '../../lib/offer-options';
+import {
   POLYGRAPH_OUTCOMES,
   POLYGRAPH_STATUSES,
 } from '../../lib/polygraph-options';
+import { VACANCY_SALARY_CURRENCIES } from '../../lib/vacancy-options';
 
 export const app = pgSchema('app');
 const instant = (name: string) =>
@@ -1953,3 +1964,186 @@ export const polygraphResultPiiColumns = [
   'comment',
   'returnComment',
 ] as const satisfies readonly (keyof typeof polygraphResult.$inferSelect)[];
+
+export const offerTemplate = app
+  .table(
+    'offer_template',
+    {
+      id: uuid('id').primaryKey().defaultRandom(),
+      name: text('name').notNull(),
+      body: jsonb('body').$type<Record<string, unknown>>().notNull(),
+      companyName: text('company_name').notNull(),
+      signerTitle: text('signer_title').notNull(),
+      version: version(),
+      isActive: boolean('is_active').notNull().default(true),
+      createdBy: userRef('created_by').notNull(),
+      updatedBy: userRef('updated_by').notNull(),
+      ...timestamps(),
+    },
+    (t) => [
+      uniqueIndex('offer_template_name_uq').on(sql`lower(${t.name})`),
+      uniqueIndex('offer_template_active_uq')
+        .on(t.isActive)
+        .where(sql`${t.isActive}`),
+      check('offer_template_body_chk', sql`jsonb_typeof(${t.body}) = 'object'`),
+      check('offer_template_version_chk', sql`${t.version} > 0`),
+    ],
+  )
+  .enableRLS();
+
+const sqlList = (values: readonly string[]) =>
+  sql.raw(values.map((value) => `'${value}'`).join(','));
+
+export const offer = app
+  .table(
+    'offer',
+    {
+      id: uuid('id').primaryKey().defaultRandom(),
+      applicationId: uuid('application_id')
+        .notNull()
+        .references(() => application.id, { onDelete: 'restrict' }),
+      versionNo: smallint('version_no').notNull(),
+      status: text('status', { enum: OFFER_STATUSES })
+        .notNull()
+        .default('DRAFT'),
+      createdBy: userRef('created_by').notNull(),
+      ...timestamps(),
+      salaryAmountMinor: bigint('salary_amount_minor', { mode: 'bigint' }),
+      salaryCurrency: char('salary_currency', {
+        length: 3,
+        enum: VACANCY_SALARY_CURRENCIES,
+      }).notNull(),
+      grossNet: text('gross_net', { enum: OFFER_GROSS_NET }).notNull(),
+      payPeriod: text('pay_period', { enum: OFFER_PAY_PERIODS }).notNull(),
+      startDate: date('start_date').notNull(),
+      probationDays: smallint('probation_days').notNull(),
+      additionalTerms: text('additional_terms'),
+      letterFileId: uuid('letter_file_id').references(() => fileObject.id, {
+        onDelete: 'restrict',
+      }),
+      templateId: uuid('template_id').references(() => offerTemplate.id, {
+        onDelete: 'restrict',
+      }),
+      templateVersion: integer('template_version'),
+      signerId: userRef('signer_id'),
+      signerName: text('signer_name'),
+      preparedBy: userRef('prepared_by'),
+      preparedAt: instant('prepared_at'),
+      letterDate: date('letter_date'),
+      validityDays: smallint('validity_days'),
+      validThrough: date('valid_through'),
+      validUntil: instant('valid_until'),
+      sentBy: userRef('sent_by'),
+      sentAt: instant('sent_at'),
+      answeredOn: date('answered_on'),
+      confirmedStartDate: date('confirmed_start_date'),
+      acceptedAt: instant('accepted_at'),
+      declinedAt: instant('declined_at'),
+      declineReasonCode: text('decline_reason_code').references(
+        () => rejectionReason.code,
+        { onDelete: 'restrict' },
+      ),
+      declineComment: text('decline_comment'),
+      outcomeRecordedBy: userRef('outcome_recorded_by'),
+      expiredAt: instant('expired_at'),
+      supersededAt: instant('superseded_at'),
+      supersededBy: userRef('superseded_by'),
+      supersededCause: text('superseded_cause', {
+        enum: OFFER_SUPERSEDED_CAUSES,
+      }),
+      supersededComment: text('superseded_comment'),
+      purgedAt: instant('purged_at'),
+    },
+    (t) => [
+      unique('offer_application_version_uq').on(t.applicationId, t.versionNo),
+      check(
+        'offer_status_chk',
+        sql`${t.status} IN (${sqlList(OFFER_STATUSES)})`,
+      ),
+      check('offer_version_no_chk', sql`${t.versionNo} >= 1`),
+      check('offer_salary_amount_chk', sql`${t.salaryAmountMinor} > 0`),
+      check(
+        'offer_salary_present_chk',
+        sql`${t.salaryAmountMinor} IS NOT NULL OR ${t.purgedAt} IS NOT NULL`,
+      ),
+      check(
+        'offer_currency_chk',
+        sql`${t.salaryCurrency} IN (${sqlList(VACANCY_SALARY_CURRENCIES)})`,
+      ),
+      check(
+        'offer_gross_net_chk',
+        sql`${t.grossNet} IN (${sqlList(OFFER_GROSS_NET)})`,
+      ),
+      check(
+        'offer_pay_period_chk',
+        sql`${t.payPeriod} IN (${sqlList(OFFER_PAY_PERIODS)})`,
+      ),
+      check(
+        'offer_probation_days_chk',
+        sql`${t.probationDays} BETWEEN ${sql.raw(String(OFFER_PROBATION_DAYS_MIN))} AND ${sql.raw(String(OFFER_PROBATION_DAYS_MAX))}`,
+      ),
+      check(
+        'offer_additional_terms_chk',
+        sql`length(${t.additionalTerms}) <= ${sql.raw(String(OFFER_ADDITIONAL_TERMS_MAX))}`,
+      ),
+      check(
+        'offer_comment_chk',
+        sql`length(${t.declineComment}) <= ${sql.raw(String(OFFER_COMMENT_MAX))} AND length(${t.supersededComment}) <= ${sql.raw(String(OFFER_COMMENT_MAX))}`,
+      ),
+      check(
+        'offer_letter_chk',
+        sql`num_nonnulls(${t.letterFileId}, ${t.templateId}, ${t.templateVersion}, ${t.signerId}, ${t.signerName}, ${t.preparedBy}, ${t.preparedAt}) IN (0, 7)`,
+      ),
+      check(
+        'offer_term_chk',
+        sql`num_nonnulls(${t.letterDate}, ${t.validityDays}, ${t.validThrough}, ${t.validUntil}) IN (0, 4) AND ${t.validThrough} >= ${t.letterDate}`,
+      ),
+      check(
+        'offer_sent_chk',
+        sql`${t.status} NOT IN ('SENT','ACCEPTED','DECLINED','EXPIRED') OR num_nulls(${t.sentAt}, ${t.sentBy}, ${t.letterFileId}, ${t.letterDate}) = 0`,
+      ),
+      check(
+        'offer_accepted_chk',
+        sql`${t.status} <> 'ACCEPTED' OR num_nulls(${t.acceptedAt}, ${t.confirmedStartDate}, ${t.answeredOn}) = 0`,
+      ),
+      check(
+        'offer_declined_chk',
+        sql`${t.status} <> 'DECLINED' OR num_nulls(${t.declinedAt}, ${t.declineReasonCode}) = 0`,
+      ),
+      check(
+        'offer_expired_chk',
+        sql`${t.status} <> 'EXPIRED' OR ${t.expiredAt} IS NOT NULL`,
+      ),
+      check(
+        'offer_superseded_chk',
+        sql`${t.status} <> 'SUPERSEDED' OR (${t.supersededAt} IS NOT NULL AND ${t.supersededCause} IS NOT NULL)`,
+      ),
+      check(
+        'offer_superseded_cause_chk',
+        sql`${t.supersededCause} IN (${sqlList(OFFER_SUPERSEDED_CAUSES)})`,
+      ),
+      uniqueIndex('offer_one_draft_uq')
+        .on(t.applicationId)
+        .where(sql`${t.status} = 'DRAFT'`),
+      uniqueIndex('offer_one_sent_uq')
+        .on(t.applicationId)
+        .where(sql`${t.status} = 'SENT'`),
+      uniqueIndex('offer_one_accepted_uq')
+        .on(t.applicationId)
+        .where(sql`${t.status} = 'ACCEPTED'`),
+      index('offer_expiry_idx')
+        .on(t.validUntil, t.id)
+        .where(sql`${t.status} = 'SENT'`),
+      index('offer_letter_file_idx')
+        .on(t.letterFileId)
+        .where(sql`${t.letterFileId} IS NOT NULL`),
+    ],
+  )
+  .enableRLS();
+
+export const offerPiiColumns = [
+  'salaryAmountMinor',
+  'additionalTerms',
+  'declineComment',
+  'supersededComment',
+] as const satisfies readonly (keyof typeof offer.$inferSelect)[];

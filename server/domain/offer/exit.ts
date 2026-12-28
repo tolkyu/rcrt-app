@@ -1,5 +1,6 @@
 import type { Clock } from '../clock';
-import type { OfferFacts, OfferStatus, SupersededCause } from './model';
+import type { OfferSupersededCause } from '../../../lib/offer-options';
+import type { OfferFacts, OfferStatus } from './model';
 import { supersedeWrites } from './supersede';
 import type { OfferWrite } from './writes';
 
@@ -14,7 +15,7 @@ const CLOSED_STATUSES: readonly OfferStatus[] = [
 
 const EXIT: Record<
   OfferExit,
-  { cause: SupersededCause; statuses: readonly OfferStatus[] }
+  { cause: OfferSupersededCause; statuses: readonly OfferStatus[] }
 > = {
   REJECTED: { cause: 'CLOSED', statuses: CLOSED_STATUSES },
   WITHDRAWN: { cause: 'CLOSED', statuses: CLOSED_STATUSES },
