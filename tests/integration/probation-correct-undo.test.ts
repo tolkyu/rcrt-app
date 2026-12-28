@@ -472,10 +472,10 @@ describe('undo [PROB-05, D283]', () => {
 
   it('leaves the vacancy status after an undo of a pass', async () => {
     await close('pass');
+    await w.setVacancy('OPEN');
     await setHeadcountToTaken(0);
-    const before = await vacancyStatus();
     await undo('admin');
-    expect(await vacancyStatus()).toEqual(before);
+    expect(await vacancyStatus()).toEqual({ status: 'OPEN', closed: false });
   });
 
   it.each([

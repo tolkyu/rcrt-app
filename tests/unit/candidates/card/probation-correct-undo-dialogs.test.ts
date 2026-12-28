@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   screen,
@@ -282,6 +283,7 @@ describe.each([correct, undo])('%s: shared refusals', (name) => {
       ).toBe('true'),
     );
     press(card.dialog, name);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
     expect(card.sent).toHaveLength(1);
     expect(within(card.dialog).getByRole('alert').textContent).toBe(
       errors.stale,
