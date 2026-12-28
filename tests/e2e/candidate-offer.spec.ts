@@ -6,6 +6,7 @@ import { sessionFile } from '../support/e2e-session';
 import { openHydrated } from '../support/hydration';
 import {
   ensureTemplate,
+  formAndSendOffer,
   removeOfferData,
   sendOffer,
   stepOffer,
@@ -66,6 +67,16 @@ async function seedAtOffer(info: TestInfo, label: string) {
   await addPolygraphAttempt(seeded.applicationId);
   return name;
 }
+
+const close = messages.candidates.close;
+const rejectButton = (page: Page) =>
+  page.locator('[data-close-action="reject"]').filter({ visible: true });
+const cancelledMessage = (page: Page) =>
+  page
+    .getByRole('region', {
+      name: messages.applications.pipeline.cancellation.title,
+    })
+    .getByText(/^Добрий день! Пропозицію про роботу від .+ скасовано\.$/);
 
 async function readOffer(page: Page) {
   const response = await page.request.get(
@@ -153,6 +164,7 @@ test.describe('HR offer draft [OFFER-01, OFFER-04]', () => {
       messages.applications.pipeline.error.stale,
     );
     await expect(terms).toHaveValue('Текст користувача');
+    await expect(edit.getByRole('button', { name: submit })).toBeEnabled();
     await edit.getByRole('button', { name: submit }).click();
     await expect(edit).toHaveCount(0);
     await expect(panel(page)).toContainText('Текст користувача');
@@ -261,6 +273,42 @@ test.describe('Head HR offer walk [OFFER-02, OFFER-03]', () => {
   });
 });
 
+test.describe('Head HR offer cancellation [OFFER-04, PIPE-06]', () => {
+  test.use({ storageState: sessionFile('head.hr@demo') });
+
+  test('tells the candidate after a replacement and after a rejection', async ({
+    page,
+  }, info) => {
+    template = await ensureTemplate();
+    const name = await seedAtOffer(info, 'офер зі скасуванням');
+    await stepOffer(seeded!.applicationId, 'letter');
+    await sendOffer(seeded!.applicationId);
+    await openCard(page, seeded!, name);
+    await action(page, t.actions.REPLACE_SENT).click();
+    const replace = dialogNamed(page, t.actions.REPLACE_SENT);
+    await expect(replace).toContainText(t.notes.replaceSent);
+    await replace.getByRole('textbox', { name: t.fields.amount }).fill('3 500');
+    await replace.getByRole('button', { name: submit }).click();
+    await expect(replace).toHaveCount(0);
+    await expect(panel(page).getByRole('status')).toHaveText(t.states.DRAFT);
+    await expect(cancelledMessage(page)).toBeVisible();
+    await checkAccessibility(page, info);
+
+    await formAndSendOffer(seeded!.applicationId);
+    await openHydrated(page, page.url());
+    await expect(panel(page).getByRole('status')).toHaveText(t.states.SENT);
+    await expect(cancelledMessage(page)).toHaveCount(0);
+    await rejectButton(page).click();
+    const reject = page.getByRole('alertdialog');
+    await reject.getByRole('combobox', { name: close.reason }).click();
+    await page.getByRole('option').first().click();
+    await reject.getByRole('button', { name: close.rejectConfirm }).click();
+    await expect(reject).toHaveCount(0);
+    await expect(cancelledMessage(page)).toBeVisible();
+    await checkAccessibility(page, info);
+  });
+});
+
 test.describe('HR offer answer [OFFER-03, D263]', () => {
   test.use({ storageState: sessionFile('hr@demo') });
 
@@ -282,5 +330,12 @@ test.describe('HR offer answer [OFFER-03, D263]', () => {
     await decline.getByRole('button', { name: t.actions.DECLINE }).click();
     await expect(decline).toHaveCount(0);
     await expect(panel(page).getByRole('status')).toHaveText(t.states.DECLINED);
+    await rejectButton(page).click();
+    const reject = page.getByRole('alertdialog');
+    await expect(
+      reject.getByRole('combobox', { name: close.reason }),
+    ).toContainText('Невідповідність зарплатних очікувань');
+    await reject.getByRole('button', { name: messages.common.cancel }).click();
+    await expect(reject).toHaveCount(0);
   });
 });

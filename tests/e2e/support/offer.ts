@@ -89,3 +89,13 @@ export async function sendOffer(applicationId: string) {
   });
   await api.dispose();
 }
+
+export async function formAndSendOffer(applicationId: string) {
+  const api = await as('head.hr@demo');
+  await post(api, applicationId, 'letter', {
+    offerId: await latestId(api, applicationId),
+    letterDate: kyivDate(new Date()),
+  });
+  await api.dispose();
+  await sendOffer(applicationId);
+}
