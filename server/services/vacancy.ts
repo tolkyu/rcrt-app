@@ -86,6 +86,7 @@ import {
   consumeRateLimit,
   consumeSearchRateLimit,
 } from '../security/rate-limit';
+import { cloneSourceOf } from './clone-suggestion';
 import { assertPositionUsable } from './position';
 import { assertDraftCapacity } from './shared/draft-capacity';
 import { lockAuthors } from './shared/lock-authors';
@@ -238,8 +239,10 @@ export async function readVacancy(
     teamLead: detail.teamLead,
     hasProbation,
   };
+  const cloneSource = await cloneSourceOf(ctx, db, detail);
   return {
     ...detail,
+    ...(cloneSource ? { cloneSource } : {}),
     vertical: { ...detail.vertical, id: verticalId },
     canChangeUrgency: canChangeUrgency(ctx.auth, {
       verticalId,
