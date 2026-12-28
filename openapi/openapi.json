@@ -2713,7 +2713,12 @@
                       "SCHEDULE_TL_INTERVIEW",
                       "TL_INTERVIEW_PASS",
                       "TL_INTERVIEW_REJECT",
-                      "POLYGRAPH_REVIEW"
+                      "POLYGRAPH_REVIEW",
+                      "CONFIRM_FIRST_DAY",
+                      "FIRST_DAY_NO_SHOW",
+                      "PROBATION_PASS",
+                      "PROBATION_FAIL",
+                      "PROBATION_UNDO"
                     ]
                   },
                   "onBehalf": { "type": "boolean" },

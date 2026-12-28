@@ -1,0 +1,23 @@
+export const PROBATION_CONFLICT_CODES = [
+  'INVALID_TRANSITION',
+  'STALE_STATE',
+  'OFFER_NOT_ACCEPTED',
+  'VACANCY_ON_HOLD',
+  'VACANCY_NOT_OPEN',
+  'FIRST_DAY_NOT_REACHED',
+  'PROBATION_MIN_30_DAYS',
+  'PROBATION_ENDED',
+  'PROBATION_EXTENSION_FORBIDDEN',
+  'PROBATION_IMMUTABLE',
+  'UNDO_WINDOW_EXPIRED',
+  'ACTIVE_APPLICATION_IN_GROUP',
+] as const;
+export type ProbationConflictCode = (typeof PROBATION_CONFLICT_CODES)[number];
+
+export const PROBATION_FIELD_CODES = {
+  DATE_IN_FUTURE: 'body.startDate',
+  DATE_BEFORE_ACCEPTANCE: 'body.startDate',
+  NOTHING_CHANGED: 'body.startDate',
+  COMMENT_REQUIRED: 'body.comment',
+} as const;
+export type ProbationFieldCode = keyof typeof PROBATION_FIELD_CODES;
