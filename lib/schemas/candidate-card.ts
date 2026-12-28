@@ -144,6 +144,17 @@ export const cardInterviewSchema = z
   })
   .meta({ id: 'CandidateCardInterview' });
 
+export const stageEntrySchema = z
+  .object({
+    stage,
+    enteredAt: z.iso.datetime(),
+    actor: participant.nullable().meta({
+      description: '`null` for a move made by the system.',
+    }),
+  })
+  .meta({ id: 'ApplicationStageEntry' });
+export type StageEntry = z.infer<typeof stageEntrySchema>;
+
 export const candidateCardApplicationSchema = z
   .object({
     polygraph: polygraphStepperSchema.optional(),
@@ -172,6 +183,10 @@ export const candidateCardApplicationSchema = z
     offer: z.enum(HANDOVER_OFFERS).optional().meta({
       description:
         'Open offer to pass this rejected candidate to the next Team Lead. Present only for a caller who may act on it (`PICK_HEAD`: Admin and Head Recruiter) while the group is free.',
+    }),
+    stageEntries: z.array(stageEntrySchema).optional().meta({
+      description:
+        'Only on the candidate card: the latest entry into each passed and current stage of the stage bar, and into the closing stage (HIST-02, D281). A stage without a stored event is absent.',
     }),
     stage,
     subState: z.enum(APPLICATION_SUB_STATES).nullable().meta({

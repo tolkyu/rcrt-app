@@ -107,6 +107,35 @@ test.describe('admin@demo', () => {
       );
     });
   });
+
+  test('captures the open author bubble of the stage bar [HIST-02, D281, SHOT-01..03]', async ({
+    page,
+    isMobile,
+  }, testInfo) => {
+    await freezeClock(page);
+    const viewport = viewportOf(testInfo);
+    await forEachTheme(page, async (theme) => {
+      await openHydrated(page, `/candidates/${IHOR}`);
+      const date = page
+        .getByRole('group', { name: card.stepper })
+        .locator(`[data-view="${isMobile ? 'compact' : 'full'}"]`)
+        .locator('[data-stage="PROBATION"] button');
+      const bubble = page.locator('[data-stage-author]');
+      await expectCvSettled(page);
+      if (isMobile) await date.tap();
+      else await date.focus();
+      await expect(bubble).toBeInViewport({ ratio: 1 });
+      await checkAccessibility(page, testInfo);
+      await captureScreen(
+        page,
+        testInfo,
+        `448-admin-candidate-stage-author-${viewport}-${theme}.png`,
+        'phase-3',
+        { keepFocus: true },
+      );
+      await expect(bubble).toBeVisible();
+    });
+  });
 });
 
 const comments = messages.candidates.comments;

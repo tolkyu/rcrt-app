@@ -76,6 +76,18 @@
 - `purge_log(candidate_id, purged_at, actor_id)` (no PII) is the purge ledger; **after any backup restore, every `purge_log` entry is re-applied** before the app is reopened (devops runbook). Off-site dumps are encrypted (devops).
 - Test: after purging a seeded candidate, no seeded PII string remains in any table or bucket.
 
+## Stage bar date and author (HIST-02, D281)
+
+| Rule                      | Decision                                                                                                                                                   |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Source                    | `application.created` and `application.stage_changed` of each application the reader can read; one `DISTINCT ON` query over `entity_event_application_idx` |
+| Entry into a stage        | The latest event into it, so a move back, a pass after it and an undone rejection give the new date                                                        |
+| First stage               | `application.created` stores no stage: `ROUTED` starts at `SUBMITTED_TO_TL`, every other source at `NEW`                                                   |
+| Shown                     | Passed and current steps; the closed step shows the closing event; upcoming and skipped steps show nothing                                                 |
+| Missing event             | No date                                                                                                                                                    |
+| Carrier                   | `stageEntries` of the card only; `GET /applications/{id}` does not send it                                                                                 |
+| Return to work (ROUTE-11) | A new application with its own events; the closed one keeps its dates                                                                                      |
+
 ## Hot path & budget
 
 - One indexed range scan per timeline page (≤ 50 rows) + one batched `IN` lookup for `entity_event_pii` → < 20 ms on 200k events. No partitioning needed until ~10M rows.

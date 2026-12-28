@@ -268,17 +268,3 @@ export function describeHistoryEvent(
 function unknownHistoryEvent(_event: never, t: Translate): string {
   return t('history.events.unknown');
 }
-
-export function historyActorText(
-  actor: CandidateHistoryEvent['actor'] | undefined,
-  t: Translate,
-): string {
-  if (actor === null) return t('history.system');
-  if (!actor) return t('history.actorUnavailable');
-  return actor.isActive
-    ? t('history.actorName', { name: actor.fullName })
-    : t('history.actorWithStatus', {
-        name: actor.fullName,
-        status: t('list.inactive'),
-      });
-}

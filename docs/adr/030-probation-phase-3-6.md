@@ -543,7 +543,7 @@ Q-271 blocks the reopen part of S6; Q-272 and Q-273 block S13 and S15 texts only
 - `vacancy.status` gains a system writer; every writer that changes places must call `fillIfFull`.
 - Phase 4 gets complete events; Phase 5 adds the bell on the same conditions as §8.
 
-## 14. Errata (slice S2a)
+## 15. Errata (slice S2a)
 
 | Topic                       | As built                                                                                                                          |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |

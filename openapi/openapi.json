@@ -688,6 +688,11 @@
             "enum": ["SUGGEST", "PICK", "PICK_HEAD"],
             "description": "Open offer to pass this rejected candidate to the next Team Lead. Present only for a caller who may act on it (`PICK_HEAD`: Admin and Head Recruiter) while the group is free."
           },
+          "stageEntries": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ApplicationStageEntry" },
+            "description": "Only on the candidate card: the latest entry into each passed and current stage of the stage bar, and into the closing stage (HIST-02, D281). A stage without a stored event is absent."
+          },
           "stage": {
             "type": "string",
             "enum": [
@@ -1216,6 +1221,39 @@
           "owner",
           "candidateId"
         ]
+      },
+      "ApplicationStageEntry": {
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "IN_WORK",
+              "SUBMITTED_TO_TL",
+              "TL_INTERVIEW",
+              "POLYGRAPH",
+              "OFFER",
+              "PROBATION",
+              "PROBATION_PASSED",
+              "REJECTED",
+              "WITHDRAWN",
+              "PROBATION_FAILED"
+            ]
+          },
+          "enteredAt": { "type": "string", "format": "date-time" },
+          "actor": {
+            "type": ["object", "null"],
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "fullName": { "type": "string" },
+              "isActive": { "type": "boolean" }
+            },
+            "required": ["id", "fullName", "isActive"],
+            "description": "`null` for a move made by the system."
+          }
+        },
+        "required": ["stage", "enteredAt", "actor"]
       },
       "ApplicationAction": {
         "type": "object",
@@ -2306,6 +2344,11 @@
             "type": "string",
             "enum": ["SUGGEST", "PICK", "PICK_HEAD"],
             "description": "Open offer to pass this rejected candidate to the next Team Lead. Present only for a caller who may act on it (`PICK_HEAD`: Admin and Head Recruiter) while the group is free."
+          },
+          "stageEntries": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ApplicationStageEntry" },
+            "description": "Only on the candidate card: the latest entry into each passed and current stage of the stage bar, and into the closing stage (HIST-02, D281). A stage without a stored event is absent."
           },
           "stage": {
             "type": "string",
