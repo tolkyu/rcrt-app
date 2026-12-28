@@ -46,14 +46,11 @@ export const confirmFirstDay = (
               updatedAt: now,
             },
           ]);
-          const event = {
+          await appendEvent(tx, at, {
+            type: 'application.stage_changed',
             subjectType: 'application',
             subjectId: locked.id,
             ...subjectRefs,
-          };
-          await appendEvent(tx, at, {
-            ...event,
-            type: 'application.stage_changed',
             payload: {
               from: locked.stage,
               to: 'PROBATION',
@@ -61,8 +58,10 @@ export const confirmFirstDay = (
             },
           });
           await appendEvent(tx, at, {
-            ...event,
             type: 'probation.started',
+            subjectType: 'probation',
+            subjectId: probationId,
+            ...subjectRefs,
             payload: {
               probationId,
               offerId,

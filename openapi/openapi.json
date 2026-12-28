@@ -624,6 +624,37 @@
         "required": ["expectedVersion", "city", "address", "scheduledAt"],
         "additionalProperties": false
       },
+      "FailProbation": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": { "type": "integer", "exclusiveMinimum": 0 },
+          "reasonCode": {
+            "type": "string",
+            "maxLength": 60,
+            "description": "A code of `GET /rejection-reasons?audience=PROBATION_FAIL`. `OTHER` requires a comment."
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Required for `OTHER` and for a fail after the end date."
+          }
+        },
+        "required": ["expectedVersion", "reasonCode"],
+        "additionalProperties": false
+      },
+      "PassProbation": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": { "type": "integer", "exclusiveMinimum": 0 },
+          "comment": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Required for a pass before the own pass right (override, Admin and Head HR)."
+          }
+        },
+        "required": ["expectedVersion"],
+        "additionalProperties": false
+      },
       "RejectApplication": {
         "type": "object",
         "properties": {
@@ -13558,6 +13589,344 @@
         }
       }
     },
+    "/applications/{applicationId}/probation/fail": {
+      "post": {
+        "operationId": "failProbation",
+        "summary": "Fail the probation; `PROBATION` → `PROBATION_FAILED` (PROB-04). Admin, Head HR and the Team Lead of the application up to the end date; after it only Admin with a comment (409 `PROBATION_ENDED` for others) and the end date is recorded. The place is freed; the vacancy status does not change and no routing starts. 400 `unknown_reason`, 400 `COMMENT_REQUIRED` for `OTHER` or after the end; 403 without the grant on this application; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
+        "tags": ["Probation"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "applicationId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,64}$",
+              "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED."
+            },
+            "required": true,
+            "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/FailProbation" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "candidateId": { "type": "string", "format": "uuid" },
+                    "vacancyId": { "type": "string", "format": "uuid" },
+                    "verticalId": { "type": "string", "format": "uuid" },
+                    "positionId": {
+                      "type": ["string", "null"],
+                      "format": "uuid"
+                    },
+                    "stage": {
+                      "type": "string",
+                      "enum": [
+                        "NEW",
+                        "IN_WORK",
+                        "SUBMITTED_TO_TL",
+                        "TL_INTERVIEW",
+                        "POLYGRAPH",
+                        "OFFER",
+                        "PROBATION",
+                        "PROBATION_PASSED",
+                        "REJECTED",
+                        "WITHDRAWN",
+                        "PROBATION_FAILED"
+                      ]
+                    },
+                    "ownerId": { "type": "string", "format": "uuid" },
+                    "sourcerId": { "type": "string", "format": "uuid" },
+                    "sourceType": {
+                      "type": "string",
+                      "enum": ["DIRECT", "POSITION", "ROUTED"]
+                    },
+                    "version": { "type": "integer", "exclusiveMinimum": 0 },
+                    "stageEnteredAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "createdAt": { "type": "string", "format": "date-time" }
+                  },
+                  "required": [
+                    "id",
+                    "candidateId",
+                    "vacancyId",
+                    "verticalId",
+                    "positionId",
+                    "stage",
+                    "ownerId",
+                    "sourcerId",
+                    "sourceType",
+                    "version",
+                    "stageEnteredAt",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/{applicationId}/probation/pass": {
+      "post": {
+        "operationId": "passProbation",
+        "summary": "Pass the probation; `PROBATION` → `PROBATION_PASSED` (PROB-02, PROB-03). Admin, Head HR and the Team Lead of the application; works at every vacancy status. The server reads override from the dates: before day 31 (a 30-day term: before the day after the end) only Admin and Head HR may pass, with a comment; 409 `PROBATION_MIN_30_DAYS` for others, 400 `COMMENT_REQUIRED` without the comment. A late pass keeps the planned end as the end date. 403 without the grant on this application; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
+        "tags": ["Probation"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "applicationId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,64}$",
+              "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED."
+            },
+            "required": true,
+            "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PassProbation" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "candidateId": { "type": "string", "format": "uuid" },
+                    "vacancyId": { "type": "string", "format": "uuid" },
+                    "verticalId": { "type": "string", "format": "uuid" },
+                    "positionId": {
+                      "type": ["string", "null"],
+                      "format": "uuid"
+                    },
+                    "stage": {
+                      "type": "string",
+                      "enum": [
+                        "NEW",
+                        "IN_WORK",
+                        "SUBMITTED_TO_TL",
+                        "TL_INTERVIEW",
+                        "POLYGRAPH",
+                        "OFFER",
+                        "PROBATION",
+                        "PROBATION_PASSED",
+                        "REJECTED",
+                        "WITHDRAWN",
+                        "PROBATION_FAILED"
+                      ]
+                    },
+                    "ownerId": { "type": "string", "format": "uuid" },
+                    "sourcerId": { "type": "string", "format": "uuid" },
+                    "sourceType": {
+                      "type": "string",
+                      "enum": ["DIRECT", "POSITION", "ROUTED"]
+                    },
+                    "version": { "type": "integer", "exclusiveMinimum": 0 },
+                    "stageEnteredAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "createdAt": { "type": "string", "format": "date-time" }
+                  },
+                  "required": [
+                    "id",
+                    "candidateId",
+                    "vacancyId",
+                    "verticalId",
+                    "positionId",
+                    "stage",
+                    "ownerId",
+                    "sourcerId",
+                    "sourceType",
+                    "version",
+                    "stageEnteredAt",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/applications/{applicationId}/reactivate": {
       "post": {
         "operationId": "reactivateApplication",
@@ -22860,17 +23229,23 @@
     "/rejection-reasons": {
       "get": {
         "operationId": "listRejectionReasons",
-        "summary": "Active rejection reasons the form offers, in list order (Q-69, Q-118). `audience=RECRUITER` (default) lists the reasons of the reject form and needs the right to reject; `audience=TEAM_LEAD` lists `TL_DECLINED_PROFILE`, `SALARY_MISMATCH` and `OTHER` and needs the Team Lead decision right (also on behalf, D194); `audience=HR` lists the reasons of the reject form and needs `application.reject.hr`; `audience=TL_INTERVIEW` lists `TL_INTERVIEW_FAILED`, `SALARY_MISMATCH` and `OTHER` for «Not pass» and needs `application.interview.reject`. System reasons are never listed. 400 for an unknown audience; 403 without the right of the audience; 404 without any application access",
+        "summary": "Active rejection reasons the form offers, in list order (Q-69, Q-118). `audience=RECRUITER` (default) lists the reasons of the reject form and needs the right to reject; `audience=TEAM_LEAD` lists `TL_DECLINED_PROFILE`, `SALARY_MISMATCH` and `OTHER` and needs the Team Lead decision right (also on behalf, D194); `audience=HR` lists the reasons of the reject form and needs `application.reject.hr`; `audience=TL_INTERVIEW` lists `TL_INTERVIEW_FAILED`, `SALARY_MISMATCH` and `OTHER` for «Not pass» and needs `application.interview.reject`; `audience=PROBATION_FAIL` lists the reasons of the probation fail dialog, `LEFT_VOLUNTARILY` and `OTHER` included, and needs `probation.fail`. System reasons are never listed in the other audiences. 400 for an unknown audience; 403 without the right of the audience; 404 without any application access",
         "tags": ["Applications"],
         "parameters": [
           {
             "schema": {
               "type": "string",
-              "enum": ["RECRUITER", "TEAM_LEAD", "HR", "TL_INTERVIEW"],
-              "description": "Who picks the reason. `RECRUITER` (default) needs the right to reject; `HR` (same list) needs the right to reject at polygraph; `TEAM_LEAD` needs the Team Lead decision right, also on behalf of the Team Lead; `TL_INTERVIEW` needs the right to record «Not pass» at the interview."
+              "enum": [
+                "RECRUITER",
+                "TEAM_LEAD",
+                "HR",
+                "TL_INTERVIEW",
+                "PROBATION_FAIL"
+              ],
+              "description": "Who picks the reason. `RECRUITER` (default) needs the right to reject; `HR` (same list) needs the right to reject at polygraph; `TEAM_LEAD` needs the Team Lead decision right, also on behalf of the Team Lead; `TL_INTERVIEW` needs the right to record «Not pass» at the interview; `PROBATION_FAIL` needs the right to fail a probation."
             },
             "required": false,
-            "description": "Who picks the reason. `RECRUITER` (default) needs the right to reject; `HR` (same list) needs the right to reject at polygraph; `TEAM_LEAD` needs the Team Lead decision right, also on behalf of the Team Lead; `TL_INTERVIEW` needs the right to record «Not pass» at the interview.",
+            "description": "Who picks the reason. `RECRUITER` (default) needs the right to reject; `HR` (same list) needs the right to reject at polygraph; `TEAM_LEAD` needs the Team Lead decision right, also on behalf of the Team Lead; `TL_INTERVIEW` needs the right to record «Not pass» at the interview; `PROBATION_FAIL` needs the right to fail a probation.",
             "name": "audience",
             "in": "query"
           }

@@ -1,6 +1,6 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, sql, type SQL } from 'drizzle-orm';
 import type { DbExecutor } from '../db';
-import { offer, probation } from '../db/schema';
+import { application, offer, probation } from '../db/schema';
 
 export type NewProbation = Omit<
   typeof probation.$inferInsert,
@@ -23,6 +23,7 @@ export async function insertProbations(
 export async function lockProbation(db: DbExecutor, applicationId: string) {
   const [row] = await db
     .select({
+      id: probation.id,
       startDate: probation.startDate,
       days: probation.probationDays,
       plannedEndDate: probation.plannedEndDate,
@@ -51,4 +52,37 @@ export async function lockAcceptedOffer(db: DbExecutor, applicationId: string) {
     )
     .for('update');
   return row ?? null;
+}
+
+export async function closeActiveProbation(
+  db: DbExecutor,
+  close: {
+    readonly id: string;
+    readonly status: 'PASSED' | 'FAILED';
+    readonly actualEndDate: string;
+    readonly passedByOverride: boolean;
+    readonly failReasonCode: string | null;
+    readonly closedAt: Date;
+    readonly closedBy: string;
+  },
+): Promise<boolean> {
+  const { id, ...columns } = close;
+  const rows = await db
+    .update(probation)
+    .set({ ...columns, updatedAt: close.closedAt })
+    .where(and(eq(probation.id, id), eq(probation.status, 'ACTIVE')))
+    .returning({ id: probation.id });
+  return rows.length === 1;
+}
+
+export async function isApplicationInWriteScope(
+  db: DbExecutor,
+  applicationId: string,
+  writeScope: SQL,
+): Promise<boolean> {
+  const rows = await db
+    .select({ id: application.id })
+    .from(application)
+    .where(and(eq(application.id, applicationId), writeScope));
+  return rows.length === 1;
 }
