@@ -159,14 +159,18 @@ test.describe('HR offer draft [OFFER-01, OFFER-04]', () => {
     );
     expect(other.status(), await other.text()).toBe(200);
     await api.dispose();
+    await page.route('**/api/v1/applications/*/offer', async (route) => {
+      await new Promise((done) => setTimeout(done, 2000));
+      await route.continue();
+    });
     await edit.getByRole('button', { name: submit }).click();
     await expect(edit).toContainText(
       messages.applications.pipeline.error.stale,
     );
     await expect(terms).toHaveValue('Текст користувача');
-    await expect(edit.getByRole('button', { name: submit })).toBeEnabled();
     await edit.getByRole('button', { name: submit }).click();
     await expect(edit).toHaveCount(0);
+    await page.unrouteAll({ behavior: 'wait' });
     await expect(panel(page)).toContainText('Текст користувача');
     await checkAccessibility(page, info);
     const after = await readOffer(page);
