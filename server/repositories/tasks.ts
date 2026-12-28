@@ -342,6 +342,10 @@ const openAttemptJoin = sql`join lateral (select ${polygraph.hrUserId},
     and ${polygraph.status} in ${openPolygraphStatusList}
   limit 1) open_attempt on true`;
 
+const openAttemptRowJoin = sql`join ${polygraph} open_attempt
+  on open_attempt.application_id = ${application.id}
+  and open_attempt.status in ${openPolygraphStatusList}`;
+
 const latestAttemptJoin = sql`join lateral (select p.status, p.scheduled_at from ${polygraph} p
     where p.application_id = ${application.id} order by p.attempt_no desc limit 1) latest on true`;
 
@@ -380,12 +384,12 @@ function polygraphArms(
     arms.push(
       polygraphArm(scopes, scopes.polygraphSchedule, {
         kind: 'POLYGRAPH_SCHEDULE',
-        joins: openAttemptJoin,
+        joins: openAttemptRowJoin,
         where: sql`${mine('ASSIGNED')} and ${open}`,
       }),
       polygraphArm(scopes, scopes.polygraphSchedule, {
         kind: 'POLYGRAPH_RESCHEDULE',
-        joins: openAttemptJoin,
+        joins: openAttemptRowJoin,
         where: sql`${mine('NO_SHOW')} and ${vacancyIs(sql`${vacancy.status} <> 'CANCELLED'`)}`,
       }),
     );
@@ -393,7 +397,7 @@ function polygraphArms(
     arms.push(
       polygraphArm(scopes, scopes.polygraphResult, {
         kind: 'POLYGRAPH_UPLOAD',
-        joins: openAttemptJoin,
+        joins: openAttemptRowJoin,
         where: sql`open_attempt.hr_user_id = ${me} and (open_attempt.status = 'RESULT_RETURNED'
           or (open_attempt.status = 'SCHEDULED' and open_attempt.scheduled_at <= ${instant(dates.now)}))
           and ${live}`,
@@ -403,7 +407,7 @@ function polygraphArms(
     arms.push(
       polygraphArm(scopes, scopes.polygraphReview, {
         kind: 'POLYGRAPH_REVIEW',
-        joins: openAttemptJoin,
+        joins: openAttemptRowJoin,
         where: sql`open_attempt.status = 'PENDING_REVIEW' and ${live}`,
       }),
       polygraphArm(
