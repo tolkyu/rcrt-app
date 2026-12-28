@@ -674,6 +674,26 @@ describe('undo-close: who may undo [PIPE-05, D196 rule 6]', () => {
     });
   });
 
+  it('undoes a first-day no-show, a reason that no reject form offers [PROB-02]', async () => {
+    await fixture.run(async (args) => {
+      const s = await declined(args);
+      await args.ctx.db
+        .update(schema.application)
+        .set({ closedReasonCode: 'FIRST_DAY_NO_SHOW' })
+        .where(eq(schema.application.id, s.application.id));
+      args.at(at(1000));
+      const response = await undoBy(args, s.teamLead.identity)(
+        s.application.id,
+        undo,
+      );
+      expect(response.status).toBe(200);
+      expect(await stored(args, s.application.id)).toMatchObject({
+        stage: 'SUBMITTED_TO_TL',
+        closedReasonCode: null,
+      });
+    });
+  });
+
   it('refuses a system reason and an application that is not rejected', async () => {
     await fixture.run(async (args) => {
       const s = await declined(args);

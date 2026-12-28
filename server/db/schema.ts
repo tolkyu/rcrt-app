@@ -949,6 +949,9 @@ export const rejectionReason = app
       offeredToTeamLead: boolean('offered_to_team_lead')
         .notNull()
         .default(false),
+      offeredInProbation: boolean('offered_in_probation')
+        .notNull()
+        .default(false),
       sortOrder: smallint('sort_order').notNull().default(0),
       ...timestamps(),
     },
@@ -2147,3 +2150,71 @@ export const offerPiiColumns = [
   'declineComment',
   'supersededComment',
 ] as const satisfies readonly (keyof typeof offer.$inferSelect)[];
+
+export const probation = app
+  .table(
+    'probation',
+    {
+      id: uuid('id').primaryKey().defaultRandom(),
+      applicationId: uuid('application_id')
+        .notNull()
+        .references(() => application.id, { onDelete: 'restrict' }),
+      offerId: uuid('offer_id').references(() => offer.id, {
+        onDelete: 'restrict',
+      }),
+      startDate: date('start_date').notNull(),
+      probationDays: smallint('probation_days').notNull(),
+      plannedEndDate: date('planned_end_date').notNull(),
+      status: text('status', { enum: ['ACTIVE', 'PASSED', 'FAILED'] })
+        .notNull()
+        .default('ACTIVE'),
+      actualEndDate: date('actual_end_date'),
+      passedByOverride: boolean('passed_by_override').notNull().default(false),
+      failReasonCode: text('fail_reason_code').references(
+        () => rejectionReason.code,
+        { onDelete: 'restrict' },
+      ),
+      closedAt: instant('closed_at'),
+      closedBy: userRef('closed_by'),
+      createdBy: userRef('created_by').notNull(),
+      ...timestamps(),
+    },
+    (t) => [
+      unique('probation_application_uq').on(t.applicationId),
+      check(
+        'probation_days_chk',
+        sql`${t.probationDays} BETWEEN ${sql.raw(String(OFFER_PROBATION_DAYS_MIN))} AND ${sql.raw(String(OFFER_PROBATION_DAYS_MAX))}`,
+      ),
+      check(
+        'probation_planned_end_chk',
+        sql`${t.plannedEndDate} = ${t.startDate} + ${t.probationDays} - 1`,
+      ),
+      check(
+        'probation_status_chk',
+        sql`${t.status} IN ('ACTIVE','PASSED','FAILED')`,
+      ),
+      check(
+        'probation_closed_chk',
+        sql`(${t.status} = 'ACTIVE') = (${t.actualEndDate} IS NULL) AND (${t.status} = 'ACTIVE') = (${t.closedAt} IS NULL) AND (${t.status} = 'ACTIVE') = (${t.closedBy} IS NULL)`,
+      ),
+      check(
+        'probation_actual_end_chk',
+        sql`${t.actualEndDate} BETWEEN ${t.startDate} AND ${t.plannedEndDate}`,
+      ),
+      check(
+        'probation_fail_reason_chk',
+        sql`(${t.status} = 'FAILED') = (${t.failReasonCode} IS NOT NULL)`,
+      ),
+      check(
+        'probation_override_chk',
+        sql`NOT ${t.passedByOverride} OR ${t.status} = 'PASSED'`,
+      ),
+      index('probation_active_end_idx')
+        .on(t.plannedEndDate, t.applicationId)
+        .where(sql`${t.status} = 'ACTIVE'`),
+      index('probation_failed_closed_idx')
+        .on(t.closedAt, t.applicationId)
+        .where(sql`${t.status} = 'FAILED'`),
+    ],
+  )
+  .enableRLS();

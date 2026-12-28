@@ -1,16 +1,7 @@
-import { eq } from 'drizzle-orm';
-import type { DbExecutor } from '../db';
-import { rejectionReason } from '../db/schema';
+import { VACANCY_DELETED_REASON } from '../domain/vacancy-delete/plan';
 
-export async function isSystemRejectionReason(
-  db: DbExecutor,
-  code: string | null,
-): Promise<boolean> {
-  if (code === null) return false;
-  const [row] = await db
-    .select({ offeredInForm: rejectionReason.offeredInForm })
-    .from(rejectionReason)
-    .where(eq(rejectionReason.code, code))
-    .limit(1);
-  return row ? !row.offeredInForm : false;
+export const SYSTEM_CLOSE_REASONS: readonly string[] = [VACANCY_DELETED_REASON];
+
+export function isSystemRejectionReason(code: string | null): boolean {
+  return code !== null && SYSTEM_CLOSE_REASONS.includes(code);
 }
