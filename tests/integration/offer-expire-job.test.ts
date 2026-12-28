@@ -199,7 +199,7 @@ describe('cron job offer-expire [OFFER-03, D11, ADR-029 §12]', () => {
       actor_kind: 'SYSTEM',
       before: null,
       after: null,
-      details: { applicationId: offer.applicationId, versionNo: 1 },
+      details: { versionNo: 1, fields: ['status', 'expired_at'] },
     });
     expect(changes).toHaveLength(1);
     const written = JSON.stringify([events, audit]);

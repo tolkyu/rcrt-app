@@ -148,7 +148,7 @@ export async function saveOfferTemplate(
     if (claimed.replayed) {
       if (claimed.requestHash !== hash)
         throw new ConflictError('IDEMPOTENCY_KEY_REUSED');
-      return toTemplate(current);
+      return toTemplate(await findActiveOfferTemplate(tx));
     }
     if ((current?.version ?? 0) !== expectedVersion)
       throw new ConflictError('OFFER_TEMPLATE_CHANGED');

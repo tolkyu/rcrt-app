@@ -50,8 +50,10 @@ export const isLapsed = (offer: OfferLifecycle, now: Date): boolean =>
 export const effectiveStatus = (offer: OfferFacts, now: Date): OfferStatus =>
   isLapsed(offer, now) ? 'EXPIRED' : offer.status;
 
-export const latestOffer = (offers: readonly OfferFacts[]): OfferFacts | null =>
-  offers.reduce<OfferFacts | null>(
+export const latestOffer = <T extends Pick<OfferFacts, 'versionNo'>>(
+  offers: readonly T[],
+): T | null =>
+  offers.reduce<T | null>(
     (latest, offer) =>
       latest && latest.versionNo > offer.versionNo ? latest : offer,
     null,

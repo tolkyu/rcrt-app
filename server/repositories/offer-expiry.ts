@@ -1,6 +1,6 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { DbExecutor } from '../db';
-import { application, offer } from '../db/schema';
+import { application } from '../db/schema';
 import { liveApplicationWhere } from './polygraph';
 
 export async function lockApplicationForExpiry(
@@ -25,25 +25,6 @@ export async function lockApplicationForExpiry(
     )
     .for('update', { skipLocked: true });
   return row ?? null;
-}
-
-export async function readOfferTerms(db: DbExecutor, offerId: string) {
-  const [row] = await db
-    .select({
-      amountMinor: offer.salaryAmountMinor,
-      currency: offer.salaryCurrency,
-      grossNet: offer.grossNet,
-      period: offer.payPeriod,
-      startDate: offer.startDate,
-      probationDays: offer.probationDays,
-      additionalTerms: offer.additionalTerms,
-    })
-    .from(offer)
-    .where(eq(offer.id, offerId))
-    .limit(1);
-  return row?.amountMinor == null
-    ? null
-    : { ...row, amountMinor: row.amountMinor };
 }
 
 export async function bumpExpiredApplication(

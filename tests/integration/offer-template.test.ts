@@ -139,11 +139,31 @@ describe('offer letter template API [OFFER-02, ADR-029 §8, §10]', () => {
     expect(await count('audit')).toBe(1);
   });
 
+  it('answers two concurrent sends of one key with the same saved template', async () => {
+    const before = await version();
+    const audited = await count('audit');
+    const key = randomUUID();
+    const change = input(before, { signerTitle: 'Посада після повтору' });
+    const [first, second] = await Promise.all([
+      save(change, key).then(stored),
+      save(change, key).then(stored),
+    ]);
+    expect(first).toMatchObject({
+      version: before + 1,
+      signerTitle: 'Посада після повтору',
+    });
+    expect(second).toEqual(first);
+    expect(await count('audit')).toBe(audited + 1);
+  });
+
   it('saves by version, replays a key and audits field names only', async () => {
     const before = await version();
     const audited = await count('audit');
     const key = randomUUID();
-    const change = input(before, { companyName: '  Інша   компанія ' });
+    const change = input(before, {
+      companyName: '  Інша   компанія ',
+      signerTitle: 'Посада після повтору',
+    });
     const first = await stored(await save(change, key));
     expect(first).toMatchObject({
       version: before + 1,
@@ -156,7 +176,12 @@ describe('offer letter template API [OFFER-02, ADR-029 §8, §10]', () => {
     expect(stale.status).toBe(409);
     expect((await problem(stale)).code).toBe('OFFER_TEMPLATE_CHANGED');
     const same = await stored(
-      await save(input(first.version, { companyName: 'Інша компанія' })),
+      await save(
+        input(first.version, {
+          companyName: 'Інша компанія',
+          signerTitle: 'Посада після повтору',
+        }),
+      ),
     );
     expect(same).toEqual(first);
     expect(await count('audit')).toBe(audited + 1);
