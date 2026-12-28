@@ -7,6 +7,7 @@ import { seedDemoVacancies } from '../../server/db/seed/vacancies';
 import { fixedClock } from '../../server/domain/clock';
 import { NotFoundError } from '../../server/http/errors';
 import { listMyTasks } from '../../server/services/tasks';
+import { rewound } from '../support/rewound';
 import { candidateContextFactory } from './candidate-context';
 import { addUser, type User } from './comment-fixtures';
 import { AT, offerFixtures, terms } from './offer-fixtures';
@@ -99,13 +100,16 @@ const restore = async () => {
     delete_reason = null where id = ${pair.candidateId}`;
   await db.admin`update app.vacancy set deleted_at = null, deleted_by = null,
     delete_reason = null where deleted_at is not null`;
-  await db.admin`update app.application set stage = 'OFFER',
+  await rewound(
+    db.admin,
+    (tx) => tx`update app.application set stage = 'OFFER',
     max_stage_reached = app.stage_rank('OFFER'), closed_at = null,
     closed_from_stage = null, closed_reason_code = null, closed_by = null,
     deleted_at = null, deleted_by = null, delete_reason = null,
     stage_entered_at = ${ENTERED}, sourcer_id = ${users.sourcer.id},
     team_lead_id = ${users.lead.id}, tl_decision = 'ACCEPTED'
-    where id in (${pair.ownId}, ${pair.otherId})`;
+    where id in (${pair.ownId}, ${pair.otherId})`,
+  );
   await setOwner(pair.ownId, 'owner');
   await setOwner(pair.otherId, 'otherOwner');
 };

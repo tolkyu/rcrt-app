@@ -1,6 +1,8 @@
+import { and, sql, type SQL } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import type { ParameterOrJSON } from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { candidateRowReadWhere } from '../../server/authz/candidate-scope';
 import { buildAuthContext } from '../../server/authz/context';
 import {
   applicationTaskScopes,
@@ -288,6 +290,72 @@ describe('my tasks plan at PERF-01 volume [UI-01, PIPE-09, PERF-02]', () => {
           'entity_event_application_idx',
         ])
           expect(nodes.map((node) => node['Index Name'])).toContain(index);
+    }, 60_000);
+});
+
+const ROLE_MIXES: {
+  label: string;
+  userId: string;
+  roles: { role: BuiltinRole; verticalId: string | null }[];
+}[] = [
+  ...SUBJECTS.map(({ label, userId, role, verticalId }) => ({
+    label,
+    userId,
+    roles: [{ role, verticalId }],
+  })),
+  {
+    label: 'Recruiter and Team Lead in two verticals',
+    userId: perfUserId(0, 'RECRUITER', 0),
+    roles: [
+      { role: 'RECRUITER', verticalId: perfVerticalId(0) },
+      { role: 'TEAM_LEAD', verticalId: perfVerticalId(1) },
+    ],
+  },
+  {
+    label: 'Team Lead with a recruiter role elsewhere',
+    userId: perfUserId(0, 'TEAM_LEAD', 0),
+    roles: [
+      { role: 'TEAM_LEAD', verticalId: perfVerticalId(0) },
+      { role: 'RECRUITER', verticalId: perfVerticalId(1) },
+    ],
+  },
+  {
+    label: 'HR with a recruiter role elsewhere',
+    userId: perfUserId(0, 'HR', 0),
+    roles: [
+      { role: 'HR', verticalId: perfVerticalId(0) },
+      { role: 'RECRUITER', verticalId: perfVerticalId(1) },
+    ],
+  },
+];
+
+describe('my tasks candidate scope [UI-01, SEC-CORE-05]', () => {
+  for (const mix of ROLE_MIXES)
+    it(`${mix.label}: keeps exactly the readable candidate rows`, async () => {
+      const ctx = buildAuthContext({
+        userId: mix.userId as UserId,
+        roles: mix.roles,
+        aal: 'aal2',
+        timezone: 'Europe/Kyiv',
+      });
+      const scopes = applicationTaskScopes(ctx);
+      const orm = drizzle(db.runtime, { schema });
+      const readable = (candidateScope: SQL) =>
+        sql`select ${schema.application.id} from ${schema.application}
+          join ${schema.candidate} on ${schema.candidate.id} = ${schema.application.candidateId}
+          where ${and(scopes.read, candidateScope)}`;
+      const task = readable(scopes.candidate);
+      const full = readable(candidateRowReadWhere(ctx));
+      const [counts] =
+        await orm.execute(sql`select (select count(*) from (${full}) f)::integer as readable,
+          (select count(*) from ((${task}) except (${full})) extra)::integer as extra,
+          (select count(*) from ((${full}) except (${task})) lost)::integer as lost`);
+      expect(counts).toEqual({
+        readable: expect.any(Number),
+        extra: 0,
+        lost: 0,
+      });
+      expect(counts!.readable).toBeGreaterThan(0);
     }, 60_000);
 });
 

@@ -14,6 +14,7 @@ import {
   updateComment,
 } from '../../server/services/comment';
 import { listMentionable } from '../../server/services/comment-mentions';
+import { rewound } from '../support/rewound';
 import { candidateContextFactory } from './candidate-context';
 import {
   addUser,
@@ -121,11 +122,14 @@ const written = async () => {
 };
 
 const setStage = (stage: string, maxStage: number, closedAt: Date | null) =>
-  db.admin`update app.application set stage = ${stage},
+  rewound(
+    db.admin,
+    (tx) => tx`update app.application set stage = ${stage},
     max_stage_reached = ${maxStage},
     closed_at = ${closedAt?.toISOString() ?? null},
     tl_decision = case when ${maxStage}::int >= 3 then tl_decision end
-    where id = ${open.id}`;
+    where id = ${open.id}`,
+  );
 
 let initial: { stage: string; maxStage: number; closedAt: Date | null };
 

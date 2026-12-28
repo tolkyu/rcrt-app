@@ -26,6 +26,7 @@ import type {
 } from '../../lib/realtime-events';
 import type { DbExecutor } from '../db';
 import { changeFeed, entityEvent, entityEventPii } from '../db/schema';
+import { isStageMove } from '../domain/pipeline/stage-moves';
 import { validateVacancyHistoryWrite } from './vacancy-history';
 
 const id = z.uuid();
@@ -459,6 +460,11 @@ export type EventDraft<T extends EventType = EventType> = Omit<
   readonly payload: z.input<(typeof EVENT_PAYLOADS)[T]>;
 };
 
+const stageChangeWrite = EVENT_PAYLOADS['application.stage_changed'].refine(
+  ({ from, to }) => isStageMove(from, to),
+  { path: ['to'], message: 'stage move not allowed' },
+);
+
 export async function appendEvent<T extends EventType>(
   tx: DbExecutor,
   ctx: WriteContext,
@@ -491,7 +497,11 @@ export async function appendEvent<T extends EventType>(
       data.sensitivity !== 'GENERAL')
   )
     throw new Error(`${data.type} is forced, holds a comment and is GENERAL`);
-  const payload = EVENT_PAYLOADS[data.type].parse(data.payload);
+  const schema =
+    data.type === 'application.stage_changed'
+      ? stageChangeWrite
+      : EVENT_PAYLOADS[data.type];
+  const payload = schema.parse(data.payload);
   const pii =
     data.type === 'vacancy.updated' && data.pii !== null
       ? validateVacancyHistoryWrite({ ...data, payload })
