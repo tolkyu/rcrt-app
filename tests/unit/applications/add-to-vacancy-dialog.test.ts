@@ -290,6 +290,22 @@ describe('add to vacancy dialog [STORY-CAND-03-1, CAND-03, D81, D97]', () => {
     expect(keys[0]).toBe(keys[1]);
   });
 
+  it('keeps the key of a lost response through a rate limit on the retry', async () => {
+    onAdd = () => {
+      throw new TypeError('Failed to fetch');
+    };
+    await addFirst();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+    onAdd = () => problem(429, 'RATE_LIMITED');
+    await userEvent.click(addButton('V-1001', 'Медіабаєр — Facebook'));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2));
+    onAdd = () => json(created, 201);
+    await userEvent.click(addButton('V-1001', 'Медіабаєр — Facebook'));
+    await waitFor(() => expect(onAdded).toHaveBeenCalledTimes(1));
+    const keys = addCalls().map((call) => call.key);
+    expect(keys).toEqual(Array(3).fill(keys[0]));
+  });
+
   it('offers a retry when the list cannot load', async () => {
     onList = () => problem(500, 'INTERNAL');
     mount();

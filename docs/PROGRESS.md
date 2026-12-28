@@ -33,8 +33,6 @@ Known limits and gaps:
 - The cancellation message of an offer is lost on a page reload.
 - The polygraph message on the card can still be lost when the server response is lost.
 - The expired state is not covered over HTTP (Newman).
-- «Додати до вакансії» and the polygraph dialogs still drop the saved key when the retry of a lost response gets a 429 (Low).
-- Earlier polygraph attempts have no disclosure marker (Low).
 - The stage bar of the card shows no date and author of a stage (HIST-02, all stages).
 - Older captures outside this part are stale (sidebar «Календар», polygraph chips, comments block); only those with the offer chip or block were replaced.
 

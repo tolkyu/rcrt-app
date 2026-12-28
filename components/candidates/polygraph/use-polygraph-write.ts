@@ -71,7 +71,11 @@ export function usePolygraphWrite<Failure extends string = never>(
       attempts.current.reset();
       if (current()) onDone();
     } catch (error) {
-      if (error instanceof ApiError && error.status < 500)
+      if (
+        error instanceof ApiError &&
+        error.status < 500 &&
+        error.status !== 429
+      )
         attempts.current.reset();
       if (!current()) return;
       const field =
