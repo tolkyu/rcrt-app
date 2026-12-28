@@ -34,11 +34,18 @@ pm.test('Board columns and card data stay bounded and contact-free', () => {
           'interview',
           'polygraph',
           'offerState',
+          ...(card.probation ? ['probation'] : []),
         ].sort(),
       );
       pm.expect(Object.keys(card.candidate).sort()).to.eql(
         ['id', 'fullName', 'initials'].sort(),
       );
+      if (card.probation) {
+        pm.expect(card.stage).to.eql('PROBATION');
+        pm.expect(Object.keys(card.probation).sort()).to.eql(
+          ['day', 'length', 'daysLeft', 'phase'].sort(),
+        );
+      }
       pm.expect(card.version).to.be.at.least(1);
       pm.expect(card.blocked).to.be.an('array');
       if (card.stage !== 'IN_WORK') pm.expect(card.screeningAt).to.eql(null);
