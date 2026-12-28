@@ -88,7 +88,9 @@ export function stageAddressees(
         : change.via === 'TL_DECLINE'
           ? [change.onBehalf ? change.teamLeadId : null]
           : isHrStage(change.from) &&
-              (change.via === null || change.via === 'MOVE_BACK')
+              (change.via === null ||
+                change.via === 'MOVE_BACK' ||
+                change.via === 'FIRST_DAY_NO_SHOW')
             ? [change.ownerId, change.teamLeadId, change.cancelledHrId ?? null]
             : change.via !== null
               ? []

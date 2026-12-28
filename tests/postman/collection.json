@@ -76792,6 +76792,63 @@
       "description": { "content": "", "type": "text/plain" },
       "item": [
         {
+          "name": "Record that the candidate did not come on the first day: `OFFER` to `REJECTED` with `FIRST_DAY_NO_SHOW`; the accepted offer stays and nothing is routed (PROB-01). Admin, Head HR, HR and Head Recruiter, from the planned first day. Reversible with `undo-close`. 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `OFFER_NOT_ACCEPTED`, `FIRST_DAY_NOT_REACHED`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
+          "request": {
+            "name": "Record that the candidate did not come on the first day: `OFFER` to `REJECTED` with `FIRST_DAY_NO_SHOW`; the accepted offer stays and nothing is routed (PROB-01). Admin, Head HR, HR and Head Recruiter, from the planned first day. Reversible with `undo-close`. 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `OFFER_NOT_ACCEPTED`, `FIRST_DAY_NOT_REACHED`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
+            "description": {},
+            "url": {
+              "path": [
+                "applications",
+                ":applicationId",
+                "first-day",
+                "no-show"
+              ],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "<uuid>",
+                  "key": "applicationId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [
+              {
+                "disabled": false,
+                "description": "(Required) ",
+                "key": "X-CSRF-Protection",
+                "value": "<string>"
+              },
+              {
+                "disabled": false,
+                "description": "(Required) Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+                "key": "Idempotency-Key",
+                "value": "<string>"
+              },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "method": "POST",
+            "auth": null,
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": \"<integer>\",\n  \"comment\": \"<string>\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "event": [],
+          "protocolProfileBehavior": { "disableBodyPruning": true }
+        },
+        {
           "name": "Confirm the first working day and start the probation: `OFFER` to `PROBATION` (PROB-01). Admin, Head HR and HR. 400 field errors `DATE_IN_FUTURE`, `DATE_BEFORE_ACCEPTANCE`; 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `OFFER_NOT_ACCEPTED`, `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
           "request": {
             "name": "Confirm the first working day and start the probation: `OFFER` to `PROBATION` (PROB-01). Admin, Head HR and HR. 400 field errors `DATE_IN_FUTURE`, `DATE_BEFORE_ACCEPTANCE`; 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `OFFER_NOT_ACCEPTED`, `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
