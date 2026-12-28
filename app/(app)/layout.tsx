@@ -53,6 +53,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     applications: {
       owner: messages.applications?.owner,
       routing: messages.applications?.routing,
+      probation: {
+        daysLeft: messages.applications?.probation?.daysLeft,
+        lastDay: messages.applications?.probation?.lastDay,
+        overdue: messages.applications?.probation?.overdue,
+      },
       pipeline: {
         interview: {
           noShowCandidate:

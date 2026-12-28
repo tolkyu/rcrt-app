@@ -16,6 +16,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
+import { useProbationLeftText } from '@/components/probation/probation-summary';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -152,6 +153,41 @@ function ScheduleLine({
   );
 }
 
+function useProbationChip({ probation }: BoardCard) {
+  const t = useTranslations('candidates.board.card');
+  const leftText = useProbationLeftText();
+  if (!probation) return null;
+  const overdue = probation.phase === 'OVERDUE';
+  return {
+    overdue,
+    text: overdue
+      ? t('probationOverdue')
+      : t('probation', { n: probation.daysLeft }),
+    spoken: leftText(probation),
+  };
+}
+
+function ProbationChip({
+  chip,
+}: {
+  chip: NonNullable<ReturnType<typeof useProbationChip>>;
+}) {
+  return (
+    <span
+      data-board-probation
+      className={cn(
+        'max-w-full self-start rounded-sm px-2 py-0.5 text-xs font-medium tabular-nums',
+        chip.overdue
+          ? 'bg-destructive-subtle text-destructive-text'
+          : 'bg-stage-probation-bg text-stage-probation-fg',
+      )}
+    >
+      <span aria-hidden="true">{chip.text}</span>
+      <span className="sr-only">{chip.spoken}</span>
+    </span>
+  );
+}
+
 function openMenu(root: HTMLElement) {
   const trigger = [
     ...root.querySelectorAll<HTMLElement>('[data-slot="row-actions-trigger"]'),
@@ -179,6 +215,7 @@ export function BoardCardBody({
   const name = card.candidate.fullName ?? t('unnamed');
   const subState = subStateKey(card);
   const schedule = useStageSchedule(card);
+  const probation = useProbationChip(card);
   const vacancy = t('vacancy', {
     number: formatBoardVacancyNumber(card.vacancy.number),
     title: card.vacancy.title,
@@ -210,6 +247,7 @@ export function BoardCardBody({
         </span>
       )}
       {schedule && <ScheduleLine state={schedule} />}
+      {probation && <ProbationChip chip={probation} />}
       <span className="text-muted-foreground flex items-center gap-2 text-xs">
         <Avatar
           name={card.owner.fullName}
@@ -242,6 +280,7 @@ export const BoardCardView = memo(function BoardCardView({
   const tActions = useTranslations('applications.pipeline.actions');
   const tInterview = useTranslations('applications.pipeline.interview');
   const schedule = useStageSchedule(card);
+  const probation = useProbationChip(card);
   const interviewButtons = cardInterviewButtons(card);
   const name = card.candidate.fullName ?? t('unnamed');
   const subState = subStateKey(card);
@@ -289,7 +328,9 @@ export const BoardCardView = memo(function BoardCardView({
                 vacancy,
                 stage: stageLabel,
                 state:
-                  schedule?.text ?? (subState ? tState(subState) : stageLabel),
+                  probation?.spoken ??
+                  schedule?.text ??
+                  (subState ? tState(subState) : stageLabel),
               })}
               className={cn(
                 NAME_CLASS,

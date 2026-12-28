@@ -154,7 +154,10 @@ const tree = (children: ReactNode) =>
   createElement(NextIntlClientProvider, {
     locale: 'uk',
     timeZone: 'Europe/Kyiv',
-    messages: { candidates: messages.candidates },
+    messages: {
+      candidates: messages.candidates,
+      applications: { probation: messages.applications.probation },
+    },
     children,
   });
 function view(items: readonly CandidateListItem[], generation?: string) {

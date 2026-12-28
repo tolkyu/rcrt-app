@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
+import { ProbationSummary } from '@/components/probation/probation-summary';
 import { StageChip } from '@/components/ui/stage-chip';
 import type { CandidateListItem } from '@/lib/schemas/candidate';
 import { cn } from '@/lib/utils';
@@ -137,11 +138,13 @@ export function ApplicationChips({
                 {vacancy}
               </span>
               {application.probation && (
-                <span className="text-muted-foreground text-xs">
-                  {t('list.probation', {
-                    count: application.probation.daysLeft,
+                <ProbationSummary
+                  progress={application.probation}
+                  dayText={t('card.probation', {
+                    day: application.probation.day,
+                    length: application.probation.length,
                   })}
-                </span>
+                />
               )}
             </li>
           );

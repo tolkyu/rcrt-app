@@ -90,7 +90,7 @@ it('renders the scoped candidate link and application, shared stage, inactive ow
       .querySelector('[data-stage="PROBATION"] svg')
       ?.getAttribute('aria-hidden'),
   ).toBe('true');
-  expect(screen.getByText('День 20 з 90')).toBeTruthy();
+  expect(screen.getByText('День 20 з 90 · Залишилось 70 дн.')).toBeTruthy();
   expect(screen.getByText(/Ірина Коваль/).textContent).toContain(text.inactive);
   expect(container.querySelector('time')?.getAttribute('dateTime')).toBe(
     item.lastActivityAt,
@@ -98,6 +98,26 @@ it('renders the scoped candidate link and application, shared stage, inactive ow
   expect(container.querySelector('time')?.textContent).toBe('13.12.2026');
   expect(container.querySelector('img,[role="button"],[tabindex]')).toBeNull();
   expect(container.querySelector('[title]')).toBeNull();
+});
+
+it.each([
+  [90, 0, 'LAST_DAY', 'День 90 з 90 · Останній день'],
+  [93, 0, 'OVERDUE', 'Термін минув, чекає підтвердження'],
+] as const)(
+  'shows day %s of the probation in the row as %s days left, %s',
+  (day, daysLeft, phase, expected) => {
+    render(
+      tree(row({ ...item, probation: { day, length: 90, daysLeft, phase } })),
+    );
+    expect(screen.getByText(expected)).toBeTruthy();
+  },
+);
+
+it('shows no probation progress for a row without a probation', () => {
+  const { probation, ...rest } = item;
+  expect(probation).toBeDefined();
+  const { container } = render(tree(row({ ...rest, stage: 'OFFER' })));
+  expect(container.querySelector('[data-probation-phase]')).toBeNull();
 });
 
 it.each([null, 'Читабельне імʼя без права переходу'])(
