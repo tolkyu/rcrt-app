@@ -39,6 +39,7 @@ const dashboardDomTests = [
   'tests/unit/dashboard/polygraph-queue.test.ts',
 ];
 const boardDomTests = [
+  'tests/unit/board/board-actions-chunk.test.ts',
   'tests/unit/board/board-actions-lost-access.test.ts',
   'tests/unit/board/board-column.test.ts',
   'tests/unit/board/board-view-access.test.ts',
