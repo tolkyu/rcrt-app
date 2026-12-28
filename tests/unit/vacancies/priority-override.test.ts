@@ -228,6 +228,11 @@ describe('Team Lead priority override on the card [ROUTE-01]', () => {
       },
       {
         t: translator,
+        candidates: createTranslator({
+          locale: 'uk',
+          namespace: 'candidates',
+          messages,
+        }),
         stages: createTranslator({
           locale: 'uk',
           messages,

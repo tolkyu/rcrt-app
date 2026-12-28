@@ -705,6 +705,7 @@ export function candidateEventReadWhere(
         notLike(entityEvent.type, 'application.%'),
         notLike(entityEvent.type, 'interview.%'),
         notLike(entityEvent.type, 'comment.%'),
+        notLike(entityEvent.type, 'probation.%'),
         seesAllVerticals(ctx)
           ? undefined
           : eq(entityEvent.verticalId, visible.verticalId),

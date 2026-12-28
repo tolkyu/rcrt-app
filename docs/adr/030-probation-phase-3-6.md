@@ -561,3 +561,12 @@ Answered 2026-12-28: D290 (Q-271), D291 (Q-272), D292 (Q-273).
 | Seeded `probation.started` | No `offerId`, `offerVersionNo`: seeded probations have no offer (`offer_id` null).                    |
 | `GET probation`            | Also answers `applicationVersion` for `expectedVersion`.                                              |
 | Vacancy rows               | A correlated probe on the unique index, not a join: the join became a sequential scan of `probation`. |
+
+## 17. Errata (slice S13)
+
+| Topic              | As built                                                                                                                   |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| One row per action | Both histories filter `stage_changed` by `via` in SQL (`CONFIRM_FIRST_DAY`, `PROBATION_PASS`, `PROBATION_FAIL`, `_UNDO`).  |
+| Older stage rows   | Rows without `via` (before 3.6, backfilled people) stay. The demo seed now writes `via`.                                   |
+| No-show            | Its `stage_changed` row reads «Не вийшов на роботу», with the comment in the candidate history.                            |
+| Vacancy history    | Shows the same probation rows and dates, never the reason or the comment. A change to `FILLED` reads «Вакансію заповнено». |

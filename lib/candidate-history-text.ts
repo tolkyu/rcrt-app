@@ -1,11 +1,12 @@
-import type { createTranslator } from 'next-intl';
-import type messages from '../messages/uk.json';
 import { DATE_TIME } from './format';
+import {
+  probationDates,
+  probationSentence,
+  type CandidatesTranslate as Translate,
+} from './probation-history-text';
 import type { CandidateHistoryEvent } from './schemas/candidate-card';
 import { vacancyMovedMessage } from './vacancy-moved-text';
 
-type Messages = typeof messages;
-type Translate = ReturnType<typeof createTranslator<Messages, 'candidates'>>;
 const HISTORY_FIELDS = [
   'fullName',
   'email',
@@ -71,6 +72,8 @@ function describeStageChange(data: StageChange, t: Translate): string {
     case 'PROBATION_FAIL':
     case 'PROBATION_UNDO':
     case undefined:
+      if (data.via === 'FIRST_DAY_NO_SHOW')
+        return t('history.events.firstDayNoShow');
       if (data.via === 'MOVE_BACK' && data.to === 'IN_WORK')
         return t('history.events.stageMovedBack');
       return t('history.events.stageChanged', {
@@ -128,6 +131,12 @@ export function describeHistoryEvent(
       return t('history.events.polygraphRetakeRequested');
     case 'polygraph.cancelled':
       return t('history.events.polygraphCancelled');
+    case 'probation.started':
+    case 'probation.passed':
+    case 'probation.failed':
+    case 'probation.corrected':
+    case 'probation.reopened':
+      return probationSentence(event.type, event.data, t);
     case 'application.created':
       return event.data
         ? t(`history.events.applicationCreated${event.data.sourceType}`)
@@ -263,6 +272,34 @@ export function describeHistoryEvent(
       return unknownHistoryEvent(unreachable, t);
     }
   }
+}
+
+export function historyEventDetails(
+  event: CandidateHistoryEvent,
+  t: Translate,
+): string[] {
+  switch (event.type) {
+    case 'probation.started':
+    case 'probation.passed':
+    case 'probation.failed':
+    case 'probation.corrected':
+    case 'probation.reopened':
+      return [
+        ...probationDates(event.data, t),
+        ...(event.reason
+          ? [t('history.probation.reason', { reason: event.reason })]
+          : []),
+        ...commentLines(event.comment, t),
+      ];
+    case 'application.stage_changed':
+      return commentLines(event.comment, t);
+    default:
+      return [];
+  }
+}
+
+function commentLines(comment: string | undefined, t: Translate): string[] {
+  return comment ? [t('history.probation.comment', { comment })] : [];
 }
 
 function unknownHistoryEvent(_event: never, t: Translate): string {

@@ -1,3 +1,5 @@
+import { PROBATION_HISTORY_TYPES } from './candidate-history';
+
 export const VACANCY_HISTORY_PAGE_SIZE = 30;
 
 export const VACANCY_SUBJECT_EVENT_TYPES = [
@@ -18,6 +20,7 @@ export const APPLICATION_SUBJECT_EVENT_TYPES = [
   'application.stage_changed',
   'application.owner_reassigned',
   'application.vacancy_changed',
+  ...PROBATION_HISTORY_TYPES,
 ] as const;
 
 export const VACANCY_HISTORY_EVENT_TYPES = [

@@ -27,6 +27,7 @@ import {
   openHistoryCursor,
   sealHistoryCursor,
 } from '../security/candidate-cursor';
+import { PROBATION_FACTS } from './shared/probation-history';
 import { movedVacancyData } from './shared/moved-vacancy';
 import { readableVacancy } from './vacancy-application';
 
@@ -191,9 +192,26 @@ function present(row: VacancyHistoryRow, names: Names): VacancyHistoryEvent {
         ...base,
         type,
         candidate,
-        data: payload && { from: payload.from, to: payload.to },
+        data: payload && {
+          from: payload.from,
+          to: payload.to,
+          ...(payload.via === 'FIRST_DAY_NO_SHOW'
+            ? { noShow: true as const }
+            : {}),
+        },
       };
     }
+    case 'probation.started':
+    case 'probation.passed':
+    case 'probation.failed':
+    case 'probation.corrected':
+    case 'probation.reopened':
+      return {
+        ...base,
+        type,
+        candidate,
+        data: PROBATION_FACTS[type].safeParse(row.payload).data,
+      };
     case 'application.vacancy_changed':
       return {
         ...base,

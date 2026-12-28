@@ -2947,7 +2947,50 @@
                   "window": { "type": "string", "enum": ["5S", "7D"] }
                 },
                 "required": ["from", "to"]
-              }
+              },
+              "comment": { "type": "string" }
+            },
+            "required": ["id", "occurredAt", "actor", "applicationId", "type"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "pattern": "^[1-9]\\d{0,18}$" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"],
+                "description": "`null` for the system."
+              },
+              "applicationId": { "type": ["string", "null"], "format": "uuid" },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "probation.started",
+                  "probation.passed",
+                  "probation.failed",
+                  "probation.corrected",
+                  "probation.reopened"
+                ]
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "startDate": { "type": "string", "format": "date" },
+                  "endDate": { "type": "string", "format": "date" },
+                  "previousStartDate": { "type": "string", "format": "date" },
+                  "previousEndDate": { "type": "string", "format": "date" },
+                  "early": { "type": "boolean" },
+                  "override": { "type": "boolean" }
+                }
+              },
+              "reason": { "type": "string" },
+              "comment": { "type": "string" }
             },
             "required": ["id", "occurredAt", "actor", "applicationId", "type"]
           },
@@ -7585,9 +7628,58 @@
                       "WITHDRAWN",
                       "PROBATION_FAILED"
                     ]
-                  }
+                  },
+                  "noShow": { "type": "boolean", "enum": [true] }
                 },
                 "required": ["from", "to"]
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "type", "candidate"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"]
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "probation.started",
+                  "probation.passed",
+                  "probation.failed",
+                  "probation.corrected",
+                  "probation.reopened"
+                ]
+              },
+              "candidate": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "applicationId": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" }
+                },
+                "required": ["id", "applicationId", "fullName"],
+                "description": "Null when the candidate is removed, merged away or not readable by the caller."
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "startDate": { "type": "string", "format": "date" },
+                  "endDate": { "type": "string", "format": "date" },
+                  "previousStartDate": { "type": "string", "format": "date" },
+                  "previousEndDate": { "type": "string", "format": "date" },
+                  "early": { "type": "boolean" },
+                  "override": { "type": "boolean" }
+                }
               }
             },
             "required": ["id", "occurredAt", "actor", "type", "candidate"]

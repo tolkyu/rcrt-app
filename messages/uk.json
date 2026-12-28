@@ -910,6 +910,7 @@
         "unknown": "Інше поле"
       },
       "events": {
+        "filled": "Вакансію заповнено",
         "created": "Вакансію створено",
         "updated": "Змінено: {fields}",
         "updatedBare": "Вакансію змінено",
@@ -2544,7 +2545,22 @@
         "CV": "Резюме",
         "OTHER": "Інший файл"
       },
+      "probation": {
+        "start": "Початок: {date}",
+        "end": "Кінець: {date}",
+        "change": "{old} → {new}",
+        "reason": "Причина: {reason}",
+        "comment": "Коментар: {comment}"
+      },
       "events": {
+        "probationStarted": "Перший робочий день підтверджено",
+        "probationPassed": "Випробування пройдено",
+        "probationPassedEarly": "Випробування пройдено достроково",
+        "probationOverride": "Достроково з винятком",
+        "probationFailed": "Випробувальний термін не пройдено",
+        "probationCorrected": "Дату початку виправлено",
+        "probationReopened": "Завершення випробування скасовано",
+        "firstDayNoShow": "Не вийшов на роботу",
         "applicationCreated": "Створено кандидатуру",
         "applicationCreatedDIRECT": "Кандидатуру створено напряму",
         "applicationCreatedPOSITION": "Кандидатуру створено з позиції",

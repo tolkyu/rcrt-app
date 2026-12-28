@@ -1,3 +1,8 @@
+import {
+  probationDates,
+  probationSentence,
+  type CandidatesTranslate,
+} from './probation-history-text';
 import { salaryRange } from './salary-range';
 import type { createTranslator } from 'next-intl';
 import type messages from '../messages/uk.json';
@@ -20,6 +25,7 @@ export interface VacancyHistoryText {
 export interface VacancyHistoryTranslators {
   t: Translate;
   stages: StageTranslate;
+  candidates: CandidatesTranslate;
   money: (minor: string, currency: string) => string;
 }
 
@@ -144,6 +150,7 @@ function statusSentence(
   t: Translate,
 ): string {
   if (to === 'CANCELLED') return t('history.events.cancelled');
+  if (to === 'FILLED') return t('history.events.filled');
   if (to === 'ON_HOLD' && from === 'OPEN') return t('history.events.paused');
   if (to === 'OPEN') {
     if (from === 'DRAFT') return t('history.events.published');
@@ -160,7 +167,7 @@ export function describeVacancyHistoryEvent(
   event: VacancyHistoryEvent,
   translators: VacancyHistoryTranslators,
 ): VacancyHistoryText {
-  const { t, stages } = translators;
+  const { t, stages, candidates } = translators;
   switch (event.type) {
     case 'vacancy.created':
       return only(t('history.events.created'));
@@ -241,6 +248,8 @@ export function describeVacancyHistoryEvent(
     case 'application.created':
       return only(t('history.events.applicationCreated'));
     case 'application.stage_changed':
+      if (event.data?.noShow)
+        return only(candidates('history.events.firstDayNoShow'));
       return only(
         event.data
           ? t('history.events.stageChanged', {
@@ -249,6 +258,15 @@ export function describeVacancyHistoryEvent(
             })
           : t('history.events.stageChangedBare'),
       );
+    case 'probation.started':
+    case 'probation.passed':
+    case 'probation.failed':
+    case 'probation.corrected':
+    case 'probation.reopened':
+      return {
+        sentence: probationSentence(event.type, event.data, candidates),
+        details: probationDates(event.data, candidates),
+      };
     case 'application.vacancy_changed': {
       const { key, values } = vacancyMovedMessage(event.data);
       return only(t(key, values));
