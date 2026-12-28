@@ -545,19 +545,19 @@ Answered 2026-12-28: D290 (Q-271), D291 (Q-272), D292 (Q-273).
 
 ## 15. Errata (slice S2a)
 
-| Topic                       | As built                                                                                                                          |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Probation event payloads    | All five take optional `recipientUserIds` (§4.3 recipients).                                                                      |
-| `NOTHING_CHANGED` (no §4.1) | 400 on `body.startDate`.                                                                                                          |
-| Missing reason              | Plain `reasonCode` schema error (400 `VALIDATION_FAILED`); no own code.                                                           |
-| Audit actions               | `probation.*` are not in `AUDIT_ACTION_GROUPS` until Q-273 gives labels: «Журнал дій» shows «Інша дія» and cannot filter by them. |
-| `vacancy.status_changed`    | S6 must not return `recipientUserIds` from the vacancy history service.                                                           |
+| Topic                       | As built                                                                |
+| --------------------------- | ----------------------------------------------------------------------- |
+| Probation event payloads    | All five take optional `recipientUserIds` (§4.3 recipients).            |
+| `NOTHING_CHANGED` (no §4.1) | 400 on `body.startDate`.                                                |
+| Missing reason              | Plain `reasonCode` schema error (400 `VALIDATION_FAILED`); no own code. |
+| `vacancy.status_changed`    | S6 must not return `recipientUserIds` from the vacancy history service. |
 
 ## 16. Errata (slice S7)
 
-| Topic                      | As built                                                                                              |
-| -------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Event subject              | Every `probation.*` event has `subjectType = 'probation'` and `subjectId` = the probation row id.     |
-| Seeded `probation.started` | No `offerId`, `offerVersionNo`: seeded probations have no offer (`offer_id` null).                    |
-| `GET probation`            | Also answers `applicationVersion` for `expectedVersion`.                                              |
-| Vacancy rows               | A correlated probe on the unique index, not a join: the join became a sequential scan of `probation`. |
+| Topic                      | As built                                                                                                                   |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Event subject              | Every `probation.*` event has `subjectType = 'probation'` and `subjectId` = the probation row id.                          |
+| Seeded `probation.started` | No `offerId`, `offerVersionNo`: seeded probations have no offer (`offer_id` null).                                         |
+| `GET probation`            | Also answers `applicationVersion` for `expectedVersion`.                                                                   |
+| Vacancy rows               | A correlated probe on the unique index, not a join: the join became a sequential scan of `probation`.                      |
+| `probation.started` offer  | The schema takes `offerId` and `offerVersionNo` as optional or null (`offer_id` may be null, §2.1). The writer sends both. |

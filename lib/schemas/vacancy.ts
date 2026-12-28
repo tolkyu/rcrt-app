@@ -136,6 +136,7 @@ export const vacancyDetailSchema = vacancySummarySchema
     canProposeFromPool: z.boolean(),
     canReadRoutingGroup: z.boolean(),
     needsMfa: z.boolean(),
+    needsTeamLeadMfa: z.literal(true).optional(),
     teamLeadPriority: z
       .strictObject({
         override: z.number().int().min(0).max(99).nullable(),

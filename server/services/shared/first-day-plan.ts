@@ -16,5 +16,6 @@ export async function plannedFirstDayWrite<
   const current = await lockProbation(step.tx, step.locked.id);
   return plannedProbationWrite(step, current, command, {
     acceptedOffer: acceptedOfferOf(offer),
+    grants: new Set(),
   });
 }
