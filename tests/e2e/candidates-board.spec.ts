@@ -1059,7 +1059,8 @@ test.describe('Head HR board first day [PROB-01]', () => {
     await advance(RECRUITER, item.applicationId, 'SUBMITTED_TO_TL');
     await placeLate(item.applicationId, 'OFFER');
     await acceptOffer(item.applicationId);
-    await openBoard(page, `${BOARD}&stage=OFFER`);
+    await openHydrated(page, `${BOARD}&stage=OFFER`);
+    await expect(columnOf(page, 'OFFER').first()).toBeAttached();
     await reveal(page, item);
     const title = messages.applications.probation.actions.confirmFirstDay;
 

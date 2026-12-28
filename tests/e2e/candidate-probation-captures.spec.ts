@@ -212,22 +212,9 @@ test.describe('Head HR probation captures [PROB-03, PROB-04, PROB-07, SHOT-01..0
     );
   });
 
-  test('captures the pass and fail dialogs', async ({ page }, info) => {
-    await seed(info, 'active', 'вікна випробування');
+  test('captures the fail dialog', async ({ page }, info) => {
+    await seed(info, 'active', 'вікно непроходження');
     await freeze(page);
-    await shoot(
-      page,
-      info,
-      '463',
-      'head-hr',
-      'probation-pass-dialog',
-      'active',
-      RUNNING,
-      dayOf(47, 60),
-      {
-        action: copy.actions.passEarly,
-      },
-    );
     await shoot(
       page,
       info,
@@ -243,6 +230,24 @@ test.describe('Head HR probation captures [PROB-03, PROB-04, PROB-07, SHOT-01..0
           dialogOf(page)
             .getByRole('radio', { name: 'Порушення дисципліни' })
             .click(),
+      },
+    );
+  });
+
+  test('captures the pass dialog', async ({ page }, info) => {
+    await seed(info, 'active', 'вікно проходження');
+    await freeze(page);
+    await shoot(
+      page,
+      info,
+      '463',
+      'head-hr',
+      'probation-pass-dialog',
+      'active',
+      RUNNING,
+      dayOf(47, 60),
+      {
+        action: copy.actions.passEarly,
       },
     );
   });
@@ -479,7 +484,7 @@ async function captureTasks(
     }),
   );
   await forEachTheme(page, async (theme) => {
-    await openHydrated(page, '/home');
+    await page.goto('/home');
     for (const item of items)
       await expect(
         page.getByRole('link').filter({ hasText: item.candidateName! }),
