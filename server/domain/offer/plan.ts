@@ -48,13 +48,9 @@ export type OfferCommand =
       readonly offerId: string;
       readonly reasonCode: OfferDeclineReason;
       readonly comment?: string;
-    }
-  | { readonly type: 'expire'; readonly offerId: string };
+    };
 
-type TargetCommand = Exclude<
-  OfferCommand,
-  { type: 'createVersion' | 'expire' }
->;
+type TargetCommand = Exclude<OfferCommand, { type: 'createVersion' }>;
 
 export type OfferRefusalField =
   'terms' | 'startDate' | 'letterDate' | 'confirmedStartDate' | 'comment';
@@ -204,10 +200,6 @@ export function offerPlan(
   const latest = latestOffer(offers);
   if (!latest) return refuse('INVALID_TRANSITION');
   if (latest.id !== command.offerId) return refuse('STALE_STATE');
-  if (command.type === 'expire')
-    return facts.stage === 'OFFER' && isLapsed(latest, now)
-      ? write(expireWrite(latest.id, now))
-      : refuse('INVALID_TRANSITION');
   const refusal = offerRefusal(offers, TARGET_ACTION[command.type], facts, now);
   if (refusal) return refuse(refusal);
   return targetPlan(latest, command, now);

@@ -38,7 +38,6 @@ const decline: OfferCommand = {
   ...id,
   reasonCode: 'SALARY_MISMATCH',
 };
-const expire: OfferCommand = { type: 'expire', ...id };
 
 const plan = (
   offers: readonly OfferFacts[],
@@ -75,20 +74,19 @@ const COMMANDS = [
   mark,
   accept,
   decline,
-  expire,
 ] satisfies OfferCommand[];
 
 describe('offer plan by state and command', () => {
   it.each([
-    ['none', ['required', NO, NO, NO, NO, NO, NO]],
-    ['draft', [NO, EDITED, FORMED, 'OFFER_LETTER_MISSING', NO, NO, NO]],
-    ['formed', [NO, EDITED, FORMED, ['sent'], NO, NO, NO]],
-    ['sent', [REPLACED, NO, NO, NO, ['accepted'], ['declined'], NO]],
-    ['lapsed', [['expired', 'drafted'], NO, NO, NO, LATE, LATE, ['expired']]],
-    ['accepted', [REPLACED, NO, NO, NO, NO, NO, NO]],
-    ['declined', [DRAFTED, NO, NO, NO, NO, NO, NO]],
-    ['expired', [DRAFTED, NO, NO, NO, LATE, LATE, NO]],
-    ['superseded', [DRAFTED, NO, NO, NO, NO, NO, NO]],
+    ['none', ['required', NO, NO, NO, NO, NO]],
+    ['draft', [NO, EDITED, FORMED, 'OFFER_LETTER_MISSING', NO, NO]],
+    ['formed', [NO, EDITED, FORMED, ['sent'], NO, NO]],
+    ['sent', [REPLACED, NO, NO, NO, ['accepted'], ['declined']]],
+    ['lapsed', [['expired', 'drafted'], NO, NO, NO, LATE, LATE]],
+    ['accepted', [REPLACED, NO, NO, NO, NO, NO]],
+    ['declined', [DRAFTED, NO, NO, NO, NO, NO]],
+    ['expired', [DRAFTED, NO, NO, NO, LATE, LATE]],
+    ['superseded', [DRAFTED, NO, NO, NO, NO, NO]],
   ] as const)('%s', (state, expected) => {
     expect(
       COMMANDS.map((command) => outcome(plan(STATES[state], command))),
@@ -135,12 +133,6 @@ describe('offer plan by vacancy status', () => {
       STATES.sent,
       decline,
       [['declined'], ['declined'], ['declined'], ['declined']],
-    ],
-    [
-      'expire',
-      STATES.lapsed,
-      expire,
-      [['expired'], ['expired'], ['expired'], ['expired']],
     ],
   ] as const)('%s', (_name, offers, command, expected) => {
     const statuses: VacancyStatus[] = [
