@@ -118,7 +118,7 @@ Status: **Accepted** (2026-12-28). Decisions D263 – D275 (PRD §14) answer Q-2
 | new version     | `ACCEPTED`                                 | old `SUPERSEDED`, new n+1              | comment; `OPEN`                                                                    | same                                |
 
 - Stage other than `OFFER` → `INVALID_TRANSITION`.
-- A write that replaces or closes a `SENT` row with a past term records `EXPIRED` and `offer.expired` first, then supersedes. Statistics keep the fact.
+- A new version over a `SENT` row with a past term records only `EXPIRED` and `offer.expired`, as the job does; closing or moving back records them first, then supersedes. Statistics keep the fact.
 - A new version copies the terms of the latest one. A past `start_date` may be copied; forming refuses it.
 
 ```ts

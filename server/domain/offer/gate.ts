@@ -19,10 +19,10 @@ export type OfferRefusal =
   | 'OFFER_EXPIRED'
   | 'OFFER_LETTER_MISSING'
   | 'OFFER_LETTER_OUTDATED'
+  | 'OFFER_SIGNER_MISSING'
   | 'required'
   | 'date_in_past'
   | 'before_letter_date'
-  | 'not_eligible'
   | 'nothing_changed';
 
 function stateRefusal(
@@ -79,6 +79,6 @@ export function offerRefusal(
     );
   if (refusal) return refusal;
   if (action === 'FORM_LETTER' && !facts.verticalHasHeadHr)
-    return 'not_eligible';
+    return 'OFFER_SIGNER_MISSING';
   return action === 'MARK_SENT' ? letterRefusal(offers, now) : null;
 }

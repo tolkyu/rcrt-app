@@ -57,12 +57,7 @@ type TargetCommand = Exclude<
 >;
 
 export type OfferRefusalField =
-  | 'terms'
-  | 'startDate'
-  | 'letterDate'
-  | 'signerId'
-  | 'confirmedStartDate'
-  | 'comment';
+  'terms' | 'startDate' | 'letterDate' | 'confirmedStartDate' | 'comment';
 
 export type OfferPlan =
   | { readonly ok: true; readonly writes: readonly OfferWrite[] }
@@ -103,8 +98,9 @@ function replacement(
   comment: string,
   now: Date,
 ): readonly OfferWrite[] {
-  if (latest.status === 'SENT')
+  if (action === 'REPLACE_SENT')
     return supersedeWrites(latest, 'NEW_VERSION', now);
+  if (isLapsed(latest, now)) return [expireWrite(latest.id, now)];
   return action === 'REPLACE_ACCEPTED'
     ? supersedeWrites(latest, 'NEW_VERSION', now, comment)
     : [];
@@ -213,7 +209,6 @@ export function offerPlan(
       ? write(expireWrite(latest.id, now))
       : refuse('INVALID_TRANSITION');
   const refusal = offerRefusal(offers, TARGET_ACTION[command.type], facts, now);
-  if (refusal)
-    return refuse(refusal, refusal === 'not_eligible' ? 'signerId' : undefined);
+  if (refusal) return refuse(refusal);
   return targetPlan(latest, command, now);
 }

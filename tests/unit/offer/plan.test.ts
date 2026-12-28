@@ -84,7 +84,7 @@ describe('offer plan by state and command', () => {
     ['draft', [NO, EDITED, FORMED, 'OFFER_LETTER_MISSING', NO, NO, NO]],
     ['formed', [NO, EDITED, FORMED, ['sent'], NO, NO, NO]],
     ['sent', [REPLACED, NO, NO, NO, ['accepted'], ['declined'], NO]],
-    ['lapsed', [['expired', ...REPLACED], NO, NO, NO, LATE, LATE, ['expired']]],
+    ['lapsed', [['expired', 'drafted'], NO, NO, NO, LATE, LATE, ['expired']]],
     ['accepted', [REPLACED, NO, NO, NO, NO, NO, NO]],
     ['declined', [DRAFTED, NO, NO, NO, NO, NO, NO]],
     ['expired', [DRAFTED, NO, NO, NO, LATE, LATE, NO]],
@@ -243,8 +243,7 @@ describe('offer plan inputs and writes', () => {
   it('refuses a letter when the vertical has no active Head HR', () => {
     expect(plan(STATES.draft, form, { verticalHasHeadHr: false })).toEqual({
       ok: false,
-      code: 'not_eligible',
-      field: 'signerId',
+      code: 'OFFER_SIGNER_MISSING',
     });
     expect(
       outcome(plan(STATES.formed, mark, { verticalHasHeadHr: false })),
