@@ -308,6 +308,7 @@ export function moveCardInBoard(
         : null,
     interview: null,
     polygraph: null,
+    offerState: null,
     blocked: [],
     actions: [],
   };

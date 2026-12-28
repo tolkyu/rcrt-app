@@ -823,7 +823,7 @@ describe('candidate history: scope and redaction [B-1, D53, D139, ADR-003]', () 
     for (const type of [
       'comment.added',
       'interview.scheduled',
-      'offer.sent',
+      'offer.unlisted',
       'bonus.adjusted',
       'polygraph.assigned',
       'vacancy.updated',

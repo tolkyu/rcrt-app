@@ -25,6 +25,7 @@ import {
   candidateEventReadWhere,
   declineReasonReadWhere,
   findVisibleCandidateOrThrow,
+  offerFileEventReadWhere,
   seesCandidatePool,
 } from '../authz/candidate-scope';
 import { commentScopes } from '../authz/comment-scope';
@@ -55,6 +56,7 @@ import { presentPipeline } from './candidate-card-pipeline';
 import { flagClearTarget } from './shared/flag-clear-target';
 import { releasedTransitionFor } from './shared/pipeline-release';
 import { presentPolygraphStepper } from './polygraph-read';
+import { presentOfferStepper } from './shared/offer-state';
 
 const reachedStage = (rank: number) =>
   STAGES[Math.min(Math.max(rank, 1), 8) - 1]!;
@@ -93,6 +95,7 @@ export function presentApplication(
     owner: app.owner,
     ...presentPipeline(ctx, app),
     ...presentPolygraphStepper(ctx, app.polygraph),
+    ...presentOfferStepper(ctx, app.stage, app.offerState),
     ...presentRouting(app),
     ...(app.routedFromApplicationId &&
     visibleIds.has(app.routedFromApplicationId)
@@ -238,6 +241,11 @@ const polygraphScheduledHistory = polygraphHistory.extend({
   scheduledAt: z.iso.datetime(),
 });
 
+const offerHistory = z.object({ versionNo: z.int().positive() });
+const offerTermsHistory = offerHistory.extend({
+  salaryOutsideRange: z.boolean(),
+});
+
 const sourceType = z.object({
   sourceType: z.enum(['DIRECT', 'POSITION', 'ROUTED']),
 });
@@ -318,6 +326,23 @@ function presentEvent(
     applicationId: row.applicationId,
   };
   switch (type) {
+    case 'offer.drafted':
+    case 'offer.updated':
+      return {
+        ...base,
+        type,
+        ...payloadData(
+          row.offerFileReadable ? offerTermsHistory : offerHistory,
+          row,
+        ),
+      };
+    case 'offer.letter_prepared':
+    case 'offer.sent':
+    case 'offer.accepted':
+    case 'offer.declined':
+    case 'offer.expired':
+    case 'offer.superseded':
+      return { ...base, type, ...payloadData(offerHistory, row) };
     case 'polygraph.scheduled':
       return { ...base, type, ...payloadData(polygraphScheduledHistory, row) };
     case 'polygraph.assigned':
@@ -436,6 +461,7 @@ export async function getCandidateHistory(
     types,
     vacancyReadable: vacancyReadWhere(ctx.auth),
     declineReasonReadable: declineReasonReadWhere(ctx.auth),
+    offerFileReadable: offerFileEventReadWhere(ctx.auth),
     cursor,
     limit: CANDIDATE_HISTORY_PAGE_SIZE + 1,
   });

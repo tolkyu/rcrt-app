@@ -301,6 +301,8 @@ Errata (slice B1): `POST …/offer/versions` takes `{expectedVersion, terms?}`; 
 
 `PREPARING` = a non-restricted reader while the latest version is a draft; the draft is not in `versions`. `message` appears for a live `SENT` or formed draft. `cancellation` appears for an actor who may close a sent version; the client takes it before the write.
 
+Errata (slice B7): card and board carry `offerState {state}` (`offer` on the card is already the handover offer). On the board a non-restricted reader gets `PREPARING` also with no version (STORY-HIST-02-2 chip «Готується»). `warnings` go only to readers of `offer.file.read`, while the latest version is a draft or sent. `cancellation` covers a live sent or an accepted version, for an actor who may reject, withdraw, move back or replace it.
+
 | Status | Codes                                                                                                                                                                                                                    |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 400    | field errors: `required`, `positive`, `date_in_past`, `before_letter_date`, `probation_range`, `not_eligible` (signer), `unknown_reason`, `unknown_field`, `nothing_changed`                                             |

@@ -113,6 +113,7 @@ describe('board role scope and VIS-02 counts', () => {
             'screeningAt',
             'interview',
             'polygraph',
+            'offerState',
             'blocked',
           ].sort(),
         );

@@ -8,6 +8,12 @@ export const OFFER_STATUSES = [
 ] as const;
 export type OfferStatus = (typeof OFFER_STATUSES)[number];
 
+export const OFFER_VIEW_STATES = [
+  ...OFFER_STATUSES,
+  'NONE',
+  'PREPARING',
+] as const;
+
 export const OFFER_SUPERSEDED_CAUSES = [
   'NEW_VERSION',
   'CLOSED',

@@ -20,8 +20,20 @@ export const POLYGRAPH_HISTORY_TYPES = [
   'polygraph.cancelled',
 ] as const;
 
+export const OFFER_HISTORY_TYPES = [
+  'offer.drafted',
+  'offer.updated',
+  'offer.letter_prepared',
+  'offer.sent',
+  'offer.accepted',
+  'offer.declined',
+  'offer.expired',
+  'offer.superseded',
+] as const;
+
 const STAGE_TYPES = [
   ...POLYGRAPH_HISTORY_TYPES,
+  ...OFFER_HISTORY_TYPES,
   'application.created',
   'application.stage_changed',
   'application.tl_accepted',

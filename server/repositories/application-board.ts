@@ -1,6 +1,7 @@
 import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
+import { OFFER_STATUSES } from '../../lib/offer-options';
 import { POLYGRAPH_STATUSES } from '../../lib/polygraph-options';
 import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
 import {
@@ -24,6 +25,7 @@ import {
   interview,
   rescheduleRequest,
   polygraph,
+  offer,
 } from '../db/schema';
 import type { ApplicationCursorPosition } from '../security/candidate-cursor';
 import { currentTlInterview, utc } from './candidate-card-interview';
@@ -74,6 +76,13 @@ const rowSchema = z.object({
       canReadReturn: z.boolean(),
     })
     .nullable(),
+  offer: z
+    .object({
+      status: z.enum(OFFER_STATUSES).nullable(),
+      validUntil: z.iso.datetime().nullable(),
+      readsDrafts: z.boolean(),
+    })
+    .nullable(),
   teamLeadName: z.string().nullable(),
   permissions: z.array(z.enum(BOARD_WRITE_PERMISSIONS)),
 });
@@ -92,6 +101,7 @@ export interface BoardRead {
   readonly stages: readonly BoardStage[];
   readonly read: SQL;
   readonly polygraphFileRead: SQL;
+  readonly offerFileRead: SQL;
   readonly writes: ReadonlyMap<ApplicationWritePermission, SQL>;
   readonly userId: string;
   readonly ownArms: boolean;
@@ -161,6 +171,10 @@ export function boardStatement(args: BoardRead): SQL {
           'status', latest_polygraph.status, 'scheduledAt', ${utc(sql`latest_polygraph.scheduled_at`)},
           'canReadReturn', case when latest_polygraph.status = 'RESULT_RETURNED' then ${args.polygraphFileRead} else false end
         ) end,
+        'offer', case when columns.stage = 'OFFER' then jsonb_build_object(
+          'status', latest_offer.status, 'validUntil', ${utc(sql`latest_offer.valid_until`)},
+          'readsDrafts', case when latest_offer.status is null or latest_offer.status = 'DRAFT' then coalesce(${args.offerFileRead}, false) else false end
+        ) end,
         'teamLeadName', (select ${teamLead.fullName} from ${appUser} board_team_lead where ${teamLead.id} = case when ${application.stage} = 'IN_WORK' then ${vacancy.teamLeadId} when ${application.stage} = 'SUBMITTED_TO_TL' and ${application.tlDecision} = 'PENDING' then ${application.teamLeadId} end),
         'permissions', to_jsonb(array_remove(array[${sql.join(writes, sql`, `)}]::text[], null))
       ) as row
@@ -175,6 +189,12 @@ export function boardStatement(args: BoardRead): SQL {
         where columns.stage = 'POLYGRAPH' and ${polygraph.applicationId} = ${application.id}
         order by ${polygraph.attemptNo} desc limit 1
       ) latest_polygraph on true
+      left join lateral (
+        select ${offer.status}, ${offer.validUntil}
+        from ${offer}
+        where columns.stage = 'OFFER' and ${offer.applicationId} = ${application.id}
+        order by ${offer.versionNo} desc limit 1
+      ) latest_offer on true
     ) data) cards order by columns.ordinal`;
 }
 

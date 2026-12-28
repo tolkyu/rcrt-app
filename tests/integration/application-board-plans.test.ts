@@ -7,6 +7,7 @@ import { boardQuerySchema } from '../../lib/schemas/application-board';
 import {
   applicationReadWhere,
   applicationWriteWhere,
+  offerFileReadWhere,
   polygraphFileReadWhere,
 } from '../../server/authz/candidate-scope';
 import {
@@ -38,6 +39,19 @@ for (const size of [10000, 50000]) {
       db = await createTemporaryDatabase();
       PERF.candidates = size;
       await seedPerf(db.source);
+      await db.admin`insert into app.offer (application_id, version_no, status,
+          created_by, salary_amount_minor, salary_currency, gross_net,
+          pay_period, start_date, probation_days, superseded_at,
+          superseded_cause)
+        select a.id, v.n, case when v.n = 1 then 'SUPERSEDED' else 'DRAFT' end,
+          (select id from app.app_user order by id limit 1), 250000, 'USD',
+          'NET', 'MONTH', '2026-12-01', 90,
+          case when v.n = 1 then now() end,
+          case when v.n = 1 then 'NEW_VERSION' end
+        from (select id from app.application
+          order by (stage = 'OFFER') desc, id limit 1500) a
+        cross join (values (1), (2)) v(n)`;
+      await db.admin`vacuum (analyze) app.offer`;
     }, 300000);
     afterAll(async () => {
       await db?.drop();
@@ -63,6 +77,7 @@ for (const size of [10000, 50000]) {
           stages: ACTIVE_APPLICATION_STAGES,
           read: applicationReadWhere(ctx.auth),
           polygraphFileRead: polygraphFileReadWhere(ctx.auth),
+          offerFileRead: offerFileReadWhere(ctx.auth),
           writes: new Map(
             BOARD_WRITE_PERMISSIONS.map((permission) => [
               permission,
@@ -96,9 +111,13 @@ for (const size of [10000, 50000]) {
         expect(encoded).not.toMatch(
           /"Node Type": "Seq Scan",[^{}]*"Relation Name": "application"/u,
         );
+        expect(encoded).not.toMatch(
+          /"Node Type": "Seq Scan",[^{}]*"Relation Name": "offer"/u,
+        );
         for (const index of [
           ...expectedIndexes[mine ? 'RECRUITER' : role],
           'interview_application_idx',
+          'offer_application_version_uq',
           'app_user_pkey',
         ])
           expect(encoded).toContain(`"Index Name": "${index}"`);

@@ -112,6 +112,151 @@
         ],
         "additionalProperties": false
       },
+      "OfferView": {
+        "type": "object",
+        "properties": {
+          "applicationVersion": { "type": "integer", "exclusiveMinimum": 0 },
+          "state": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "SENT",
+              "ACCEPTED",
+              "DECLINED",
+              "EXPIRED",
+              "SUPERSEDED",
+              "NONE",
+              "PREPARING"
+            ],
+            "description": "`PREPARING`: the latest version is a draft that the caller may not read."
+          },
+          "versions": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/OfferVersion" }
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "CREATE",
+                "NEW_VERSION",
+                "REPLACE_SENT",
+                "REPLACE_ACCEPTED",
+                "EDIT",
+                "FORM_LETTER",
+                "MARK_SENT",
+                "ACCEPT",
+                "DECLINE"
+              ]
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["SALARY_OUTSIDE_RANGE", "PLACES_TAKEN"]
+            }
+          },
+          "defaults": {
+            "type": "object",
+            "properties": { "probationDays": { "type": "integer" } },
+            "required": ["probationDays"],
+            "additionalProperties": false
+          },
+          "message": {
+            "type": "object",
+            "properties": {
+              "validThrough": { "type": "string", "format": "date" }
+            },
+            "required": ["validThrough"],
+            "additionalProperties": false
+          },
+          "cancellation": {
+            "type": "object",
+            "properties": {
+              "letterDate": { "type": "string", "format": "date" }
+            },
+            "required": ["letterDate"],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "applicationVersion",
+          "state",
+          "versions",
+          "actions",
+          "warnings"
+        ],
+        "additionalProperties": false
+      },
+      "OfferVersion": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "versionNo": { "type": "integer", "exclusiveMinimum": 0 },
+          "state": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "SENT",
+              "ACCEPTED",
+              "DECLINED",
+              "EXPIRED",
+              "SUPERSEDED"
+            ]
+          },
+          "supersededCause": {
+            "type": "string",
+            "enum": ["NEW_VERSION", "CLOSED", "MOVED_BACK"]
+          },
+          "terms": { "$ref": "#/components/schemas/OfferTerms" },
+          "letter": {
+            "type": "object",
+            "properties": {
+              "letterDate": { "type": "string", "format": "date" },
+              "validThrough": { "type": "string", "format": "date" },
+              "signerName": { "type": "string" }
+            },
+            "required": ["letterDate", "validThrough", "signerName"],
+            "additionalProperties": false
+          },
+          "sentAt": { "type": "string", "format": "date-time" },
+          "confirmedStartDate": { "type": "string", "format": "date" },
+          "decline": {
+            "type": "object",
+            "properties": {
+              "reasonCode": { "type": "string" },
+              "comment": { "type": "string" }
+            },
+            "required": ["reasonCode"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["id", "versionNo", "state"],
+        "additionalProperties": false
+      },
+      "OfferTerms": {
+        "type": "object",
+        "properties": {
+          "amountMinor": { "type": "string", "pattern": "^[1-9]\\d*$" },
+          "currency": { "type": "string", "enum": ["USD", "EUR", "UAH"] },
+          "grossNet": { "type": "string", "enum": ["GROSS", "NET"] },
+          "period": { "type": "string", "enum": ["MONTH", "YEAR"] },
+          "startDate": { "type": "string", "format": "date" },
+          "probationDays": { "type": "integer" },
+          "additionalTerms": { "type": "string" }
+        },
+        "required": [
+          "amountMinor",
+          "currency",
+          "grossNet",
+          "period",
+          "startDate",
+          "probationDays"
+        ],
+        "additionalProperties": false
+      },
       "CreateOfferVersion": {
         "type": "object",
         "properties": {
@@ -377,6 +522,7 @@
             "required": ["state", "scheduledAt"],
             "additionalProperties": false
           },
+          "offerState": { "$ref": "#/components/schemas/OfferState" },
           "id": { "type": "string", "format": "uuid" },
           "version": {
             "type": "integer",
@@ -932,6 +1078,26 @@
           "owner",
           "candidateId"
         ]
+      },
+      "OfferState": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "SENT",
+              "ACCEPTED",
+              "DECLINED",
+              "EXPIRED",
+              "SUPERSEDED",
+              "NONE",
+              "PREPARING"
+            ]
+          }
+        },
+        "required": ["state"],
+        "additionalProperties": false
       },
       "ApplicationAction": {
         "type": "object",
@@ -1976,6 +2142,7 @@
             "required": ["state", "scheduledAt"],
             "additionalProperties": false
           },
+          "offerState": { "$ref": "#/components/schemas/OfferState" },
           "id": { "type": "string", "format": "uuid" },
           "version": {
             "type": "integer",
@@ -2825,6 +2992,46 @@
                   "scheduledAt": { "type": "string", "format": "date-time" }
                 },
                 "required": ["attemptNo"]
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "applicationId", "type"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "pattern": "^[1-9]\\d{0,18}$" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"],
+                "description": "`null` for the system."
+              },
+              "applicationId": { "type": ["string", "null"], "format": "uuid" },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "offer.drafted",
+                  "offer.updated",
+                  "offer.letter_prepared",
+                  "offer.sent",
+                  "offer.accepted",
+                  "offer.declined",
+                  "offer.expired",
+                  "offer.superseded"
+                ]
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "versionNo": { "type": "integer", "exclusiveMinimum": 0 },
+                  "salaryOutsideRange": { "type": "boolean" }
+                },
+                "required": ["versionNo"]
               }
             },
             "required": ["id", "occurredAt", "actor", "applicationId", "type"]
@@ -9591,6 +9798,71 @@
         }
       }
     },
+    "/applications/{applicationId}/offer": {
+      "get": {
+        "operationId": "getApplicationOffer",
+        "summary": "Read the offer of an application (VIS-01, OFFER-01..04, D264). The only response with offer salary and terms; never cached and each response with a salary is audited. Admin, Head HR and HR read drafts, the decline comment and warnings; other application readers read the terms of sent versions only and the state `PREPARING` while the latest version is a draft. 403 without the grant; 404 for an application the caller cannot read",
+        "tags": ["Offer"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "applicationId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OfferView" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/applications/{applicationId}/offer/versions": {
       "post": {
         "operationId": "createOfferVersion",
@@ -14644,6 +14916,12 @@
                             "required": ["state", "scheduledAt"],
                             "additionalProperties": false
                           },
+                          "offerState": {
+                            "allOf": [
+                              { "$ref": "#/components/schemas/OfferState" },
+                              { "type": ["object", "null"] }
+                            ]
+                          },
                           "blocked": {
                             "type": "array",
                             "items": {
@@ -14716,6 +14994,7 @@
                           "screeningAt",
                           "interview",
                           "polygraph",
+                          "offerState",
                           "blocked",
                           "actions"
                         ],
@@ -14967,6 +15246,14 @@
                                   "required": ["state", "scheduledAt"],
                                   "additionalProperties": false
                                 },
+                                "offerState": {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/components/schemas/OfferState"
+                                    },
+                                    { "type": ["object", "null"] }
+                                  ]
+                                },
                                 "blocked": {
                                   "type": "array",
                                   "items": {
@@ -15039,6 +15326,7 @@
                                 "screeningAt",
                                 "interview",
                                 "polygraph",
+                                "offerState",
                                 "blocked",
                                 "actions"
                               ],

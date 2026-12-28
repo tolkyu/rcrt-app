@@ -5,6 +5,7 @@ import {
 } from '../candidate-options';
 import { BOARD_COUNT_CAP, BOARD_PAGE_SIZE } from '../application-board-options';
 import { blockedActionSchema } from './candidate-card';
+import { offerStateSchema } from './offer-state';
 import { polygraphStepperSchema } from './polygraph-read';
 import { BOARD_ACTIONS } from '../application-actions';
 import {
@@ -61,6 +62,7 @@ export const boardCardSchema = z.strictObject({
     })
     .nullable(),
   polygraph: polygraphStepperSchema.nullable(),
+  offerState: offerStateSchema.nullable(),
   blocked: z.array(blockedActionSchema),
   actions: z.array(
     z.strictObject({

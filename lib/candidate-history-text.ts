@@ -22,6 +22,17 @@ const HISTORY_FIELDS = [
   'summary',
 ] as const;
 
+const OFFER_TEXT_KEYS = {
+  'offer.drafted': 'offerDrafted',
+  'offer.updated': 'offerUpdated',
+  'offer.letter_prepared': 'offerLetterPrepared',
+  'offer.sent': 'offerSent',
+  'offer.accepted': 'offerAccepted',
+  'offer.declined': 'offerDeclined',
+  'offer.expired': 'offerExpired',
+  'offer.superseded': 'offerSuperseded',
+} as const;
+
 const interviewTime = new Intl.DateTimeFormat('uk-UA', {
   ...DATE_TIME,
   timeZone: 'Europe/Kyiv',
@@ -74,6 +85,22 @@ export function describeHistoryEvent(
 ): string {
   if (!event) return t('history.events.unknown');
   switch (event.type) {
+    case 'offer.drafted':
+    case 'offer.updated':
+    case 'offer.letter_prepared':
+    case 'offer.sent':
+    case 'offer.accepted':
+    case 'offer.declined':
+    case 'offer.expired':
+    case 'offer.superseded': {
+      const text = t(`history.events.${OFFER_TEXT_KEYS[event.type]}`);
+      return event.data?.salaryOutsideRange
+        ? t('history.events.offerWithWarning', {
+            event: text,
+            warning: t('history.events.offerSalaryOutsideRange'),
+          })
+        : text;
+    }
     case 'polygraph.assigned':
       return t('history.events.polygraphAssigned');
     case 'polygraph.scheduled':
