@@ -83,7 +83,6 @@ type Scenario = Parameters<Parameters<typeof scenario>[0]>[0];
 const leadRole = (verticalId = world.verticals.v1): Roles => [
   { role: 'TEAM_LEAD', verticalId },
 ];
-/** Open vacancy of the first vertical with no Team Lead. */
 const free = () => world.v.recruiterInitiated;
 
 const set = (
@@ -120,7 +119,6 @@ const piiOf = async (s: Scenario, id: string) => {
 const auditsOf = (s: Scenario, id: string) =>
   s.tx.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, id));
 
-/** A refused or no-op request leaves the row, the events, their PII rows and the audit trail exactly as they were. */
 async function expectUntouched(
   s: Scenario,
   id: string,
@@ -771,7 +769,6 @@ describe('Team Lead assignment, denied callers [STORY-VAC-03-2, SEC-VC-03]', () 
   it('someone else draft is 404 for a Head Recruiter and for an Admin who is not the author', async () => {
     await scenario(async (s) => {
       const lead = await addUser(s.tx, { roles: leadRole() });
-      // The world's drafts are authored by `world.users.admin`; the scenario actor is a different Admin.
       for (const who of ['admin', 'head'] as const)
         expect(
           await problem(set(await s.as(roles()[who]), open.ownDraft, lead)),

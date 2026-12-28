@@ -156,7 +156,6 @@ async function probation(args: Fixture, vacancyId: string, teamLeadId: string) {
   });
 }
 
-/** Everything a refused operation must leave untouched. */
 async function stored(args: Fixture, userId: string) {
   const [user, roles, sessions, events, audits] = await Promise.all([
     args.ctx.db

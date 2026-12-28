@@ -16,6 +16,11 @@ const afterStepUp = (ctx: AuthContext): AuthContext => {
   return { ...ctx, grants, mfaWithheldGrants: new Map() };
 };
 
+export const needsTeamLeadMfa = (ctx: AuthContext, vacancy: Facts): boolean =>
+  ctx.mfaWithheldGrants.size > 0 &&
+  canSetTeamLead(afterStepUp(ctx), vacancy) &&
+  !canSetTeamLead(ctx, vacancy);
+
 export function needsMfa(ctx: AuthContext, vacancy: Facts): boolean {
   if (ctx.mfaWithheldGrants.size === 0) return false;
   const later = afterStepUp(ctx);
@@ -23,7 +28,7 @@ export function needsMfa(ctx: AuthContext, vacancy: Facts): boolean {
   return (
     (canAssignRecruiters(later, vacancy) &&
       !canAssignRecruiters(ctx, vacancy)) ||
-    (canSetTeamLead(later, vacancy) && !canSetTeamLead(ctx, vacancy)) ||
+    needsTeamLeadMfa(ctx, vacancy) ||
     permittedStatusActions(later, facts).length >
       permittedStatusActions(ctx, facts).length
   );

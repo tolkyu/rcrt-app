@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { can, requirePermission } from '@/server/authz/can';
 import { UnauthenticatedError } from '@/server/http/errors';
 import { mayRequestStatusAction } from '@/server/authz/vacancy-status';
-import { needsMfa } from '@/server/authz/vacancy-mfa';
+import { needsMfa, needsTeamLeadMfa } from '@/server/authz/vacancy-mfa';
 import type { UserId } from '@/server/authz/types';
 import { contextFor, CRYPTO, GAMBLING, OTHER, roleContext } from './fixtures';
 
@@ -115,4 +115,23 @@ describe('needsMfa [D63, STORY-VAC-02-1, VAC-03-1, VAC-03-2]', () => {
       expect(mayRequestStatusAction(aal2, { ...ref }, 'HOLD')).toBe(true);
     });
   });
+});
+
+describe('needsTeamLeadMfa [D63, D286]', () => {
+  it.each(['FILLED', 'CANCELLED'] as const)(
+    'on a %s vacancy it is true only with people on probation and an Admin at aal1',
+    (status) => {
+      const closed = { ...open, status };
+      const probation = { ...closed, hasProbation: true };
+      const admin = contextFor([ADMIN, recruiter], 'aal1');
+      expect(needsTeamLeadMfa(admin, probation)).toBe(true);
+      expect(needsTeamLeadMfa(admin, closed)).toBe(false);
+      expect(
+        needsTeamLeadMfa(contextFor([ADMIN, recruiter], 'aal2'), probation),
+      ).toBe(false);
+      expect(
+        needsTeamLeadMfa(contextFor([ADMIN, head], 'aal1'), probation),
+      ).toBe(false);
+    },
+  );
 });

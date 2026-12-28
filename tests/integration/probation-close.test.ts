@@ -7,7 +7,6 @@ import * as schema from '../../server/db/schema';
 import {
   ConflictError,
   ForbiddenError,
-  InvalidTransitionError,
   NotFoundError,
   ValidationError,
 } from '../../server/http/errors';
@@ -535,10 +534,10 @@ describe('races and replay', () => {
   it('refuses a pass outside PROBATION', async () => {
     await w.db.admin`update app.application set stage = 'OFFER'
       where id = ${w.app.id}`;
-    await expect(pass('lead')).rejects.toBeInstanceOf(ConflictError);
-    await expect(pass('admin')).rejects.not.toBeInstanceOf(
-      InvalidTransitionError,
-    );
+    for (const actor of ['lead', 'admin'] as const)
+      await expect(pass(actor)).rejects.toEqual(
+        new ConflictError('INVALID_TRANSITION'),
+      );
     expect(await row()).toMatchObject({ status: 'ACTIVE' });
   });
 });
