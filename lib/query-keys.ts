@@ -86,6 +86,11 @@ export const queryKeys = {
     id.toLowerCase(),
     'pool',
   ],
+  cloneSuggestions: (id: string): readonly [string, string, string] => [
+    'vacancy',
+    id.toLowerCase(),
+    'clone-suggestions',
+  ],
   vacancyHistory: (id: string): readonly [string, string, string] => [
     'vacancy',
     id.toLowerCase(),
