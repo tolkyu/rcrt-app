@@ -39,7 +39,7 @@ export function contextFor(
   userId: string,
   verticalId: string,
   db = runtimeDb,
-  role: 'RECRUITER' | 'HEAD_RECRUITER' = 'RECRUITER',
+  role: 'RECRUITER' | 'HEAD_RECRUITER' | 'HEAD_HR' = 'RECRUITER',
 ) {
   const ctx: RequestContext = {
     identity: {

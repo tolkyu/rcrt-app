@@ -54,6 +54,7 @@ import { requestHash } from '../security/idempotency';
 import { toApplicationDto } from './shared/application-dto';
 import { consumeCandidateWriteLimit } from './shared/candidate-write';
 import { cancelOpenAttempt } from './shared/polygraph-attempts';
+import { exitOffers } from './shared/offer-exit';
 import { stageAddressees } from './shared/addressees';
 import { releasedPlan } from './shared/pipeline-release';
 import { lockAuthors } from './shared/lock-authors';
@@ -318,6 +319,11 @@ export async function applyTransition<
       stageChanged && locked.stage === 'POLYGRAPH'
         ? await cancelOpenAttempt(tx, ctx, locked, now)
         : null;
+    if (
+      locked.stage === 'OFFER' &&
+      (to === 'REJECTED' || to === 'WITHDRAWN' || to === 'POLYGRAPH')
+    )
+      await exitOffers(tx, ctx, locked, to, now);
     if (stageChanged) {
       const recipients = await stageAddressees(tx, {
         via: definition.via,
