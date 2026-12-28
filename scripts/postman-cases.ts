@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { z } from 'zod';
 import { UNSAFE_METHODS } from '../server/http/route-shared';
+import { PROBATION_VARIABLES } from '../tests/postman/probation-variables';
 import { API_TOKENS, API_USERS } from '../tests/postman/users';
 
 interface PmPair {
@@ -104,6 +105,7 @@ const COOKIE_USERS = new Set(
 const RUNNER_VARIABLES = new Set([
   'origin',
   'baseUrl',
+  ...PROBATION_VARIABLES,
   ...API_TOKENS.map((t) => `token_${t}`),
   ...Object.entries(API_USERS).flatMap(([key, user]) =>
     user.cookie ? [`cookie_${key}`] : [],

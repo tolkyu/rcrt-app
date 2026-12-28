@@ -504,7 +504,9 @@ describe('«Призначте співбесіду» follows the vacancy status
           status,
           vacancyPolicy(status).advance
             ? expected(['SCHEDULE_INTERVIEW', application])
-            : [],
+            : status === 'FILLED'
+              ? expected(['VACANCY_FILLED_CHECK', application])
+              : [],
         ]);
       }
     });

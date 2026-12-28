@@ -23,6 +23,7 @@ import {
   viewportOf,
 } from './screens';
 import { ensureTemplate, removeOfferData } from './support/offer';
+import { mockProbation, probationViewFor } from './support/probation';
 import {
   advance,
   candidateName,
@@ -233,6 +234,59 @@ async function card(
 
 test.describe('Head HR offer captures [OFFER-01..04, SHOT-01..03]', () => {
   test.use({ storageState: sessionFile('head.hr@demo') });
+
+  test('captures first-day confirmation [PROB-01, SHOT-01..03]', async ({
+    page,
+  }, info) => {
+    await seed(info, 'підтвердження першого дня');
+    await freeze(page);
+    const title = messages.applications.probation.actions.confirmFirstDay;
+    await card(
+      page,
+      info,
+      '449',
+      'head-hr',
+      'first-day-confirmation-dialog',
+      'ACCEPTED',
+      t.states.ACCEPTED,
+      async () => {
+        await page
+          .locator('[data-probation-panel]')
+          .getByRole('button', { name: title, exact: true })
+          .click();
+        await expect(page.getByRole('dialog', { name: title })).toBeVisible();
+      },
+    );
+  });
+
+  test('captures the no-show dialog [PROB-01, SHOT-01..03]', async ({
+    page,
+  }, info) => {
+    await seed(info, 'не вийшов на роботу');
+    await freeze(page);
+    await mockProbation(
+      page,
+      seeded!.applicationId,
+      probationViewFor('head-hr', { status: 'AWAITING_FIRST_DAY' }),
+    );
+    const title = messages.applications.probation.actions.noShow;
+    await card(
+      page,
+      info,
+      '450',
+      'head-hr',
+      'first-day-no-show-dialog',
+      'ACCEPTED',
+      t.states.ACCEPTED,
+      async () => {
+        await page
+          .locator('[data-probation-panel]')
+          .getByRole('button', { name: title, exact: true })
+          .click();
+        await expect(page.getByRole('dialog', { name: title })).toBeVisible();
+      },
+    );
+  });
 
   test('captures every card state', async ({ page }, info) => {
     await seed(info, 'офер стани');

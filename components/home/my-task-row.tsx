@@ -16,10 +16,12 @@ import {
   Hourglass,
   MailCheck,
   Phone,
+  RotateCcw,
   Send,
   SendHorizontal,
   UserCheck,
   UserPlus,
+  UserSearch,
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -97,15 +99,19 @@ const DATED_KINDS = [
   'HAND_OVER',
   'TL_SILENT',
   'PROBATION_ENDING',
+  'VACANCY_REOPEN',
+  'VACANCY_FILLED_CHECK',
 ] as const;
 const isDated = (
   kind: TaskItem['kind'],
 ): kind is (typeof DATED_KINDS)[number] =>
   (DATED_KINDS as readonly string[]).includes(kind);
 
-const anchorOf = (kind: TaskItem['kind']) => {
-  if (kind === 'MENTION') return '&tab=comments';
-  return Object.hasOwn(OFFER_ICON, kind) ? '#offer' : '';
+const hrefOf = (item: TaskItem) => {
+  if (item.kind === 'VACANCY_REOPEN') return `/vacancies/${item.vacancyId}`;
+  const card = `/candidates/${item.candidateId}?app=${item.applicationId}`;
+  if (item.kind === 'MENTION') return `${card}&tab=comments`;
+  return Object.hasOwn(OFFER_ICON, item.kind) ? `${card}#offer` : card;
 };
 
 function look(item: TaskItem): { icon: LucideIcon; tint: string } {
@@ -143,6 +149,10 @@ function look(item: TaskItem): { icon: LucideIcon; tint: string } {
     case 'PROBATION_ENDING':
     case 'PROBATION_OVERDUE':
       return { icon: PROBATION_ICON[item.kind], tint: TINT.probation };
+    case 'VACANCY_REOPEN':
+      return { icon: RotateCcw, tint: TINT.probation };
+    case 'VACANCY_FILLED_CHECK':
+      return { icon: UserSearch, tint: TINT.offer };
     case 'POLYGRAPH_ASSIGN':
     case 'POLYGRAPH_SCHEDULE':
     case 'POLYGRAPH_UPLOAD':
@@ -241,7 +251,7 @@ export function MyTaskRow({
   return (
     <li>
       <Link
-        href={`/candidates/${item.candidateId}?app=${item.applicationId}${anchorOf(item.kind)}`}
+        href={hrefOf(item)}
         className="hover:bg-surface-muted focus-visible:outline-ring flex min-h-14 flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-3 transition-colors duration-120 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
       >
         <span

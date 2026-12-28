@@ -18,7 +18,8 @@ import {
   type ProbationDialogProps,
 } from './use-probation-dialog';
 
-type DateError = 'required' | 'onlyEarlier' | 'beforeAcceptance';
+type DateError =
+  'required' | 'onlyEarlier' | 'beforeAcceptance' | 'beforeCreation';
 
 const isIsoDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
 
@@ -49,7 +50,9 @@ export default function CorrectDialog(props: ProbationDialogProps) {
       refuse(
         issue.code === 'DATE_BEFORE_ACCEPTANCE'
           ? 'beforeAcceptance'
-          : 'onlyEarlier',
+          : issue.code === 'DATE_BEFORE_APPLICATION'
+            ? 'beforeCreation'
+            : 'onlyEarlier',
       );
       return true;
     }
@@ -58,11 +61,13 @@ export default function CorrectDialog(props: ProbationDialogProps) {
     comment.require();
     return true;
   });
-  const { probation, acceptedOn } = props.live;
+  const { probation, acceptedOn, createdOn } = props.live;
+  const earliest = acceptedOn ?? createdOn;
   const message = {
     required: form('consentDate'),
     onlyEarlier: t('errors.onlyEarlier'),
     beforeAcceptance: offer('beforeAcceptance'),
+    beforeCreation: t('errors.beforeCreation'),
   };
   const earlier =
     probation !== null && isIsoDate(date) && date < probation.startDate;
@@ -75,7 +80,8 @@ export default function CorrectDialog(props: ProbationDialogProps) {
       onConfirm={() => {
         if (!isIsoDate(date)) return refuse('required');
         if (!earlier) return refuse('onlyEarlier');
-        if (acceptedOn && date < acceptedOn) return refuse('beforeAcceptance');
+        if (date < earliest)
+          return refuse(acceptedOn ? 'beforeAcceptance' : 'beforeCreation');
         if (comment.focusIfInvalid()) return;
         const text = comment.value.trim();
         if (!text) return comment.require();
@@ -97,7 +103,7 @@ export default function CorrectDialog(props: ProbationDialogProps) {
             {...control}
             ref={dateRef}
             type="date"
-            min={acceptedOn ?? undefined}
+            min={earliest}
             max={
               probation ? addCalendarDays(probation.startDate, -1) : undefined
             }

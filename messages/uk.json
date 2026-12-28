@@ -190,7 +190,9 @@
         "OFFER_RENEW": "Нова версія оферу або відмова",
         "PROBATION_FIRST_DAY": "Підтвердіть перший робочий день",
         "PROBATION_ENDING": "Випробування закінчується",
-        "PROBATION_OVERDUE": "Завершіть випробування"
+        "PROBATION_OVERDUE": "Завершіть випробування",
+        "VACANCY_REOPEN": "Відкрити знову?",
+        "VACANCY_FILLED_CHECK": "Вакансію заповнено: перевірте кандидатуру"
       },
       "probationPlanned": "Планований перший день: {date}",
       "probationDaysLeft": "Залишилось {n} дн.",
@@ -206,7 +208,9 @@
         "START_SCREENING": "З {date}",
         "HAND_OVER": "Скринінг {date}",
         "TL_SILENT": "З {date}",
-        "PROBATION_ENDING": "Випробування до {date}"
+        "PROBATION_ENDING": "Випробування до {date}",
+        "VACANCY_REOPEN": "{date}",
+        "VACANCY_FILLED_CHECK": "{date}"
       },
       "decide": {
         "accept": "Прийняти",
@@ -4179,6 +4183,7 @@
         "dateInFuture": "Дата не може бути в майбутньому.",
         "ended": "«Не пройдено» можна внести лише до {date} включно. Зверніться до адміністратора.",
         "onlyEarlier": "Дату можна змінити лише на ранішу.",
+        "beforeCreation": "Дата не може бути раніше за день створення кандидатури.",
         "undoExpired": "Минуло більше 7 днів. Скасувати завершення не можна.",
         "undoInGroup": "Кандидат уже має активну кандидатуру на цю посаду. Скасувати завершення не можна."
       },

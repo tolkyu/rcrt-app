@@ -1,0 +1,1512 @@
+[
+  {
+    "operation": "listRejectionReasons",
+    "name": "the probation flow starts",
+    "as": null,
+    "query": {
+      "audience": "PROBATION_FAIL"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED",
+    "freshRateWindow": true
+  },
+  {
+    "operation": "listRejectionReasons",
+    "name": "Finance has no probation reasons",
+    "as": "finance",
+    "query": {
+      "audience": "PROBATION_FAIL"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listRejectionReasons",
+    "name": "HR may not fail a probation",
+    "as": "hr",
+    "query": {
+      "audience": "PROBATION_FAIL"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "listRejectionReasons",
+    "name": "the Team Lead reads the probation reasons",
+    "as": "tl_vasyl",
+    "query": {
+      "audience": "PROBATION_FAIL"
+    },
+    "status": 200,
+    "script": "prob-reasons"
+  },
+  {
+    "operation": "listRejectionReasons",
+    "name": "Head HR reads the probation reasons",
+    "as": "head_hr",
+    "query": {
+      "audience": "PROBATION_FAIL"
+    },
+    "status": 200,
+    "script": "prob-reasons"
+  },
+  {
+    "operation": "listRejectionReasons",
+    "name": "an unknown audience is refused",
+    "as": "head_hr",
+    "query": {
+      "audience": "NOPE"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "getApplicationProbation",
+    "name": "the Team Lead reads a running probation",
+    "as": "tl_vasyl",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "status": 200,
+    "script": "prob-view-a"
+  },
+  {
+    "operation": "getApplicationProbation",
+    "name": "no token",
+    "as": null,
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "getApplicationProbation",
+    "name": "Finance has no access",
+    "as": "finance",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getApplicationProbation",
+    "name": "a Recruiter of another vertical sees nothing",
+    "as": "recruiter_crypto",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getApplicationProbation",
+    "name": "another Team Lead sees nothing",
+    "as": "tl_taras",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getApplicationProbation",
+    "name": "an unknown application is 404",
+    "as": "admin",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getApplicationProbation",
+    "name": "HR reads without actions",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "status": 200,
+    "script": "prob-view-no-actions"
+  },
+  {
+    "operation": "getApplicationProbation",
+    "name": "Head Recruiter reads without actions",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "status": 200,
+    "script": "prob-view-no-actions"
+  },
+  {
+    "operation": "passProbation",
+    "name": "no token",
+    "as": null,
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-pass-a-anon-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_ver}}}",
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "passProbation",
+    "name": "Finance has no access",
+    "as": "finance",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-pass-a-finance-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_ver}}}",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "passProbation",
+    "name": "HR is forbidden",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-pass-a-hr-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_ver}}}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "passProbation",
+    "name": "Head Recruiter is forbidden",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-pass-a-head_recruiter_gambling-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_ver}}}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "passProbation",
+    "name": "Recruiter is forbidden",
+    "as": "recruiter_gambling",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-pass-a-recruiter_gambling-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_ver}}}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "passProbation",
+    "name": "another Team Lead sees nothing",
+    "as": "tl_taras",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-pass-a-taras-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_ver}}}",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "passProbation",
+    "name": "a stale version is refused",
+    "as": "tl_vasyl",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-pass-a-stale-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": 999}",
+    "status": 409,
+    "code": "STALE_STATE"
+  },
+  {
+    "operation": "passProbation",
+    "name": "the Team Lead passes after day 30",
+    "as": "tl_vasyl",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-pass-a-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_ver}}}",
+    "status": 200,
+    "snapshot": "prob_passed",
+    "script": "prob-written"
+  },
+  {
+    "operation": "passProbation",
+    "name": "the same key replays",
+    "as": "tl_vasyl",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-pass-a-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_prev}}}",
+    "status": 200,
+    "sameAs": "prob_passed"
+  },
+  {
+    "operation": "passProbation",
+    "name": "the same key with another body is refused",
+    "as": "tl_vasyl",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-pass-a-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_prev}}, \"comment\": \"Інший запит\"}",
+    "status": 409,
+    "code": "IDEMPOTENCY_KEY_REUSED"
+  },
+  {
+    "operation": "passProbation",
+    "name": "a closed probation cannot be passed",
+    "as": "tl_vasyl",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-pass-a-again-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_ver}}}",
+    "status": 409,
+    "code": "INVALID_TRANSITION"
+  },
+  {
+    "operation": "undoProbation",
+    "name": "no token",
+    "as": null,
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-undo-a-anon-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_ver}}, \"comment\": \"Перевірка API: скасування\"}",
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "undoProbation",
+    "name": "Finance has no access",
+    "as": "finance",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-undo-a-finance-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_ver}}, \"comment\": \"Перевірка API: скасування\"}",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "undoProbation",
+    "name": "HR is forbidden",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-undo-a-hr-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_ver}}, \"comment\": \"Перевірка API: скасування\"}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "undoProbation",
+    "name": "Head HR is forbidden",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-undo-a-head_hr-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_ver}}, \"comment\": \"Перевірка API: скасування\"}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "undoProbation",
+    "name": "Team Lead is forbidden",
+    "as": "tl_vasyl",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-undo-a-tl_vasyl-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_ver}}, \"comment\": \"Перевірка API: скасування\"}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "undoProbation",
+    "name": "Admin without the second factor is refused",
+    "as": "admin_aal1",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-undo-a-aal1-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_ver}}, \"comment\": \"Перевірка API: скасування\"}",
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "undoProbation",
+    "name": "undo needs a comment",
+    "as": "admin",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-undo-a-nocomment-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_ver}}}",
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "undoProbation",
+    "name": "Admin undoes the pass",
+    "as": "admin",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-undo-a-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_ver}}, \"comment\": \"Перевірка API: скасування\"}",
+    "status": 200,
+    "script": "prob-written"
+  },
+  {
+    "operation": "correctProbation",
+    "name": "no token",
+    "as": null,
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-fix-a-anon-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_ver}}, \"startDate\": \"{{prob_a_earlier}}\", \"comment\": \"Перевірка API: виправлення\"}",
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "correctProbation",
+    "name": "Finance has no access",
+    "as": "finance",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-fix-a-finance-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_ver}}, \"startDate\": \"{{prob_a_earlier}}\", \"comment\": \"Перевірка API: виправлення\"}",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "correctProbation",
+    "name": "HR is forbidden",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-fix-a-hr-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_ver}}, \"startDate\": \"{{prob_a_earlier}}\", \"comment\": \"Перевірка API: виправлення\"}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "correctProbation",
+    "name": "Head HR is forbidden",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-fix-a-head_hr-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_ver}}, \"startDate\": \"{{prob_a_earlier}}\", \"comment\": \"Перевірка API: виправлення\"}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "correctProbation",
+    "name": "Team Lead is forbidden",
+    "as": "tl_vasyl",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-fix-a-tl_vasyl-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_ver}}, \"startDate\": \"{{prob_a_earlier}}\", \"comment\": \"Перевірка API: виправлення\"}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "correctProbation",
+    "name": "a later start date would extend",
+    "as": "admin",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-fix-a-later-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_ver}}, \"startDate\": \"{{prob_a_later}}\", \"comment\": \"Перевірка API: виправлення\"}",
+    "status": 409,
+    "code": "PROBATION_EXTENSION_FORBIDDEN"
+  },
+  {
+    "operation": "correctProbation",
+    "name": "Admin moves the start date earlier",
+    "as": "admin",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-fix-a-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_ver}}, \"startDate\": \"{{prob_a_earlier}}\", \"comment\": \"Перевірка API: виправлення\"}",
+    "status": 200,
+    "script": "prob-written"
+  },
+  {
+    "operation": "correctProbation",
+    "name": "an unchanged start date is refused",
+    "as": "admin",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-fix-a-same-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_ver}}, \"startDate\": \"{{prob_a_earlier}}\", \"comment\": \"Перевірка API: виправлення\"}",
+    "status": 400,
+    "code": "NOTHING_CHANGED",
+    "errors": [
+      {
+        "path": "body.startDate",
+        "code": "NOTHING_CHANGED"
+      }
+    ]
+  },
+  {
+    "operation": "failProbation",
+    "name": "no token",
+    "as": null,
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-fail-a-anon-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_ver}}, \"reasonCode\": \"PROBATION_REQUIREMENTS_NOT_MET\"}",
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "failProbation",
+    "name": "Finance has no access",
+    "as": "finance",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-fail-a-finance-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_ver}}, \"reasonCode\": \"PROBATION_REQUIREMENTS_NOT_MET\"}",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "failProbation",
+    "name": "HR is forbidden",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-fail-a-hr-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_ver}}, \"reasonCode\": \"PROBATION_REQUIREMENTS_NOT_MET\"}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "failProbation",
+    "name": "Head Recruiter is forbidden",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-fail-a-head_recruiter_gambling-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_ver}}, \"reasonCode\": \"PROBATION_REQUIREMENTS_NOT_MET\"}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "failProbation",
+    "name": "Recruiter is forbidden",
+    "as": "recruiter_gambling",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-fail-a-recruiter_gambling-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_ver}}, \"reasonCode\": \"PROBATION_REQUIREMENTS_NOT_MET\"}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "failProbation",
+    "name": "another Team Lead sees nothing",
+    "as": "tl_taras",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-fail-a-taras-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_ver}}, \"reasonCode\": \"PROBATION_REQUIREMENTS_NOT_MET\"}",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "failProbation",
+    "name": "an unknown reason is refused",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-fail-a-reason-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_ver}}, \"reasonCode\": \"NOPE\"}",
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.reasonCode",
+        "code": "unknown_reason"
+      }
+    ]
+  },
+  {
+    "operation": "failProbation",
+    "name": "the reason OTHER needs a comment",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-fail-a-other-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_ver}}, \"reasonCode\": \"OTHER\"}",
+    "status": 400,
+    "code": "COMMENT_REQUIRED",
+    "errors": [
+      {
+        "path": "body.comment",
+        "code": "COMMENT_REQUIRED"
+      }
+    ]
+  },
+  {
+    "operation": "failProbation",
+    "name": "Head HR fails with a reason",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-fail-a-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_ver}}, \"reasonCode\": \"PROBATION_REQUIREMENTS_NOT_MET\", \"comment\": \"Перевірка API\"}",
+    "status": 200,
+    "script": "prob-written"
+  },
+  {
+    "operation": "getApplicationProbation",
+    "name": "Head HR reads the failed probation",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{prob_a_app}}"
+    },
+    "status": 200,
+    "script": "prob-view-failed"
+  },
+  {
+    "operation": "getApplicationProbation",
+    "name": "the Team Lead sees pass without fail after the end",
+    "as": "tl_vasyl",
+    "params": {
+      "applicationId": "{{prob_b_app}}"
+    },
+    "status": 200,
+    "script": "prob-view-b"
+  },
+  {
+    "operation": "failProbation",
+    "name": "the Team Lead cannot fail after the end",
+    "as": "tl_vasyl",
+    "params": {
+      "applicationId": "{{prob_b_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-fail-b-tl-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_b_ver}}, \"reasonCode\": \"PROBATION_REQUIREMENTS_NOT_MET\"}",
+    "status": 409,
+    "code": "PROBATION_ENDED"
+  },
+  {
+    "operation": "failProbation",
+    "name": "Head HR cannot fail after the end",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{prob_b_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-fail-b-head-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_b_ver}}, \"reasonCode\": \"PROBATION_REQUIREMENTS_NOT_MET\"}",
+    "status": 409,
+    "code": "PROBATION_ENDED"
+  },
+  {
+    "operation": "failProbation",
+    "name": "Admin needs a comment after the end",
+    "as": "admin",
+    "params": {
+      "applicationId": "{{prob_b_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-fail-b-nocomment-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_b_ver}}, \"reasonCode\": \"PROBATION_REQUIREMENTS_NOT_MET\"}",
+    "status": 400,
+    "code": "COMMENT_REQUIRED",
+    "errors": [
+      {
+        "path": "body.comment",
+        "code": "COMMENT_REQUIRED"
+      }
+    ]
+  },
+  {
+    "operation": "failProbation",
+    "name": "Admin fails after the end",
+    "as": "admin",
+    "params": {
+      "applicationId": "{{prob_b_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-fail-b-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_b_ver}}, \"reasonCode\": \"PROBATION_REQUIREMENTS_NOT_MET\", \"comment\": \"Перевірка API: після строку\"}",
+    "status": 200,
+    "script": "prob-written"
+  },
+  {
+    "operation": "undoProbation",
+    "name": "Admin undoes the late fail",
+    "as": "admin",
+    "params": {
+      "applicationId": "{{prob_b_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-undo-b-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_b_ver}}, \"comment\": \"Перевірка API: скасування\"}",
+    "status": 200,
+    "script": "prob-written"
+  },
+  {
+    "operation": "passProbation",
+    "name": "the Team Lead passes an overdue probation",
+    "as": "tl_vasyl",
+    "params": {
+      "applicationId": "{{prob_b_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-pass-b-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_b_ver}}}",
+    "status": 200,
+    "script": "prob-written"
+  },
+  {
+    "operation": "getApplicationProbation",
+    "name": "the overdue pass keeps the planned end",
+    "as": "tl_vasyl",
+    "params": {
+      "applicationId": "{{prob_b_app}}"
+    },
+    "status": 200,
+    "script": "prob-view-b-passed"
+  },
+  {
+    "operation": "getApplicationOffer",
+    "name": "HR reads the offer defaults of candidate C",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "status": 200,
+    "script": "prob-offer-defaults"
+  },
+  {
+    "operation": "getOfferTemplate",
+    "name": "Admin reads the template or its absence",
+    "as": "admin",
+    "status": 200,
+    "script": "offer-template-read"
+  },
+  {
+    "operation": "saveOfferTemplate",
+    "name": "the template is present for the letter",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-probation-template-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{offer_tpl_prev}}, \"body\": {{offer_tpl_body}}, \"companyName\": {{offer_tpl_company}}, \"signerTitle\": {{offer_tpl_title}}}",
+    "status": 200
+  },
+  {
+    "operation": "createOfferVersion",
+    "name": "HR drafts the offer",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-offer-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_c_ver}}, \"terms\": {\"amountMinor\": \"150000\", \"currency\": \"USD\", \"grossNet\": \"NET\", \"period\": \"MONTH\", \"startDate\": \"{{prob_today}}\", \"probationDays\": {{prob_days}}}}",
+    "status": 200,
+    "script": "prob-written"
+  },
+  {
+    "operation": "getApplicationOffer",
+    "name": "HR reads the draft id",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "status": 200,
+    "script": "prob-offer-id"
+  },
+  {
+    "operation": "formOfferLetter",
+    "name": "Head HR forms the letter",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-letter-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_c_ver}}, \"offerId\": \"{{prob_offer}}\", \"letterDate\": \"{{prob_today}}\"}",
+    "status": 200,
+    "script": "prob-written"
+  },
+  {
+    "operation": "markOfferSent",
+    "name": "Head HR marks it sent",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-sent-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_c_ver}}, \"offerId\": \"{{prob_offer}}\"}",
+    "status": 200,
+    "script": "prob-written"
+  },
+  {
+    "operation": "acceptOffer",
+    "name": "HR records the acceptance",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-accept-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_c_ver}}, \"offerId\": \"{{prob_offer}}\", \"confirmedStartDate\": \"{{prob_today}}\"}",
+    "status": 200,
+    "script": "prob-written"
+  },
+  {
+    "operation": "getApplicationProbation",
+    "name": "HR sees the planned first day",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "status": 200,
+    "script": "prob-view-c-offer"
+  },
+  {
+    "operation": "recordFirstDayNoShow",
+    "name": "no token",
+    "as": null,
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-miss-anon-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_c_ver}}, \"comment\": \"Перевірка API: не вийшов\"}",
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "recordFirstDayNoShow",
+    "name": "Finance has no access",
+    "as": "finance",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-miss-finance-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_c_ver}}, \"comment\": \"Перевірка API: не вийшов\"}",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "recordFirstDayNoShow",
+    "name": "Team Lead is forbidden",
+    "as": "tl_vasyl",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-miss-tl_vasyl-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_c_ver}}, \"comment\": \"Перевірка API: не вийшов\"}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "recordFirstDayNoShow",
+    "name": "Recruiter is forbidden",
+    "as": "recruiter_gambling",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-miss-recruiter_gambling-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_c_ver}}, \"comment\": \"Перевірка API: не вийшов\"}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "recordFirstDayNoShow",
+    "name": "an unknown application is 404",
+    "as": "hr",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-miss-unknown-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_c_ver}}, \"comment\": \"Перевірка API: не вийшов\"}",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "recordFirstDayNoShow",
+    "name": "a stale version is refused",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-miss-stale-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": 999}",
+    "status": 409,
+    "code": "STALE_STATE"
+  },
+  {
+    "operation": "recordFirstDayNoShow",
+    "name": "Head Recruiter records a no-show",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-miss-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_c_ver}}, \"comment\": \"Перевірка API: не вийшов\"}",
+    "status": 200,
+    "snapshot": "prob_missed",
+    "script": "prob-written"
+  },
+  {
+    "operation": "recordFirstDayNoShow",
+    "name": "the same key replays",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-miss-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_c_prev}}, \"comment\": \"Перевірка API: не вийшов\"}",
+    "status": 200,
+    "sameAs": "prob_missed"
+  },
+  {
+    "operation": "getApplicationProbation",
+    "name": "the no-show keeps its reason",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "status": 200,
+    "script": "prob-view-c-missed"
+  },
+  {
+    "operation": "confirmFirstDay",
+    "name": "a rejected application has no first day",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-day-rejected-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_c_ver}}, \"startDate\": \"{{prob_today}}\"}",
+    "status": 409,
+    "code": "INVALID_TRANSITION"
+  },
+  {
+    "operation": "undoApplicationClose",
+    "name": "Head Recruiter undoes the no-show",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-miss-undo-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_c_ver}}}",
+    "status": 200,
+    "script": "prob-written"
+  },
+  {
+    "operation": "confirmFirstDay",
+    "name": "no token",
+    "as": null,
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-day-anon-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_c_ver}}, \"startDate\": \"{{prob_today}}\"}",
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "confirmFirstDay",
+    "name": "Finance has no access",
+    "as": "finance",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-day-finance-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_c_ver}}, \"startDate\": \"{{prob_today}}\"}",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "confirmFirstDay",
+    "name": "Team Lead is forbidden",
+    "as": "tl_vasyl",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-day-tl_vasyl-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_c_ver}}, \"startDate\": \"{{prob_today}}\"}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "confirmFirstDay",
+    "name": "Head Recruiter is forbidden",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-day-head_recruiter_gambling-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_c_ver}}, \"startDate\": \"{{prob_today}}\"}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "confirmFirstDay",
+    "name": "Recruiter is forbidden",
+    "as": "recruiter_gambling",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-day-recruiter_gambling-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_c_ver}}, \"startDate\": \"{{prob_today}}\"}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "confirmFirstDay",
+    "name": "an unknown application is 404",
+    "as": "hr",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-day-unknown-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_c_ver}}, \"startDate\": \"{{prob_today}}\"}",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "confirmFirstDay",
+    "name": "a first day in the future is refused",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-day-future-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_c_ver}}, \"startDate\": \"{{prob_future}}\"}",
+    "status": 400,
+    "code": "DATE_IN_FUTURE",
+    "errors": [
+      {
+        "path": "body.startDate",
+        "code": "DATE_IN_FUTURE"
+      }
+    ]
+  },
+  {
+    "operation": "confirmFirstDay",
+    "name": "a first day before the acceptance is refused",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-day-before-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_c_ver}}, \"startDate\": \"{{prob_past}}\"}",
+    "status": 400,
+    "code": "DATE_BEFORE_ACCEPTANCE",
+    "errors": [
+      {
+        "path": "body.startDate",
+        "code": "DATE_BEFORE_ACCEPTANCE"
+      }
+    ]
+  },
+  {
+    "operation": "confirmFirstDay",
+    "name": "a stale version is refused",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-day-stale-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": 999, \"startDate\": \"{{prob_today}}\"}",
+    "status": 409,
+    "code": "STALE_STATE"
+  },
+  {
+    "operation": "confirmFirstDay",
+    "name": "HR confirms the first day",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-day-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_c_ver}}, \"startDate\": \"{{prob_today}}\"}",
+    "status": 200,
+    "snapshot": "prob_started",
+    "script": "prob-written"
+  },
+  {
+    "operation": "confirmFirstDay",
+    "name": "the same key replays",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-day-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_c_prev}}, \"startDate\": \"{{prob_today}}\"}",
+    "status": 200,
+    "sameAs": "prob_started"
+  },
+  {
+    "operation": "confirmFirstDay",
+    "name": "the same key with another body is refused",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-day-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_c_prev}}, \"startDate\": \"{{prob_past}}\"}",
+    "status": 409,
+    "code": "IDEMPOTENCY_KEY_REUSED"
+  },
+  {
+    "operation": "confirmFirstDay",
+    "name": "the first day is confirmed once",
+    "as": "hr",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-day-again-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_c_ver}}, \"startDate\": \"{{prob_today}}\"}",
+    "status": 409,
+    "code": "INVALID_TRANSITION"
+  },
+  {
+    "operation": "getVacancy",
+    "name": "the last place filled the vacancy",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "vacancyId": "{{prob_vac_2}}"
+    },
+    "status": 200,
+    "script": "prob-vacancy-filled"
+  },
+  {
+    "operation": "changeVacancyStatus",
+    "name": "a Recruiter may not reopen it",
+    "as": "recruiter_gambling",
+    "params": {
+      "vacancyId": "{{prob_vac_2}}"
+    },
+    "body": "{\"action\": \"REOPEN\", \"expectedVersion\": {{prob_vac_2_ver}}}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "changeVacancyStatus",
+    "name": "a filled vacancy with no free place stays closed",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "vacancyId": "{{prob_vac_2}}"
+    },
+    "body": "{\"action\": \"REOPEN\", \"expectedVersion\": {{prob_vac_2_ver}}}",
+    "status": 409,
+    "code": "VACANCY_PLACES_TAKEN"
+  },
+  {
+    "operation": "passProbation",
+    "name": "the Team Lead cannot pass before day 31",
+    "as": "tl_vasyl",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-pass-c-tl-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_c_ver}}, \"comment\": \"Перевірка API: достроково\"}",
+    "status": 409,
+    "code": "PROBATION_MIN_30_DAYS"
+  },
+  {
+    "operation": "passProbation",
+    "name": "an early pass needs a comment",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-pass-c-nocomment-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_c_ver}}}",
+    "status": 400,
+    "code": "COMMENT_REQUIRED",
+    "errors": [
+      {
+        "path": "body.comment",
+        "code": "COMMENT_REQUIRED"
+      }
+    ]
+  },
+  {
+    "operation": "passProbation",
+    "name": "Head HR passes early with a comment",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-pass-c-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_c_ver}}, \"comment\": \"Перевірка API: достроково\"}",
+    "status": 200,
+    "script": "prob-written"
+  },
+  {
+    "operation": "getApplicationProbation",
+    "name": "the early pass is recorded",
+    "as": "head_hr",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "status": 200,
+    "script": "prob-view-c-passed"
+  },
+  {
+    "operation": "undoProbation",
+    "name": "Admin undoes the early pass",
+    "as": "admin",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-undo-c-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_c_ver}}, \"comment\": \"Перевірка API: скасування\"}",
+    "status": 200,
+    "script": "prob-written"
+  },
+  {
+    "operation": "correctProbation",
+    "name": "a start before the acceptance is refused",
+    "as": "admin",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-fix-c-before-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_c_ver}}, \"startDate\": \"{{prob_past}}\", \"comment\": \"Перевірка API\"}",
+    "status": 400,
+    "code": "DATE_BEFORE_ACCEPTANCE",
+    "errors": [
+      {
+        "path": "body.startDate",
+        "code": "DATE_BEFORE_ACCEPTANCE"
+      }
+    ]
+  },
+  {
+    "operation": "failProbation",
+    "name": "the Team Lead fails on the first day",
+    "as": "tl_vasyl",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-fail-c-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_c_ver}}, \"reasonCode\": \"LEFT_VOLUNTARILY\", \"comment\": \"Перевірка API\"}",
+    "status": 200,
+    "script": "prob-written"
+  },
+  {
+    "operation": "getVacancy",
+    "name": "the filled vacancy keeps its status after a fail",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "vacancyId": "{{prob_vac_2}}"
+    },
+    "status": 200,
+    "script": "prob-vacancy-filled"
+  },
+  {
+    "operation": "changeVacancyStatus",
+    "name": "Head Recruiter reopens once the place is free",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "vacancyId": "{{prob_vac_2}}"
+    },
+    "body": "{\"action\": \"REOPEN\", \"expectedVersion\": {{prob_vac_2_ver}}}",
+    "status": 200
+  },
+  {
+    "operation": "getCandidate",
+    "name": "candidate A has no open application",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "candidateId": "{{prob_a_cand}}"
+    },
+    "status": 200,
+    "script": "prob-card-a"
+  },
+  {
+    "operation": "deleteCandidate",
+    "name": "Admin removes candidate A",
+    "as": "admin",
+    "params": {
+      "candidateId": "{{prob_a_cand}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-delete-a-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_a_card}}, \"reason\": \"Тестовий запис\"}",
+    "status": 200
+  },
+  {
+    "operation": "getCandidate",
+    "name": "candidate B has no open application",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "candidateId": "{{prob_b_cand}}"
+    },
+    "status": 200,
+    "script": "prob-card-b"
+  },
+  {
+    "operation": "deleteCandidate",
+    "name": "Admin removes candidate B",
+    "as": "admin",
+    "params": {
+      "candidateId": "{{prob_b_cand}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-delete-b-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_b_card}}, \"reason\": \"Тестовий запис\"}",
+    "status": 200
+  },
+  {
+    "operation": "getCandidate",
+    "name": "candidate C has no open application",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "candidateId": "{{prob_c_cand}}"
+    },
+    "status": 200,
+    "script": "prob-card-c"
+  },
+  {
+    "operation": "deleteCandidate",
+    "name": "Admin removes candidate C",
+    "as": "admin",
+    "params": {
+      "candidateId": "{{prob_c_cand}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-probation-delete-c-{{prob_run}}"
+    },
+    "body": "{\"expectedVersion\": {{prob_c_card}}, \"reason\": \"Тестовий запис\"}",
+    "status": 200
+  },
+  {
+    "operation": "getVacancy",
+    "name": "fixture vacancy 1 before cleanup",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "vacancyId": "{{prob_vac_1}}"
+    },
+    "status": 200,
+    "script": "prob-vacancy-1"
+  },
+  {
+    "operation": "changeVacancyStatus",
+    "name": "Admin cancels fixture vacancy 1",
+    "as": "admin",
+    "params": {
+      "vacancyId": "{{prob_vac_1}}"
+    },
+    "body": "{\"action\": \"CANCEL\", \"reason\": \"Тест API {{prob_run}}\", \"expectedVersion\": {{prob_vac_1_ver}}}",
+    "status": 200
+  },
+  {
+    "operation": "getVacancy",
+    "name": "fixture vacancy 2 before cleanup",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "vacancyId": "{{prob_vac_2}}"
+    },
+    "status": 200,
+    "script": "prob-vacancy-2"
+  },
+  {
+    "operation": "changeVacancyStatus",
+    "name": "Admin cancels fixture vacancy 2",
+    "as": "admin",
+    "params": {
+      "vacancyId": "{{prob_vac_2}}"
+    },
+    "body": "{\"action\": \"CANCEL\", \"reason\": \"Тест API {{prob_run}}\", \"expectedVersion\": {{prob_vac_2_ver}}}",
+    "status": 200
+  },
+  {
+    "operation": "getApplicationProbation",
+    "name": "a deleted candidate has no probation",
+    "as": "admin",
+    "params": {
+      "applicationId": "{{prob_c_app}}"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  }
+]

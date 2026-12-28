@@ -24,6 +24,13 @@ import {
   VACANCY,
   type Seeded,
 } from './support/pipeline';
+import { ensureTemplate } from './support/offer';
+import {
+  acceptOffer,
+  cleanupProbation,
+  reopenFilledVacancy,
+  retireTemplate,
+} from './support/probation';
 import { REALTIME_SESSION_PATH } from './support/realtime';
 import { freezeGalleryClock } from './support/vacancy-gallery';
 
@@ -1029,6 +1036,60 @@ test.describe('Head Recruiter board at the offer [PIPE-06, D241]', () => {
       );
       await page.keyboard.press('Escape');
     });
+  });
+});
+
+test.describe('Head HR board first day [PROB-01]', () => {
+  test.use({ storageState: sessionFile('head.hr@demo') });
+
+  let template: string | null = null;
+  let confirmed: Seeded | null = null;
+  test.afterEach(async () => {
+    await cleanupProbation(confirmed);
+    await reopenFilledVacancy();
+    await retireTemplate(template);
+    confirmed = null;
+    template = null;
+  });
+
+  test('confirms the first day from the board move', async ({ page }, info) => {
+    template = await ensureTemplate();
+    const item = await seed(info, 'перший день з дошки');
+    confirmed = item;
+    await advance(RECRUITER, item.applicationId, 'SUBMITTED_TO_TL');
+    await placeLate(item.applicationId, 'OFFER');
+    await acceptOffer(item.applicationId);
+    await openHydrated(page, `${BOARD}&stage=OFFER`);
+    await expect(columnOf(page, 'OFFER').first()).toBeAttached();
+    await reveal(page, item);
+    const title = messages.applications.probation.actions.confirmFirstDay;
+
+    if (viewportOf(info) === 'mobile')
+      await chooseMenu(page, item, stages.PROBATION);
+    else {
+      await linkOf(page, item).focus();
+      await expect(linkOf(page, item)).toHaveAttribute(
+        'aria-roledescription',
+        /.+/,
+      );
+      const live = page.locator('[id^="DndLiveRegion"]');
+      await page.keyboard.press('Space');
+      await expect(live).toContainText(item.name);
+      await expect(async () => {
+        if (!(await live.textContent())?.includes(title))
+          await page.keyboard.press('ArrowRight');
+        await expect(live).toContainText(title, { timeout: 1_000 });
+      }).toPass();
+      await page.keyboard.press('Space');
+    }
+    const dialog = page.getByRole('dialog', { name: title, exact: true });
+    await dialog.getByRole('button', { name: title, exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(
+      columnOf(page, 'PROBATION').locator(
+        `[data-board-card="${item.applicationId}"]`,
+      ),
+    ).toHaveCount(1);
   });
 });
 

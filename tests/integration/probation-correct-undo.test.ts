@@ -248,6 +248,25 @@ describe('correction [PROB-05, D282]', () => {
     });
   });
 
+  it('refuses a date before the application was created, without an offer', async () => {
+    await w.db.admin.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`delete from app.offer where application_id = ${w.app.id}`;
+      await tx`update app.application set created_at = '2026-11-09T22:00:00Z'
+        where id = ${w.app.id}`;
+    });
+    await expect(
+      getApplicationProbation(w.as('admin', CLOSED), w.app.id),
+    ).resolves.toMatchObject({ acceptedOn: null, createdOn: '2026-11-10' });
+    await unchanged(() => correct('admin', '2026-11-09'), {
+      code: 'DATE_BEFORE_APPLICATION',
+      errors: [{ path: 'body.startDate', code: 'DATE_BEFORE_APPLICATION' }],
+    });
+    await expect(correct('admin', '2026-11-10')).resolves.toMatchObject({
+      stage: 'PROBATION',
+    });
+  });
+
   it('refuses a later date, and the guard refuses it below the service', async () => {
     await unchanged(() => correct('admin', '2026-12-03'), {
       code: 'PROBATION_EXTENSION_FORBIDDEN',
@@ -472,10 +491,10 @@ describe('undo [PROB-05, D283]', () => {
 
   it('leaves the vacancy status after an undo of a pass', async () => {
     await close('pass');
+    await w.setVacancy('OPEN');
     await setHeadcountToTaken(0);
-    const before = await vacancyStatus();
     await undo('admin');
-    expect(await vacancyStatus()).toEqual(before);
+    expect(await vacancyStatus()).toEqual({ status: 'OPEN', closed: false });
   });
 
   it.each([

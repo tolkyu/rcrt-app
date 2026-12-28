@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   screen,
@@ -24,6 +25,8 @@ const errors = messages.applications.pipeline.error;
 const required = messages.applications.offer.errors.commentRequired;
 const tooEarly = messages.applications.offer.errors.beforeAcceptance;
 const noDate = messages.candidates.form.errors.consentDate;
+const beforeCreation =
+  'Дата не може бути раніше за день створення кандидатури.';
 const correct = copy.actions.correct;
 const undo = copy.actions.undo;
 
@@ -115,6 +118,21 @@ describe('correction dialog [PROB-05, D282]', () => {
     expect(card.sent).toEqual([]);
   });
 
+  it('limits a record without an offer to the creation day', async () => {
+    const card = await open(correct, {
+      data: { ...active, acceptedOn: null, createdOn: '2026-10-20' },
+    });
+    expect(dateOf(card.dialog).min).toBe('2026-10-20');
+    pick(card.dialog, '2026-10-19');
+    write(card.dialog, 'Пояснення');
+    press(card.dialog, correct);
+    expect(within(card.dialog).getByText(beforeCreation)).toBeTruthy();
+    expect(card.sent).toEqual([]);
+    pick(card.dialog, '2026-10-20');
+    press(card.dialog, correct);
+    await waitFor(() => expect(card.sent).toHaveLength(1));
+  });
+
   it('requires the comment', async () => {
     const card = await open(correct);
     pick(card.dialog, '2026-10-25');
@@ -128,6 +146,7 @@ describe('correction dialog [PROB-05, D282]', () => {
     [409, 'PROBATION_EXTENSION_FORBIDDEN', null, copy.errors.onlyEarlier],
     [400, 'NOTHING_CHANGED', 'body.startDate', copy.errors.onlyEarlier],
     [400, 'DATE_BEFORE_ACCEPTANCE', 'body.startDate', tooEarly],
+    [400, 'DATE_BEFORE_APPLICATION', 'body.startDate', beforeCreation],
     [400, 'COMMENT_REQUIRED', 'body.comment', required],
   ])('maps %i %s to its field', async (status, code, path, text) => {
     const card = await open(correct, {
@@ -282,6 +301,7 @@ describe.each([correct, undo])('%s: shared refusals', (name) => {
       ).toBe('true'),
     );
     press(card.dialog, name);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
     expect(card.sent).toHaveLength(1);
     expect(within(card.dialog).getByRole('alert').textContent).toBe(
       errors.stale,

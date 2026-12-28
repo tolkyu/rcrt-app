@@ -14,6 +14,10 @@ export const probationViewSchema = z
       description:
         'Kyiv day the offer was accepted: the earliest start date of a correction.',
     }),
+    createdOn: z.iso.date().meta({
+      description:
+        'Kyiv day the application was created: the earliest start date of a correction without an accepted offer.',
+    }),
     plannedDays: z.number().int().positive().nullable().meta({
       description: 'Probation length of the accepted offer.',
     }),

@@ -49,6 +49,8 @@ describe('toTaskItem [UI-01]', () => {
     [{ kind: 'CHOOSE_NEXT_TL' }, { kind: 'CHOOSE_NEXT_TL' }],
     [{ kind: 'MENTION' }, { kind: 'MENTION' }],
     [{ kind: 'PROBATION_FIRST_DAY' }, { kind: 'PROBATION_FIRST_DAY' }],
+    [{ kind: 'VACANCY_REOPEN' }, { kind: 'VACANCY_REOPEN' }],
+    [{ kind: 'VACANCY_FILLED_CHECK' }, { kind: 'VACANCY_FILLED_CHECK' }],
     [
       { kind: 'PROBATION_OVERDUE', overdue: true },
       { kind: 'PROBATION_OVERDUE', overdue: true },

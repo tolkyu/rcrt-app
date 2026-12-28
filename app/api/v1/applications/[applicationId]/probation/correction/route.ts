@@ -16,7 +16,7 @@ export const POST = defineRoute(
     requireGrant: 'probation.correct',
     idempotent: true,
     summary:
-      'Move the start date of a running probation earlier (PROB-05, D282). Admin with two-factor only (401 `MFA_REQUIRED` at aal1); the planned end moves with it, the term and the stage do not change; works at every vacancy status. 409 `PROBATION_EXTENSION_FORBIDDEN` for a later date; 400 `NOTHING_CHANGED`, `DATE_BEFORE_ACCEPTANCE` on `body.startDate`, `COMMENT_REQUIRED` on `body.comment`; 403 for every other role; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION` (not on probation), `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`',
+      'Move the start date of a running probation earlier (PROB-05, D282). Admin with two-factor only (401 `MFA_REQUIRED` at aal1); the planned end moves with it, the term and the stage do not change; works at every vacancy status. 409 `PROBATION_EXTENSION_FORBIDDEN` for a later date; 400 `NOTHING_CHANGED`, `DATE_BEFORE_ACCEPTANCE` (with an accepted offer) or `DATE_BEFORE_APPLICATION` (without one) on `body.startDate`, `COMMENT_REQUIRED` on `body.comment`; 403 for every other role; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION` (not on probation), `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`',
     tags: ['Probation'],
     params: applicationIdParamsSchema,
     body: correctProbationSchema,

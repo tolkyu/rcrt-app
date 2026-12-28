@@ -18,6 +18,7 @@ export type ProbationConflictCode = (typeof PROBATION_CONFLICT_CODES)[number];
 export const PROBATION_FIELD_CODES = {
   DATE_IN_FUTURE: 'body.startDate',
   DATE_BEFORE_ACCEPTANCE: 'body.startDate',
+  DATE_BEFORE_APPLICATION: 'body.startDate',
   NOTHING_CHANGED: 'body.startDate',
   COMMENT_REQUIRED: 'body.comment',
 } as const;

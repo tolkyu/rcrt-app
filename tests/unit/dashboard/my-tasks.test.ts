@@ -293,6 +293,37 @@ describe('My tasks block [STORY-UI-01-3, D196]', () => {
       expect(row.querySelector('.max-md\\:basis-full')).not.toBeNull();
   });
 
+  it.each([1440, 390])(
+    'links the filled vacancy rows to their cards at %ipx [VAC-02, D285]',
+    async (width) => {
+      window.innerWidth = width;
+      serve([
+        { ...base(1), kind: 'VACANCY_REOPEN' },
+        { ...base(2), kind: 'VACANCY_FILLED_CHECK' },
+      ]);
+      show();
+      const rows = within(await screen.findByRole('list')).getAllByRole(
+        'listitem',
+      );
+      expect(rows.map((row) => row.textContent)).toEqual([
+        expect.stringContaining(t.kind.VACANCY_REOPEN),
+        expect.stringContaining(t.kind.VACANCY_FILLED_CHECK),
+      ]);
+      expect(
+        rows.map((row) => within(row).getByRole('link').getAttribute('href')),
+      ).toEqual([
+        `/vacancies/${base(1).vacancyId}`,
+        `/candidates/${base(2).candidateId}?app=${base(2).applicationId}`,
+      ]);
+      for (const row of rows) {
+        expect(row.textContent).toContain('13.11.2026');
+        expect(row.textContent).not.toContain(t.overdue);
+        expect(within(row).queryByRole('button')).toBeNull();
+        expect(row.querySelector('.max-md\\:basis-full')).not.toBeNull();
+      }
+    },
+  );
+
   it('names the after-failure task [UI-01, D252]', async () => {
     serve([{ ...base(1), kind: 'POLYGRAPH_AFTER_FAIL' }]);
     show();

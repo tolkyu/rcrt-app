@@ -695,6 +695,11 @@
             "format": "date",
             "description": "Kyiv day the offer was accepted: the earliest start date of a correction."
           },
+          "createdOn": {
+            "type": "string",
+            "format": "date",
+            "description": "Kyiv day the application was created: the earliest start date of a correction without an accepted offer."
+          },
           "plannedDays": {
             "type": ["integer", "null"],
             "exclusiveMinimum": 0,
@@ -770,6 +775,7 @@
           "applicationVersion",
           "plannedFirstDay",
           "acceptedOn",
+          "createdOn",
           "plannedDays",
           "probation",
           "reason",
@@ -5459,6 +5465,54 @@
               "source": { "type": "string", "enum": ["SYSTEM"] },
               "at": { "type": "string", "format": "date-time" },
               "kind": { "type": "string", "enum": ["OFFER_RENEW"] }
+            },
+            "required": [
+              "applicationId",
+              "candidateId",
+              "candidateName",
+              "vacancyId",
+              "vacancyTitle",
+              "source",
+              "at",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "applicationId": { "type": "string", "format": "uuid" },
+              "candidateId": { "type": "string", "format": "uuid" },
+              "candidateName": { "type": ["string", "null"] },
+              "vacancyId": { "type": "string", "format": "uuid" },
+              "vacancyTitle": { "type": "string" },
+              "source": { "type": "string", "enum": ["SYSTEM"] },
+              "at": { "type": "string", "format": "date-time" },
+              "kind": { "type": "string", "enum": ["VACANCY_REOPEN"] }
+            },
+            "required": [
+              "applicationId",
+              "candidateId",
+              "candidateName",
+              "vacancyId",
+              "vacancyTitle",
+              "source",
+              "at",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "applicationId": { "type": "string", "format": "uuid" },
+              "candidateId": { "type": "string", "format": "uuid" },
+              "candidateName": { "type": ["string", "null"] },
+              "vacancyId": { "type": "string", "format": "uuid" },
+              "vacancyTitle": { "type": "string" },
+              "source": { "type": "string", "enum": ["SYSTEM"] },
+              "at": { "type": "string", "format": "date-time" },
+              "kind": { "type": "string", "enum": ["VACANCY_FILLED_CHECK"] }
             },
             "required": [
               "applicationId",
@@ -13937,7 +13991,7 @@
     "/applications/{applicationId}/probation/correction": {
       "post": {
         "operationId": "correctProbation",
-        "summary": "Move the start date of a running probation earlier (PROB-05, D282). Admin with two-factor only (401 `MFA_REQUIRED` at aal1); the planned end moves with it, the term and the stage do not change; works at every vacancy status. 409 `PROBATION_EXTENSION_FORBIDDEN` for a later date; 400 `NOTHING_CHANGED`, `DATE_BEFORE_ACCEPTANCE` on `body.startDate`, `COMMENT_REQUIRED` on `body.comment`; 403 for every other role; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION` (not on probation), `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
+        "summary": "Move the start date of a running probation earlier (PROB-05, D282). Admin with two-factor only (401 `MFA_REQUIRED` at aal1); the planned end moves with it, the term and the stage do not change; works at every vacancy status. 409 `PROBATION_EXTENSION_FORBIDDEN` for a later date; 400 `NOTHING_CHANGED`, `DATE_BEFORE_ACCEPTANCE` (with an accepted offer) or `DATE_BEFORE_APPLICATION` (without one) on `body.startDate`, `COMMENT_REQUIRED` on `body.comment`; 403 for every other role; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION` (not on probation), `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
         "tags": ["Probation"],
         "parameters": [
           {

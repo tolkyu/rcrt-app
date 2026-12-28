@@ -1,37 +1,62 @@
 # PROGRESS
 
+## 2026-12-28 — Closing: probation (3.6) [PROB-01..07, SHOT-01..03, D282-D295]
+
+| Part      | In the product                                                                                                     |
+| --------- | ------------------------------------------------------------------------------------------------------------------ |
+| First day | «Перший робочий день відбувся» and «Не вийшов на роботу», also by board move «Офер» → «Випробування»               |
+| Running   | Day and days left on the card, board, list and vacancy rows; overdue text on the stage bar                         |
+| Result    | «Підтвердити проходження», «Завершити достроково», «Завершити з винятком», «Не пройдено» with a reason             |
+| Change    | Admin: earlier start date and undo, comment required; lower limit without an offer is the creation day (D295)      |
+| Around    | «Мої задачі» (first day, ending, overdue, «Відкрити знову?», «Перевірте кандидатуру»), history, vacancy fill guard |
+
+Demo. Run `db:seed`, `db:seed:auth`, `db:seed:vacancies`, `db:seed:candidates`, `db:seed:offer`; log in through the dev login. Dates count from the first run of the seed: «Ярослав Кушнір» ends about a week after it, «Мирослава Савчук» ended five days before it. Do the rows in this order.
+
+| #   | Login                      | Clicks                                                                                                          |
+| --- | -------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| 1   | `hr@demo`                  | «Головна» → «Мої задачі»: «Вероніка Гайдук» → «Перший робочий день відбувся», confirm the date                  |
+| 2   | `vasyl.tl@demo`            | On the phone: «Головна» → «Мої задачі»: «Випробування закінчується» (Кушнір), «Завершіть випробування» (Савчук) |
+| 3   | `recruiter2.gambling@demo` | «Кандидати» → «Канбан»: the days left on the card of «Ярослав Кушнір»                                           |
+| 4   | `vasyl.tl@demo`            | «Мирослава Савчук» → «Підтвердити проходження»                                                                  |
+| 5   | `head.hr@demo`             | «Ярослав Кушнір» → «Не пройдено», pick a reason                                                                 |
+| 6   | `admin@demo`               | «Ярослав Кушнір» → «Скасувати завершення», enter a comment; «Історія» shows both records                        |
+
+Deployment:
+
+- Before the migration, count `OPEN` vacancies with all places taken (expected 0).
+- Apply migration `0049`.
+
+Checked on an isolated local stack: probation Newman cases (115 requests, 590 assertions), probation E2E and captures 449-469 on desktop and phone, card spec. Integration suites and bundle budgets are left to GitHub CI.
+
+Known limits and gaps:
+
+- E2E does not cover: «Завершити з винятком» submit, late confirmation submit, a shorter length, vacancy fill and reopen, Team Lead takeover, history rows.
+- The board lets the user drag to «Випробування» when the vacancy is on hold or cancelled, then shows the general refusal text.
+- The demo people start on the day they accepted the offer, so «Виправити дату початку» is not offered to them.
+
 ## 2026-12-28 — Wave 3 CI contract follow-up [PROB-01, PROB-06]
 
 - Offer acceptance on the confirmed first day now expects the HR and Head HR task `PROBATION_FIRST_DAY` instead of an empty task list.
 - Checked: 117 offer-outcome and probation-task integration cases, 38 task unit cases, TypeScript, focused ESLint and formatting.
-- Pending: the Head HR task query still needs a stable plan within the unchanged 40 ms budget; the direct-join candidate and an inconclusive temporary index experiment were not retained.
-
-## 2026-12-28 — Probation S15b: correction and undo UI validation [PROB-05, PIPE-06, D282, D283, D291]
-
-- Existing implementation `f4b16a3b`: Admin correction and undo dialogs, required comments, earlier-date preview, approved refusal texts, secondary buttons and lazy dialog loading.
-- Added four stale-dialog regressions: correction and undo retry with a fresh version and a new idempotency key; both refuse another submit after the action disappears. Updated the board probation fixture for the acceptance date in the shared DTO.
-- Validation: probation UI regression files 125 PASS before the additions; final correction/undo 40 PASS, board first-day 2 PASS; focused ESLint, route type generation and TypeScript PASS.
-- Independent code and security review identified the missing Team Lead eligibility check in wave 3. S15b adds the check for inactive Team Leads and those who lost the role, with a stale-state guard for concurrent replacement.
-- Browser checks, screenshots, integration tests and route bundle measurement remain pending.
+- The Head HR task query is within the unchanged 40 ms budget: the vertical is compared on the joined candidate row (PR 173).
 
 ## 2026-12-28 — Probation (3.6), wave 3: screens, tasks, history [PROB-01..07, D282-D293]
 
 - Built: card block «Випробування», dialogs for the first day, «Не вийшов на роботу», «Пройдено», «Не пройдено», board move «Офер» → «Випробування», progress on the board and in the list, probation tasks, records in both histories, vacancy fill and reopen guard, API for the date correction and the undo.
-- Gap: tasks «Відкрити знову?» and «Перевірте кандидатуру» come with S12; Newman, E2E and captures with S16.
-- Gap: the board lets the user drag to «Випробування» when the vacancy is on hold or cancelled, then shows the general refusal text.
+- Closed later: tasks «Відкрити знову?» and «Перевірте кандидатуру» (S12); Newman, E2E and captures (S16).
 
 ## 2026-12-28 — Probation (3.6), wave 2: server actions [PROB-01..05, D282-D293]
 
 - Built: confirm the first day, «Не вийшов на роботу», «Пройдено», «Не пройдено» (API), `GET probation`, progress in the card, list, board and vacancy rows from the probation record, Team Lead takeover of people on probation, audit labels.
 - Offer «Прийнято»: the start date is not before today and not before the letter date.
 - Undo of a rejection at «Офер» gives the current Team Lead of the vacancy. If the vacancy has none, only Admin or Head HR can close the probation until one is set.
-- Gap: no buttons for the new actions yet (S8 to S10); Newman and E2E for them come with S16.
+- Closed later: buttons (S8 to S10); Newman and E2E (S16).
 
 ## 2026-12-28 — Probation (3.6), wave 1: base without screens [PROB-01..09, D282-D289]
 
 - Built: table `probation` with a guard against a later end date (migration 0049), backfill, three reasons for «Не пройдено» and «Не вийшов на роботу», day and permission rules, typed events, three Admin-only codes. Design: ADR-030.
 - Nothing is visible to users yet: routes and screens come with waves 2 to 6 (ADR-030 §12).
-- Gap: undo of a fail must refuse a vacancy without a Team Lead (`VACANCY_HAS_NO_TEAM_LEAD`), slice S15.
+- Closed later: undo refuses a vacancy without an active Team Lead (S15b).
 - Deploy: migration 0049; before it, count `OPEN` vacancies with all places taken (expected 0).
 
 ## 2026-12-28 — Date and author on the stage bar [HIST-02, D281]

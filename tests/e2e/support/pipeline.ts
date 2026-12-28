@@ -219,6 +219,12 @@ const REACHED: Record<Late, number> = {
   OFFER: 6,
 };
 
+const ENTERED_FROM: Record<Late, Late | 'SUBMITTED_TO_TL'> = {
+  TL_INTERVIEW: 'SUBMITTED_TO_TL',
+  POLYGRAPH: 'TL_INTERVIEW',
+  OFFER: 'POLYGRAPH',
+};
+
 export async function placeLate(applicationId: string, stage: Late) {
   const passed = stage !== 'TL_INTERVIEW';
   await withOwner(async (sql) => {
@@ -236,6 +242,16 @@ export async function placeLate(applicationId: string, stage: Late) {
         v.team_lead_id, v.team_lead_id, ${passed ? 'PASS' : null},
         ${passed ? sql`v.team_lead_id` : null},
         ${passed ? '2026-11-16T10:00:00.000Z' : null}::timestamptz
+      from app.application a join app.vacancy v on v.id = a.vacancy_id
+      where a.id = ${applicationId}`;
+    await sql`
+      insert into app.entity_event
+        (occurred_at, actor_id, actor_kind, type, vertical_id, vacancy_id,
+          candidate_id, application_id, subject_type, subject_id, payload)
+      select '2026-11-16T09:00:00.000Z'::timestamptz, v.team_lead_id, 'USER',
+        'application.stage_changed', a.vertical_id, a.vacancy_id, a.candidate_id,
+        a.id, 'application', a.id,
+        ${sql.json({ v: 1, from: ENTERED_FROM[stage], to: stage })}
       from app.application a join app.vacancy v on v.id = a.vacancy_id
       where a.id = ${applicationId}`;
     await sql`

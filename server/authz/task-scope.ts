@@ -1,4 +1,5 @@
-import { and, type SQL } from 'drizzle-orm';
+import { and, isNull, sql, type SQL } from 'drizzle-orm';
+import { candidate } from '../db/schema';
 import {
   applicationCandidateRowReadWhere,
   applicationCandidateRowWriteWhere,
@@ -59,6 +60,21 @@ const armWhere = (
   return narrowed ? writeWhere(narrowed, permission) : null;
 };
 
+function taskCandidateWhere(ctx: AuthContext): SQL {
+  const reaching = applicationCandidateRowReadWhere({
+    ...ctx,
+    grants: new Map([
+      ['application.read', ctx.grants.get('candidate.read') ?? []],
+    ]),
+  });
+  return sql`case when ${and(
+    reaching,
+    isNull(candidate.deletedAt),
+    isNull(candidate.mergedIntoId),
+    isNull(candidate.purgedAt),
+  )} then true else ${candidateRowReadWhere(ctx)} end`;
+}
+
 export function applicationTaskScopes(ctx: AuthContext): ApplicationTaskScopes {
   const comments = commentScopes(ctx);
   const where = (
@@ -67,7 +83,7 @@ export function applicationTaskScopes(ctx: AuthContext): ApplicationTaskScopes {
   ) => armWhere(ctx, permission, kinds, applicationCandidateRowWriteWhere);
   return {
     read: applicationCandidateRowReadWhere(ctx),
-    candidate: candidateRowReadWhere(ctx),
+    candidate: taskCandidateWhere(ctx),
     decide: where('application.tl_decision', ['SUBMITTED_TO_ME']),
     screen: where('application.move.in_work', ['OWN', 'VERTICAL']),
     handOver: where('application.move.submitted_to_tl', ['OWN', 'VERTICAL']),

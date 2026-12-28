@@ -97,10 +97,14 @@ export function freezeWallClockValues(body: string) {
           : value,
     )
     .replace(
-      /("day":)(\d+)(,"length":)(\d+)(,"daysLeft":)\d+/g,
-      (_, dayKey, day, lengthKey, length, leftKey) => {
+      /("day":)(\d+)(,"length":)(\d+)(,"daysLeft":)\d+(,"phase":"[A-Z_]+")?/g,
+      (_, dayKey, day, lengthKey, length, leftKey, phase) => {
         const fixedDay = Math.max(Number(day) - elapsedDays, 1);
-        return `${dayKey}${fixedDay}${lengthKey}${length}${leftKey}${Math.max(Number(length) - fixedDay, 0)}`;
+        const left = Number(length) - fixedDay;
+        const fixedPhase = phase
+          ? `,"phase":"${left > 0 ? 'RUNNING' : left === 0 ? 'LAST_DAY' : 'OVERDUE'}"`
+          : '';
+        return `${dayKey}${fixedDay}${lengthKey}${length}${leftKey}${Math.max(left, 0)}${fixedPhase}`;
       },
     );
 }

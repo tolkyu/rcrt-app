@@ -4116,6 +4116,99 @@ const groups3 = [
       },
     ],
   },
+  {
+    screen: 'Випробування',
+    role: 'Керівник HR',
+    roles: ['Керівник HR'],
+    states: [
+      {
+        file: '449-head-hr-candidate-first-day-confirmation-dialog',
+        dir: 'phase-3',
+        heading: 'Підтвердження першого робочого дня',
+      },
+    ],
+  },
+  {
+    screen: 'Випробування: картка й вікна',
+    role: 'Керівник HR',
+    roles: ['Керівник HR'],
+    states: [
+      [
+        '450-head-hr-candidate-first-day-no-show-dialog',
+        'Кандидат не вийшов на роботу',
+      ],
+      ['451-head-hr-candidate-probation-running', 'Триває'],
+      [
+        '455-head-hr-candidate-probation-override',
+        'До 31-го дня: завершення з винятком',
+      ],
+      ['456-head-hr-candidate-probation-last-day', 'Останній день'],
+      ['457-head-hr-candidate-probation-overdue', 'Термін минув'],
+      ['459-head-hr-candidate-probation-passed', 'Пройдено'],
+      ['461-head-hr-candidate-probation-failed', 'Не пройдено'],
+      [
+        '463-head-hr-candidate-probation-pass-dialog',
+        'Вікно дострокового завершення',
+      ],
+      ['464-head-hr-candidate-probation-fail-dialog', 'Вікно «Не пройдено»'],
+    ].map(([file, heading]) => ({ file, dir: 'phase-3', heading })),
+  },
+  {
+    screen: 'Випробування: картка й вікна',
+    role: 'Адміністратор',
+    roles: ['Адміністратор'],
+    states: [
+      ['453-admin-candidate-probation-running', 'Триває'],
+      ['458-admin-candidate-probation-overdue', 'Термін минув'],
+      ['460-admin-candidate-probation-passed', 'Пройдено'],
+      ['462-admin-candidate-probation-failed', 'Не пройдено'],
+      [
+        '465-admin-candidate-probation-correction-dialog',
+        'Виправлення дати початку',
+      ],
+      ['466-admin-candidate-probation-undo-dialog', 'Скасування завершення'],
+    ].map(([file, heading]) => ({ file, dir: 'phase-3', heading })),
+  },
+  {
+    screen: 'Випробування: картка',
+    role: 'Тімлід',
+    roles: ['Тімлід'],
+    states: [['454-team-lead-candidate-probation-early', 'До 31-го дня']].map(
+      ([file, heading]) => ({ file, dir: 'phase-3', heading }),
+    ),
+  },
+  {
+    screen: 'Випробування: картка',
+    role: 'Рекрутер',
+    roles: ['Рекрутер'],
+    states: [
+      ['452-recruiter-candidate-probation-running', 'Лише перегляд'],
+    ].map(([file, heading]) => ({ file, dir: 'phase-3', heading })),
+  },
+  {
+    screen: 'Випробування: дошка',
+    role: 'Керівник HR',
+    roles: ['Керівник HR'],
+    states: [['467-head-hr-board-probation-chips', 'Позначки на картках']].map(
+      ([file, heading]) => ({ file, dir: 'phase-3', heading }),
+    ),
+  },
+  {
+    screen: 'Випробування: задачі',
+    role: 'Тімлід',
+    roles: ['Тімлід'],
+    states: [
+      ['468-team-lead-home-tasks-probation', 'Закінчення й прострочення'],
+    ].map(([file, heading]) => ({ file, dir: 'phase-3', heading })),
+  },
+  {
+    screen: 'Випробування: задачі',
+    role: 'HR-менеджер',
+    roles: ['HR-менеджер'],
+    states: [['469-hr-home-tasks-probation', 'Перший робочий день']].map(
+      ([file, heading]) => ({ file, dir: 'phase-3', heading }),
+    ),
+  },
 ];
 
 const listed = {

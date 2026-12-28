@@ -1,6 +1,8 @@
+import { and, sql, type SQL } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import type { ParameterOrJSON } from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { candidateRowReadWhere } from '../../server/authz/candidate-scope';
 import { buildAuthContext } from '../../server/authz/context';
 import {
   applicationTaskScopes,
@@ -63,6 +65,19 @@ async function seedOffers() {
       order by id limit 3000) a`;
 }
 
+async function seedFilledVacancies() {
+  await db.admin`update app.vacancy set status = 'FILLED',
+      closed_at = ${NOW.toISOString()}::timestamptz - interval '20 days'
+    where id in (select id from (select id, row_number() over (order by id) as n
+      from app.vacancy where deleted_at is null) pick where n % 10 = 0)`;
+  await db.admin`update app.probation p set status = 'FAILED',
+      actual_end_date = p.start_date, closed_by = p.created_by,
+      closed_at = ${NOW.toISOString()}::timestamptz - interval '1 day',
+      fail_reason_code = 'PROBATION_DISCIPLINE'
+    from app.application a join app.vacancy v on v.id = a.vacancy_id
+    where a.id = p.application_id and v.status = 'FILLED'`;
+}
+
 beforeAll(async () => {
   db = await createTemporaryDatabase();
   await seedPerf(db.source);
@@ -98,6 +113,7 @@ beforeAll(async () => {
       where a.vertical_id = ${perfVerticalId(0)}) pick
     where p.id = pick.id`;
   await seedOffers();
+  await seedFilledVacancies();
   await db.admin`vacuum (analyze) app.offer`;
   await db.admin`vacuum (analyze) app.probation`;
   await db.admin`vacuum (analyze) app.polygraph`;
@@ -105,6 +121,7 @@ beforeAll(async () => {
   await db.admin`vacuum (analyze) app.comment_mention`;
   await db.admin`vacuum (analyze) app.entity_event`;
   await db.admin`vacuum (analyze) app.application`;
+  await db.admin`vacuum (analyze) app.vacancy`;
   await db.admin`vacuum (analyze) app.interview`;
 }, 300_000);
 afterAll(() => db.drop());
@@ -253,6 +270,12 @@ describe('my tasks plan at PERF-01 volume [UI-01, PIPE-09, PERF-02]', () => {
         expect(nodes.map((node) => node['Index Name'])).toContain(
           'offer_one_accepted_uq',
         );
+      if (subject.role === 'HEAD_RECRUITER')
+        for (const index of [
+          'probation_failed_closed_idx',
+          'application_vacancy_stage_idx',
+        ])
+          expect(nodes.map((node) => node['Index Name'])).toContain(index);
       if (subject.role === 'RECRUITER') {
         for (const index of [
           'offer_one_accepted_uq',
@@ -267,6 +290,72 @@ describe('my tasks plan at PERF-01 volume [UI-01, PIPE-09, PERF-02]', () => {
           'entity_event_application_idx',
         ])
           expect(nodes.map((node) => node['Index Name'])).toContain(index);
+    }, 60_000);
+});
+
+const ROLE_MIXES: {
+  label: string;
+  userId: string;
+  roles: { role: BuiltinRole; verticalId: string | null }[];
+}[] = [
+  ...SUBJECTS.map(({ label, userId, role, verticalId }) => ({
+    label,
+    userId,
+    roles: [{ role, verticalId }],
+  })),
+  {
+    label: 'Recruiter and Team Lead in two verticals',
+    userId: perfUserId(0, 'RECRUITER', 0),
+    roles: [
+      { role: 'RECRUITER', verticalId: perfVerticalId(0) },
+      { role: 'TEAM_LEAD', verticalId: perfVerticalId(1) },
+    ],
+  },
+  {
+    label: 'Team Lead with a recruiter role elsewhere',
+    userId: perfUserId(0, 'TEAM_LEAD', 0),
+    roles: [
+      { role: 'TEAM_LEAD', verticalId: perfVerticalId(0) },
+      { role: 'RECRUITER', verticalId: perfVerticalId(1) },
+    ],
+  },
+  {
+    label: 'HR with a recruiter role elsewhere',
+    userId: perfUserId(0, 'HR', 0),
+    roles: [
+      { role: 'HR', verticalId: perfVerticalId(0) },
+      { role: 'RECRUITER', verticalId: perfVerticalId(1) },
+    ],
+  },
+];
+
+describe('my tasks candidate scope [UI-01, SEC-CORE-05]', () => {
+  for (const mix of ROLE_MIXES)
+    it(`${mix.label}: keeps exactly the readable candidate rows`, async () => {
+      const ctx = buildAuthContext({
+        userId: mix.userId as UserId,
+        roles: mix.roles,
+        aal: 'aal2',
+        timezone: 'Europe/Kyiv',
+      });
+      const scopes = applicationTaskScopes(ctx);
+      const orm = drizzle(db.runtime, { schema });
+      const readable = (candidateScope: SQL) =>
+        sql`select ${schema.application.id} from ${schema.application}
+          join ${schema.candidate} on ${schema.candidate.id} = ${schema.application.candidateId}
+          where ${and(scopes.read, candidateScope)}`;
+      const task = readable(scopes.candidate);
+      const full = readable(candidateRowReadWhere(ctx));
+      const [counts] =
+        await orm.execute(sql`select (select count(*) from (${full}) f)::integer as readable,
+          (select count(*) from ((${task}) except (${full})) extra)::integer as extra,
+          (select count(*) from ((${full}) except (${task})) lost)::integer as lost`);
+      expect(counts).toEqual({
+        readable: expect.any(Number),
+        extra: 0,
+        lost: 0,
+      });
+      expect(counts!.readable).toBeGreaterThan(0);
     }, 60_000);
 });
 
