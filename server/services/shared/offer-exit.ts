@@ -2,17 +2,27 @@ import { writeAudit } from '../../audit';
 import type { RequestContext } from '../../context/request-context';
 import type { DbExecutor } from '../../db';
 import { offerExit, type OfferExit } from '../../domain/offer/exit';
+import type { OfferLifecycle } from '../../domain/offer/model';
 import { appendEvent } from '../../events';
 import { ConflictError } from '../../http/errors';
 import type { LockedApplication } from '../../repositories/application-transition';
 import { headHrOfVertical } from '../../repositories/event-addressees';
 import {
   expireOffer,
-  lockOfferVersionsWithTerms,
+  lockOfferVersions,
   supersedeOffers,
+  type LockedOfferVersion,
 } from '../../repositories/offer';
 import { addressees } from './addressees';
-import { toOfferFacts } from './offer-facts';
+
+function lifecycleOf(row: LockedOfferVersion): OfferLifecycle {
+  const { id, status, letterDate, validThrough, validUntil } = row;
+  const term =
+    letterDate && validThrough && validUntil
+      ? { letterDate, validThrough, validUntil }
+      : null;
+  return { id, status, term };
+}
 
 export async function exitOffers(
   tx: DbExecutor,
@@ -21,14 +31,14 @@ export async function exitOffers(
   to: OfferExit,
   now: Date,
 ): Promise<void> {
-  const offers = (await lockOfferVersionsWithTerms(tx, locked.id)).map(
-    toOfferFacts,
-  );
+  const versions = await lockOfferVersions(tx, locked.id);
   const actorId = ctx.auth.userId;
-  for (const write of offerExit(offers, to, { now: () => now })) {
+  for (const write of offerExit(versions.map(lifecycleOf), to, {
+    now: () => now,
+  })) {
     if (write.type !== 'expired' && write.type !== 'superseded')
       throw new Error(`UNEXPECTED_OFFER_EXIT_WRITE ${write.type}`);
-    const offer = offers.find(({ id }) => id === write.offerId)!;
+    const offer = versions.find(({ id }) => id === write.offerId)!;
     const applied =
       write.type === 'expired'
         ? await expireOffer(tx, offer.id, now)

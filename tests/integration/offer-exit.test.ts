@@ -35,7 +35,7 @@ vi.mock('../../server/repositories/offer', async (importOriginal) => {
   const original = await importOriginal<typeof offerRepository>();
   return {
     ...original,
-    lockOfferVersionsWithTerms: vi.fn(original.lockOfferVersionsWithTerms),
+    lockOfferVersions: vi.fn(original.lockOfferVersions),
   };
 });
 
@@ -49,7 +49,7 @@ afterAll(async () => {
   await Promise.all([jwks.stop(), fixture.close()]);
 });
 beforeEach(() => {
-  vi.mocked(offerRepository.lockOfferVersionsWithTerms).mockClear();
+  vi.mocked(offerRepository.lockOfferVersions).mockClear();
 });
 
 type Exit = 'reject' | 'withdraw' | 'moveBack';
@@ -197,7 +197,7 @@ describe('leaving «Офер» ends the offer versions [PIPE-06, OFFER-04, ADR-0
         expect((await leave(args, s, 'reject')).status).toBe(200);
         const closed = await offersOf(args.ctx.db, s.id);
         const events = await offerEventsOf(args.ctx.db, s.id);
-        vi.mocked(offerRepository.lockOfferVersionsWithTerms).mockClear();
+        vi.mocked(offerRepository.lockOfferVersions).mockClear();
 
         const undone = await decisionRoutes(args, s.head.identity).undo(s.id, {
           expectedVersion: 2,
@@ -207,9 +207,7 @@ describe('leaving «Офер» ends the offer versions [PIPE-06, OFFER-04, ADR-0
         expect(await stored(args, s.id)).toMatchObject({ stage: 'OFFER' });
         expect(await offersOf(args.ctx.db, s.id)).toEqual(closed);
         expect(await offerEventsOf(args.ctx.db, s.id)).toEqual(events);
-        expect(
-          offerRepository.lockOfferVersionsWithTerms,
-        ).not.toHaveBeenCalled();
+        expect(offerRepository.lockOfferVersions).not.toHaveBeenCalled();
       });
     },
   );
@@ -233,7 +231,7 @@ describe('leaving «Офер» ends the offer versions [PIPE-06, OFFER-04, ADR-0
         { expectedVersion: 1, reasonCode: 'SALARY_MISMATCH' },
       );
       expect(response.status).toBe(200);
-      expect(offerRepository.lockOfferVersionsWithTerms).not.toHaveBeenCalled();
+      expect(offerRepository.lockOfferVersions).not.toHaveBeenCalled();
     });
   });
 });

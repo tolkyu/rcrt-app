@@ -56,51 +56,28 @@ const noLetter = {
   validUntil: null,
 } satisfies Record<keyof OfferLetterValues, null>;
 
-const lockedColumns = {
-  id: offer.id,
-  versionNo: offer.versionNo,
-  status: offer.status,
-  startDate: offer.startDate,
-  probationDays: offer.probationDays,
-  letterFileId: offer.letterFileId,
-  letterDate: offer.letterDate,
-  validThrough: offer.validThrough,
-  validUntil: offer.validUntil,
-  sentAt: offer.sentAt,
-};
-
-export const lockOfferVersions = (db: DbExecutor, applicationId: string) =>
-  db
-    .select(lockedColumns)
-    .from(offer)
-    .where(eq(offer.applicationId, applicationId))
-    .orderBy(desc(offer.versionNo))
-    .for('update');
-
-export const lockOfferVersionsWithTerms = (
-  db: DbExecutor,
-  applicationId: string,
-) =>
-  db
+export function lockOfferVersions(db: DbExecutor, applicationId: string) {
+  return db
     .select({
-      ...lockedColumns,
-      salaryAmountMinor: offer.salaryAmountMinor,
-      salaryCurrency: offer.salaryCurrency,
-      grossNet: offer.grossNet,
-      payPeriod: offer.payPeriod,
-      additionalTerms: offer.additionalTerms,
+      id: offer.id,
+      versionNo: offer.versionNo,
+      status: offer.status,
+      startDate: offer.startDate,
+      probationDays: offer.probationDays,
+      letterFileId: offer.letterFileId,
+      letterDate: offer.letterDate,
+      validThrough: offer.validThrough,
+      validUntil: offer.validUntil,
+      sentAt: offer.sentAt,
     })
     .from(offer)
     .where(eq(offer.applicationId, applicationId))
     .orderBy(desc(offer.versionNo))
     .for('update');
+}
 
 export type LockedOfferVersion = Awaited<
   ReturnType<typeof lockOfferVersions>
->[number];
-
-export type LockedOfferTerms = Awaited<
-  ReturnType<typeof lockOfferVersionsWithTerms>
 >[number];
 
 export async function findDraftTerms(

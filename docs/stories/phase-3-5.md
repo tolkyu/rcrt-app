@@ -274,7 +274,7 @@ As a **Head HR or Head Recruiter**, I want to close or return the candidature, s
 - A candidate who accepted and then refused: «Відмовити» (or «Самовідвід»). «Не вийшов на роботу» is 3.6.
 - (negative) HR cannot move back → 403. Team Lead cannot reject or withdraw → 403. Move back on `CANCELLED` → refused. Finance → 404.
 
-**Data:** reason, comment as in `phase-3-1.md`. **Events:** stage change, `offer.superseded`. **Notifications:** owner, Team Lead. **Statistics:** rejection reasons, counters. **Edges:** close against «Прийнято» → one wins; undo refused when the candidate has another active application in the group (PIPE-07).
+**Data:** reason, comment as in `phase-3-1.md`. **Events:** stage change, `offer.superseded`. **Notifications:** owner, Team Lead when a superseded version was sent or accepted; nobody for a version that was never sent. **Statistics:** rejection reasons, counters. **Edges:** close against «Прийнято» → one wins; undo refused when the candidate has another active application in the group (PIPE-07).
 
 ### STORY-ROUTE-11-1: Accepted offer and other applications
 
