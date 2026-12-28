@@ -1,5 +1,13 @@
 # PROGRESS
 
+## 2026-12-28 — Probation (3.6), wave 1: base without screens [PROB-01..09, D282-D289]
+
+- Built: table `probation` with a guard against a later end date (migration 0049), backfill, three reasons for «Не пройдено» and «Не вийшов на роботу», day and permission rules, typed events, three Admin-only codes. Design: ADR-030.
+- Nothing is visible to users yet: routes and screens come with waves 2 to 6 (ADR-030 §12).
+- Gap: undo of a fail must refuse a vacancy without a Team Lead (`VACANCY_HAS_NO_TEAM_LEAD`), slice S15.
+- Gap: «Журнал дій» shows «Інша дія» for probation actions until the owner answers Q-273.
+- Deploy: migration 0049; before it, count `OPEN` vacancies with all places taken (expected 0).
+
 ## 2026-12-28 — Date and author on the stage bar [HIST-02, D281]
 
 - Every passed, current and closed stage on the card shows the date of its last entry; the author and time show on hover, focus or tap. Rules: ADR-003.
