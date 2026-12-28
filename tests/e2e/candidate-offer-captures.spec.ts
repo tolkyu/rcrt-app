@@ -234,6 +234,30 @@ async function card(
 test.describe('Head HR offer captures [OFFER-01..04, SHOT-01..03]', () => {
   test.use({ storageState: sessionFile('head.hr@demo') });
 
+  test('captures first-day confirmation [PROB-01, SHOT-01..03]', async ({
+    page,
+  }, info) => {
+    await seed(info, 'підтвердження першого дня');
+    await freeze(page);
+    const title = messages.applications.probation.actions.confirmFirstDay;
+    await card(
+      page,
+      info,
+      '449',
+      'head-hr',
+      'first-day-confirmation-dialog',
+      'ACCEPTED',
+      t.states.ACCEPTED,
+      async () => {
+        await page
+          .locator('[data-probation-panel]')
+          .getByRole('button', { name: title, exact: true })
+          .click();
+        await expect(page.getByRole('dialog', { name: title })).toBeVisible();
+      },
+    );
+  });
+
   test('captures every card state', async ({ page }, info) => {
     await seed(info, 'офер стани');
     await freeze(page);
