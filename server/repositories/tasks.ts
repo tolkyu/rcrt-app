@@ -553,7 +553,9 @@ function filledVacancyArms(
       kind: 'VACANCY_FILLED_CHECK',
       at: sql`${vacancy.closedAt}`,
       joins: filledVacancyJoin(sql`true`),
-      where: inArray(application.stage, [...BEFORE_PROBATION]),
+      where: sql`${inArray(application.stage, [...BEFORE_PROBATION])}
+        and ${application.vacancyId} = any(array(select ${vacancy.id} from ${vacancy}
+          where ${vacancy.status} = 'FILLED' and ${vacancy.deletedAt} is null))`,
     }),
   ];
 }
