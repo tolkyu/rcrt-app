@@ -96,7 +96,7 @@ function SuggestionRow({
             {source.vacancyId ? (
               <Link
                 href={`/vacancies/${source.vacancyId}`}
-                className="relative z-10 underline"
+                className="relative z-10 underline after:absolute after:-inset-x-2 after:-inset-y-3"
               >
                 {source.number}
               </Link>
