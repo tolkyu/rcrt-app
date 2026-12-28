@@ -76901,6 +76901,63 @@
           "protocolProfileBehavior": { "disableBodyPruning": true }
         },
         {
+          "name": "Move the start date of a running probation earlier (PROB-05, D282). Admin with two-factor only (401 `MFA_REQUIRED` at aal1); the planned end moves with it, the term and the stage do not change; works at every vacancy status. 409 `PROBATION_EXTENSION_FORBIDDEN` for a later date; 400 `NOTHING_CHANGED`, `DATE_BEFORE_ACCEPTANCE` on `body.startDate`, `COMMENT_REQUIRED` on `body.comment`; 403 for every other role; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION` (not on probation), `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
+          "request": {
+            "name": "Move the start date of a running probation earlier (PROB-05, D282). Admin with two-factor only (401 `MFA_REQUIRED` at aal1); the planned end moves with it, the term and the stage do not change; works at every vacancy status. 409 `PROBATION_EXTENSION_FORBIDDEN` for a later date; 400 `NOTHING_CHANGED`, `DATE_BEFORE_ACCEPTANCE` on `body.startDate`, `COMMENT_REQUIRED` on `body.comment`; 403 for every other role; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION` (not on probation), `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
+            "description": {},
+            "url": {
+              "path": [
+                "applications",
+                ":applicationId",
+                "probation",
+                "correction"
+              ],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "<uuid>",
+                  "key": "applicationId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [
+              {
+                "disabled": false,
+                "description": "(Required) ",
+                "key": "X-CSRF-Protection",
+                "value": "<string>"
+              },
+              {
+                "disabled": false,
+                "description": "(Required) Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+                "key": "Idempotency-Key",
+                "value": "<string>"
+              },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "method": "POST",
+            "auth": null,
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": \"<integer>\",\n  \"startDate\": \"<date>\",\n  \"comment\": \"<string>\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "event": [],
+          "protocolProfileBehavior": { "disableBodyPruning": true }
+        },
+        {
           "name": "Fail the probation; `PROBATION` → `PROBATION_FAILED` (PROB-04). Admin, Head HR and the Team Lead of the application up to the end date; after it only Admin with a comment (409 `PROBATION_ENDED` for others) and the end date is recorded. The place is freed; the vacancy status does not change and no routing starts. 400 `unknown_reason`, 400 `COMMENT_REQUIRED` for `OTHER` or after the end; 403 without the grant on this application; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
           "request": {
             "name": "Fail the probation; `PROBATION` → `PROBATION_FAILED` (PROB-04). Admin, Head HR and the Team Lead of the application up to the end date; after it only Admin with a comment (409 `PROBATION_ENDED` for others) and the end date is recorded. The place is freed; the vacancy status does not change and no routing starts. 400 `unknown_reason`, 400 `COMMENT_REQUIRED` for `OTHER` or after the end; 403 without the grant on this application; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
@@ -77032,6 +77089,58 @@
             "header": [{ "key": "Accept", "value": "application/json" }],
             "method": "GET",
             "auth": null
+          },
+          "event": [],
+          "protocolProfileBehavior": { "disableBodyPruning": true }
+        },
+        {
+          "name": "Undo a passed or failed probation; back to `PROBATION` with the same dates (PROB-05, D283). Admin with two-factor only (401 `MFA_REQUIRED` at aal1), within 7 Kyiv days of the close. Clears the closure and gives the current Team Lead of the vacancy; the vacancy status is not required. 400 `COMMENT_REQUIRED`; 403 for every other role; 404 for an application the caller cannot read (also a deleted candidate); 409 `STALE_STATE`, `INVALID_TRANSITION`, `UNDO_WINDOW_EXPIRED`, `ACTIVE_APPLICATION_IN_GROUP`, `VACANCY_HAS_NO_TEAM_LEAD`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
+          "request": {
+            "name": "Undo a passed or failed probation; back to `PROBATION` with the same dates (PROB-05, D283). Admin with two-factor only (401 `MFA_REQUIRED` at aal1), within 7 Kyiv days of the close. Clears the closure and gives the current Team Lead of the vacancy; the vacancy status is not required. 400 `COMMENT_REQUIRED`; 403 for every other role; 404 for an application the caller cannot read (also a deleted candidate); 409 `STALE_STATE`, `INVALID_TRANSITION`, `UNDO_WINDOW_EXPIRED`, `ACTIVE_APPLICATION_IN_GROUP`, `VACANCY_HAS_NO_TEAM_LEAD`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
+            "description": {},
+            "url": {
+              "path": ["applications", ":applicationId", "probation", "undo"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "<uuid>",
+                  "key": "applicationId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [
+              {
+                "disabled": false,
+                "description": "(Required) ",
+                "key": "X-CSRF-Protection",
+                "value": "<string>"
+              },
+              {
+                "disabled": false,
+                "description": "(Required) Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+                "key": "Idempotency-Key",
+                "value": "<string>"
+              },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "method": "POST",
+            "auth": null,
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": \"<integer>\",\n  \"comment\": \"<string>\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
           },
           "event": [],
           "protocolProfileBehavior": { "disableBodyPruning": true }

@@ -59,6 +59,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await w.reset();
   await w.db.admin`delete from app.rate_limit_bucket`;
+  await setVacancyLead(w.users.lead.id);
   await w.seed('ACCEPTED');
   await confirmFirstDay(
     w.as('hr', STARTED),
@@ -159,9 +160,9 @@ const after = async () => {
   );
 };
 
-const unchanged = async (run: Promise<unknown>, error: object) => {
+const unchanged = async (run: () => Promise<unknown>, error: object) => {
   const before = [await w.application(), await row()];
-  await expect(run).rejects.toMatchObject(error);
+  await expect(run()).rejects.toMatchObject(error);
   expect([await w.application(), await row()]).toEqual(before);
   expect(await after()).toEqual([]);
 };
@@ -221,14 +222,14 @@ describe('correction [PROB-05, D282]', () => {
     ['the same date', START_DATE, 'NOTHING_CHANGED'],
     ['a date before the acceptance', '2026-11-15', 'DATE_BEFORE_ACCEPTANCE'],
   ])('refuses %s as a field error', async (_name, date, code) => {
-    await unchanged(correct('admin', date), {
+    await unchanged(() => correct('admin', date), {
       code,
       errors: [{ path: 'body.startDate', code }],
     });
   });
 
   it('refuses a later date, and the guard refuses it below the service', async () => {
-    await unchanged(correct('admin', '2026-12-03'), {
+    await unchanged(() => correct('admin', '2026-12-03'), {
       code: 'PROBATION_EXTENSION_FORBIDDEN',
     });
     await expect(
@@ -239,7 +240,7 @@ describe('correction [PROB-05, D282]', () => {
   });
 
   it('needs a comment', async () => {
-    await unchanged(correct('admin', '2026-11-20', { comment: '  ' }), {
+    await unchanged(() => correct('admin', '2026-11-20', { comment: '  ' }), {
       code: 'COMMENT_REQUIRED',
     });
   });
@@ -248,7 +249,7 @@ describe('correction [PROB-05, D282]', () => {
     'refuses a row closed by %s',
     async (kind) => {
       await close(kind);
-      await unchanged(correct('admin', '2026-11-20', { version: 3 }), {
+      await unchanged(() => correct('admin', '2026-11-20', { version: 3 }), {
         code: 'INVALID_TRANSITION',
       });
     },
@@ -277,7 +278,7 @@ describe.each(['correction', 'undo'] as const)(
     });
 
     it.each(OTHERS)('is forbidden for %s', async (actor) => {
-      await unchanged(run(actor), new ForbiddenError());
+      await unchanged(() => run(actor), new ForbiddenError());
     });
 
     it('is not found for Finance', async () => {
@@ -394,7 +395,7 @@ describe('undo [PROB-05, D283]', () => {
 
   it('is open until the end of the seventh Kyiv day', async () => {
     await close('pass');
-    await unchanged(undo('admin', { at: TOO_LATE }), {
+    await unchanged(() => undo('admin', { at: TOO_LATE }), {
       code: 'UNDO_WINDOW_EXPIRED',
     });
     await expect(undo('admin', { at: LAST_UNDO })).resolves.toMatchObject({
@@ -403,12 +404,12 @@ describe('undo [PROB-05, D283]', () => {
   });
 
   it('refuses an active probation and an empty comment', async () => {
-    await unchanged(undo('admin', { version: 2 }), {
+    await unchanged(() => undo('admin', { version: 2 }), {
       code: 'INVALID_TRANSITION',
     });
     await close('fail');
-    const blank = undo('admin', { comment: '  ' });
-    await expect(blank).rejects.toBeInstanceOf(ValidationError);
+    const blank = () => undo('admin', { comment: '  ' });
+    await expect(blank()).rejects.toBeInstanceOf(ValidationError);
     await unchanged(blank, { code: 'COMMENT_REQUIRED' });
   });
 
@@ -450,8 +451,7 @@ describe('undo [PROB-05, D283]', () => {
   it('refuses a vacancy without a Team Lead', async () => {
     await close('fail');
     await setVacancyLead(null);
-    await unchanged(undo('admin'), { code: 'VACANCY_HAS_NO_TEAM_LEAD' });
-    await setVacancyLead(w.users.lead.id);
+    await unchanged(() => undo('admin'), { code: 'VACANCY_HAS_NO_TEAM_LEAD' });
   });
 
   it('refuses when another application of the group is active', async () => {
@@ -472,7 +472,9 @@ describe('undo [PROB-05, D283]', () => {
       where id = ${w.app.id}`;
     await move(w.app.candidateId, own!.positionId);
     try {
-      await unchanged(undo('admin'), { code: 'ACTIVE_APPLICATION_IN_GROUP' });
+      await unchanged(() => undo('admin'), {
+        code: 'ACTIVE_APPLICATION_IN_GROUP',
+      });
     } finally {
       await move(before!.candidateId, before!.positionId);
     }
@@ -520,6 +522,5 @@ describe('undo [PROB-05, D283]', () => {
     });
     await attempt;
     expect(await teamLeadOf()).toBe(next.id);
-    await setVacancyLead(w.users.lead.id);
   });
 });

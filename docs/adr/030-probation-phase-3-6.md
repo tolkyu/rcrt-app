@@ -561,3 +561,12 @@ Answered 2026-12-28: D290 (Q-271), D291 (Q-272), D292 (Q-273).
 | `GET probation`            | Also answers `applicationVersion` for `expectedVersion`.                                                                   |
 | Vacancy rows               | A correlated probe on the unique index, not a join: the join became a sequential scan of `probation`.                      |
 | `probation.started` offer  | The schema takes `offerId` and `offerVersionNo` as optional or null (`offer_id` may be null, §2.1). The writer sends both. |
+
+## 17. Errata (slice S15a)
+
+| Topic                  | As built                                                                                                                                     |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Undo refusal           | 409 `VACANCY_HAS_NO_TEAM_LEAD` when the vacancy has no Team Lead, checked after the group rule; `actions` omits `undo` too.                  |
+| `correct` in `actions` | Omitted when the start is on or before the acceptance day: every earlier date is refused.                                                    |
+| Inactive Team Lead     | Undo takes `vacancy.team_lead_id` as is, like «Скасувати відмову»: a Team Lead deactivated after the close can come back to the application. |
+| Fill after an undo     | Only an undo of a fail (§5.1).                                                                                                               |
