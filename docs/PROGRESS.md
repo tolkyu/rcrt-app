@@ -13,6 +13,27 @@
 - `focusByKey` no longer accepts a disabled element as focused (possible cause of the mobile flake in `positions.spec.ts:187`; the CI failure itself has no trace to confirm it).
 - Gap: browser QA and `perf:size` are not run for this slice.
 
+## 2026-12-28 Bundle room, step 1 [PERF-04]
+
+- Candidate photo uses a native `img` with the same attributes; `next/image` (about 5 kB) left the card. ESLint rule is off for that one file.
+- On-click code moved to lazy chunks: edit send and reload (`lib/vacancy-edit-run.ts`), create send (`lib/vacancy-form-submit.ts`), board action read and dialogs (`board-action-dialog.tsx`), live-update feed (`lib/realtime-feed.ts`, retry after 30 s if the chunk fails).
+- Vacancy numeric limits moved to `lib/vacancy-limits.ts`, so the form pages do not carry the option lists.
+- Local initial JS (kB gzip): card 178.91, edit 183.69, new 183.67, candidate edit 178.77, candidate new 178.01, vacancies 177.30, board 177.01. No limit changed.
+- Gap: edit and new have about 1.1 kB of room in CI, not the 3 kB target.
+
+## 2026-12-27 — U3 cancellation text on the board [POLY-02, D244]
+
+- Board: after reject, withdraw or move back (menu and drag) of a future session, the actor gets «Повідомте кандидата» in a dialog, with «Скопіювати» and «Відкрити Telegram». This closes the U1 board gap. All new logic except the small queue hook is in a lazy chunk; no server change. Interviews on the board are unchanged.
+- The read starts when the dialog opens and never blocks the write. Nothing shows on a failed read, another time, a started session or no permission. The time comes from the detail read before the write, so a lagging board card does not hide the text. Lost board access or changed grants remove it. If the controller chunk itself fails, the text is not shown (same as a failed read).
+- Validation: unit projects, ESLint, Prettier and `tsc --noEmit`.
+- QA (2026-12-28, stack `hris-recruiting-u1`): production build; board 179.22 kB of 180, candidate card 184.94 kB of 185 (the integration base without this slice: 178.42 and 184.94).
+- QA E2E (board, board interview, close, polygraph, history): 53 passed, 2 skipped on desktop; 49 passed, 6 skipped on mobile; board unit, candidates and polygraph units 111 files, 2521 tests.
+- QA in the browser: reject, withdraw, Head HR move back, focus on the «Поліграф» column, copy, mobile sheet, 320 and 390 px, dark, no notice without a future session, lost board access. HR has no move back (STORY-PIPE-06-1); the Head HR board has no «Співбесіда» column, so drag back is checked as Admin.
+- QA fix: when the read ended after the write, the success toast covered the text on a phone. The toast is now hidden while the notice is open; E2E added.
+- QA: captures 417 (desktop and phone, light and dark) are in `screenshots/phase-3` and `screenshots/latest`; the galleries are regenerated.
+- Open (Low): a read that reaches the server after the write returns no time, so no notice shows. The read starts when the dialog opens and does not block the write.
+- Open: `/vacancies/[vacancyId]/edit` is 185.2 kB of 185 on the integration base and on this branch; `perf:size` fails there. This slice does not change that route.
+
 ## 2026-12-27 — U2 polygraph result and review [POLY-03, POLY-04, POLY-05, D183, D245, D254]
 
 - Card: HR enters the result (PDF, outcome, comment) with upload progress, cancel and retry, and corrects a returned one with or without a new file. Head HR and Admin confirm, refuse, return, order a retake and reject with «Поліграф не пройдено» in the existing close dialog. Earlier attempts and PDFs are listed for the roles the server projection allows.
@@ -65,7 +86,6 @@
 - QA fixes: the stage toast covered the text on a phone, so it is not shown when the dialog takes over; «Не знайдено» showed between closing the dialog and the list, so the dialog now stays until the route changes. Tests: rejection at «Поліграф» is done by HR and the owner recruiter records a withdrawal; the recruiter capture 412 uses a real write.
 - QA browser checks, both viewports: focus stays in the dialog after access loss; focus returns after the no-show dialog from the button and the menu; the sticky bar does not cover the no-show button; the invitation disappears at the start time. Captures 407, 408, 412 are new and 406 is refreshed.
 - Flaky (not from this slice): `candidates-pipeline.spec.ts` screening walk gets 429 (`candidate:write:user`, 30 per minute) when neighbouring specs seed as the same recruiter; it passes alone.
-- Gap: the board dialogs show no cancellation text, the same as for interviews there. STORY-POLY-02-4 needs it on the board too.
 
 ## 2026-12-27 — U1 no-show and ready message [POLY-02, T12b, D244, D255, D258]
 

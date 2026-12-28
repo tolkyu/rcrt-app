@@ -577,6 +577,10 @@
   pointer-events: auto;
 }
 
+body:has([data-replaces-stage-toast]) [data-slot='toast'][data-tone='success'] {
+  display: none;
+}
+
 /* Skeletons appear only if loading lasts longer than 150 ms (UI-06/UI-07); no shimmer. */
 @keyframes skeleton-appear {
   to {

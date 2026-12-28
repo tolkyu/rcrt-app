@@ -1,17 +1,17 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 
 export function PolygraphCancellationFallback({
   scheduledAt,
+  onClose,
 }: {
   scheduledAt: string;
+  onClose: () => void;
 }) {
   const t = useTranslations('applications.pipeline');
   const common = useTranslations('common');
-  const router = useRouter();
   return (
     <div
       role="alert"
@@ -25,7 +25,7 @@ export function PolygraphCancellationFallback({
         type="button"
         variant="outline"
         className="h-11"
-        onClick={() => router.push('/candidates')}
+        onClick={onClose}
       >
         {common('close')}
       </Button>

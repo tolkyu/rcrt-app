@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
+import { isPermittedSession, isStillAhead } from '@/lib/polygraph-cancellation';
 import { candidatePolygraphPlanningQuery } from '@/lib/queries/candidate-polygraph';
 
 export interface PolygraphCancellation {
@@ -42,7 +43,7 @@ export function usePolygraphCancellation(
         candidatePolygraphPlanningQuery(candidateId, applicationId).queryKey,
       )?.cancellation?.scheduledAt;
       const next = version + 1;
-      if (scheduledAt && permitted === scheduledAt)
+      if (isPermittedSession(permitted, scheduledAt))
         pending.current = {
           applicationId,
           version: next,
@@ -61,7 +62,7 @@ export function usePolygraphCancellation(
     },
     commit() {
       const taken = pending.current;
-      if (!taken || Date.parse(taken.scheduledAt) <= Date.now()) {
+      if (!taken || !isStillAhead(taken.scheduledAt)) {
         pending.current = null;
         release();
         return false;

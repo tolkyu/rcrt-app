@@ -1,9 +1,10 @@
+import { FEED_RETRY_MS } from './feed-retry';
 import { parseChangeEvent, type ChangeEvent } from './realtime-events';
 import type { RealtimeSession } from './schemas/realtime';
 
+export { FEED_RETRY_MS };
 export const FEED_BUFFER_MS = 250;
 export const FEED_JITTER_MS = 500;
-export const FEED_RETRY_MS = 30_000;
 export const FEED_REFRESH_MARGIN_MS = 60_000;
 export const FEED_MIN_REFRESH_MS = 10_000;
 

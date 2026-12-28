@@ -70,7 +70,7 @@ const application = (version: number, stage: string, losesAccess: boolean) => ({
   polygraph: { state: 'SCHEDULED', scheduledAt: AT },
 });
 
-const card = (
+export const candidateCard = (
   version: number,
   stage: string,
   losesAccess: boolean,
@@ -216,8 +216,8 @@ export function mount({
         return Response.json({ code: 'NOT_FOUND' }, { status: 404 });
       return Response.json(
         server.written
-          ? card(5, 'REJECTED', false, second)
-          : card(4, 'POLYGRAPH', losesAccess, second),
+          ? candidateCard(5, 'REJECTED', false, second)
+          : candidateCard(4, 'POLYGRAPH', losesAccess, second),
       );
     }),
   );

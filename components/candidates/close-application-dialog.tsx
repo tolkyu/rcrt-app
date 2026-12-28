@@ -44,7 +44,7 @@ export interface CloseApplicationDialogProps {
   retire: (failure: CloseFailure) => void;
   onClose: () => void;
   onClosed: () => void;
-  onCommitted?: (() => void) | undefined;
+  onCommitted?: (() => boolean | void) | undefined;
   onCloseAutoFocus: (event: Event) => void;
 }
 
@@ -190,7 +190,7 @@ export default function CloseApplicationDialog({
       return;
     }
     attempt.current = null;
-    onCommitted?.();
+    const noticeFollows = onCommitted?.() === true;
     let showSuccess = false;
     try {
       await queryClient.cancelQueries({
@@ -202,7 +202,8 @@ export default function CloseApplicationDialog({
     }
     if (showSuccess && current()) {
       onClosed();
-      toast.success(t(rejecting ? 'rejected' : 'withdrawn'));
+      if (!noticeFollows)
+        toast.success(t(rejecting ? 'rejected' : 'withdrawn'));
     }
   };
 
