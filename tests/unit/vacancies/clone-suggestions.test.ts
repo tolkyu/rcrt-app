@@ -171,6 +171,7 @@ describe('clone suggestions on the vacancy card [STORY-VAC-05-1, STORY-VAC-05-3,
     expect(document.activeElement).toBe(
       screen.getByRole('heading', { name: t.title }),
     );
+    expect(api.calls.filter((call) => call.method === 'GET')).toHaveLength(2);
   });
 
   it.each([
@@ -199,6 +200,29 @@ describe('clone suggestions on the vacancy card [STORY-VAC-05-1, STORY-VAC-05-3,
           api.calls.filter((call) => call.method === 'GET').length,
         ).toBeGreaterThan(1),
       );
+  });
+
+  it('returns focus to the add button when the owner choice is left', async () => {
+    stubApi({
+      [list]: page([item(1, 'Олена')]),
+      'POST /applications': () =>
+        problem(400, 'VALIDATION_FAILED', [
+          { path: 'body.ownerId', code: 'required' },
+        ]),
+      [`GET /candidates/${uuid(1)}/application-owners`]: () =>
+        json({
+          defaultOwnerId: uuid(902),
+          items: [{ id: uuid(902), fullName: 'Марія Коваль' }],
+        }),
+    });
+    mount();
+    await userEvent.click(await button('Олена'));
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: messages.applications.owner.back,
+      }),
+    );
+    expect(document.activeElement).toBe(await button('Олена'));
   });
 
   it('asks for the owner and sends the chosen one', async () => {

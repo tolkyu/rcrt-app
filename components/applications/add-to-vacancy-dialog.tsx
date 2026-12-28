@@ -22,7 +22,7 @@ import {
   type AddApplicationTexts,
 } from '@/components/vacancies/use-add-application';
 import { vacancyPickerQuery } from '@/lib/queries/vacancy-picker';
-import { queryKeys } from '@/lib/query-keys';
+import { cloneSuggestionQueries, queryKeys } from '@/lib/query-keys';
 import type { PendingWarnings } from '@/lib/routing-warning-errors';
 import type { VacancySummary } from '@/lib/schemas/vacancy';
 import { VACANCY_SEARCH_MAX } from '@/lib/vacancy-filters';
@@ -145,6 +145,7 @@ export default function AddToVacancyDialog({
         }),
         queryClient.invalidateQueries({ queryKey: queryKeys.candidatesAll() }),
         queryClient.invalidateQueries({ queryKey: queryKeys.tasksMe() }),
+        queryClient.invalidateQueries(cloneSuggestionQueries),
       ]),
   });
 

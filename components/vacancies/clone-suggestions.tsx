@@ -4,7 +4,15 @@ import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useEffect, useId, useMemo, useState, type RefObject } from 'react';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
+import { flushSync } from 'react-dom';
 import { OwnerPicker } from '@/components/applications/owner-picker';
 import { RoutingWarnings } from '@/components/applications/routing-warnings';
 import { Badge } from '@/components/ui/badge';
@@ -53,8 +61,10 @@ function SuggestionRow({
   const tCard = useTranslations('candidates.card');
   const format = useFormatter();
   const warningId = useId();
+  const addRef = useRef<HTMLButtonElement>(null);
   const button = (
     <Button
+      ref={addRef}
       variant="outline"
       className="h-11 w-full sm:w-auto"
       aria-disabled={locked || undefined}
@@ -132,7 +142,10 @@ function SuggestionRow({
               pending={pending}
               locked={locked}
               onPick={onPick}
-              onBack={onBack}
+              onBack={() => {
+                flushSync(onBack);
+                addRef.current?.focus();
+              }}
             />
           )}
         </div>
@@ -188,9 +201,10 @@ export default function CloneSuggestions({
     },
     refresh: ({ candidateId }) => {
       refreshApplicationCaches(queryClient, candidateId, vacancyId);
-      return queryClient.invalidateQueries({
-        queryKey: queryKeys.cloneSuggestions(vacancyId),
-      });
+      return queryClient.invalidateQueries(
+        { queryKey: queryKeys.cloneSuggestions(vacancyId) },
+        { cancelRefetch: false },
+      );
     },
   });
 
