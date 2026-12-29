@@ -110,11 +110,7 @@ function ownerOn(facts: BonusFacts, day: KyivDate): Owner {
     : currentOwner(facts);
 }
 
-function cancelled(
-  part: PartRow,
-  owner: Owner,
-  clock: Clock,
-): PartRow {
+function cancelled(part: PartRow, owner: Owner, clock: Clock): PartRow {
   return {
     ...part,
     state: 'CANCELLED',
