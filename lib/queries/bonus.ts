@@ -15,3 +15,16 @@ export const bonusPositionsQuery = () =>
         background: true,
       }),
   });
+
+export const vacancyBonusQuery = (id: string, positionId: string | null) =>
+  queryOptions({
+    queryKey: queryKeys.vacancyBonus(id, positionId),
+    retry: retryServerErrors,
+    queryFn: ({ signal }) =>
+      apiRequest(`/vacancies/${encodeURIComponent(id)}/bonus`, {
+        schema: async () =>
+          (await import('@/lib/schemas/bonus')).vacancyBonusSchema,
+        signal,
+        background: true,
+      }),
+  });

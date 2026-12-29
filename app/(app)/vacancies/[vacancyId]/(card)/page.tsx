@@ -77,6 +77,10 @@ export default async function VacancyPage({ params, searchParams }: Props) {
           id={id}
           canAuthorDrafts={authorsAnywhere(ctx.auth)}
           cloneVerticals={authorVerticalIds(ctx.auth)}
+          bonusViewer={{
+            userId: ctx.auth.userId,
+            grants: effectiveGrants(ctx.auth),
+          }}
           applications={
             <VacancyCandidatesSection
               id={id}

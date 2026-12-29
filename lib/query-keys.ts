@@ -31,6 +31,8 @@ export const queryKeys = {
       : (['rejection-reasons'] as const),
   bonusAll: () => ['bonus'] as const,
   bonusPositions: () => ['bonus', 'positions'] as const,
+  vacancyBonus: (id: string, positionId: string | null) =>
+    ['bonus', 'vacancy', id.toLowerCase(), positionId] as const,
   positionsAll: () => ['positions'] as const,
   positions: (filters: Readonly<{ status: string; verticalId?: string }>) =>
     ['positions', filters] as const,

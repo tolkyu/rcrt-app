@@ -4355,6 +4355,27 @@ const groups4 = [
       },
     ],
   },
+  {
+    screen: 'Картка вакансії: бонус',
+    role: 'Адміністратор',
+    roles: ['Адміністратор'],
+    states: [
+      ['496-admin-vacancy-bonus', 'Сума вакансії'],
+      ['497-admin-vacancy-bonus-dialog', 'Зміна бонусу вакансії'],
+    ].map(([file, heading]) => ({ file, dir: 'phase-4', heading })),
+  },
+  {
+    screen: 'Картка вакансії: бонус',
+    role: 'Рекрутер',
+    roles: ['Рекрутер'],
+    states: [
+      {
+        file: '498-recruiter-vacancy-bonus',
+        dir: 'phase-4',
+        heading: 'Лише перегляд призначеної вакансії',
+      },
+    ],
+  },
 ];
 const hasPhase4 = existsSync('screenshots/phase-4');
 

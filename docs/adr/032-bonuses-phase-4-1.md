@@ -360,6 +360,14 @@ Dev and perf seeds set `bonus_launched_at` and fixed terms.
 | Columns   | recruiter, candidate, candidate number, position, vacancy (with number), part, amount USD, earned date, state, payout month (Q-293)                     |
 | Purged    | candidate = «Кандидат №N (видалено)»                                                                                                                    |
 
+### Errata, slice b
+
+| Point                                 | As built                                                                                                                                           |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /vacancies/{id}/bonus`           | adds `editing` (stored override and amount for `expected`, position scheme, correction window, next date after a save), only with `nextChangeFrom` |
+| `POST /bonus/changes`, target vacancy | `expected.scheme` is null; the service checks the right after the scoped read, so another vertical answers 404 (story BONUS-16-1)                  |
+| Superseding an open request           | with slice c1                                                                                                                                      |
+
 ## 11. UI and performance
 
 | Screen                  | Decision                                                                                                   |

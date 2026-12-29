@@ -23,6 +23,8 @@ export function appClientMessages(messages: Messages) {
     ...Object.fromEntries(
       CLIENT_NAMESPACES.map((namespace) => [namespace, messages[namespace]]),
     ),
+    bonus: messages.bonus,
+    positions: { errors: messages.positions?.errors },
     candidates: {
       stages: messages.candidates?.stages,
       card: {

@@ -1,7 +1,6 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { MfaRequiredAlert } from '@/components/states/mfa-required-alert';
@@ -13,20 +12,24 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { FormField } from '@/components/ui/form-field';
-import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Textarea } from '@/components/ui/textarea';
 import { useReasonChars } from '@/components/ui/use-reason-chars';
 import { ApiError, apiRequest } from '@/lib/api-client';
 import { createAttemptKeys } from '@/lib/attempt-keys';
 import { bonusDollars, parseBonusDollars } from '@/lib/bonus-amount';
-import { BONUS_REASON_MAX, BONUS_SCHEMES } from '@/lib/bonus-options';
+import { BONUS_SCHEMES } from '@/lib/bonus-options';
 import { bonusPositionsQuery } from '@/lib/queries/bonus';
 import { queryKeys } from '@/lib/query-keys';
-import { reasonLength } from '@/lib/reason-length';
 import { refusedTexts } from '@/lib/reason-refusals';
 import type { BonusChange, CreateBonusChangeInput } from '@/lib/schemas/bonus';
 import { toast } from '@/lib/toast';
+import {
+  AmountField,
+  DialogBanner,
+  ReasonField,
+  reasonProblem,
+  type ReasonProblem,
+} from './bonus-dialog-parts';
 import { BonusValue, type BonusPosition } from './bonus-position-rows';
 
 type Scheme = (typeof BONUS_SCHEMES)[number];
@@ -41,7 +44,7 @@ type Banner =
 interface Errors {
   readonly amount?: boolean;
   readonly scheme?: boolean;
-  readonly reason?: 'required' | 'tooLong';
+  readonly reason?: ReasonProblem;
 }
 
 const isScheme = (value: string): value is Scheme =>
@@ -54,12 +57,6 @@ const fieldsOf = (position: BonusPosition) => ({
       : bonusDollars(position.amountMinor).toString(),
   scheme: position.amountMinor === null ? null : position.scheme,
 });
-
-const reasonProblem = (reason: string): Errors['reason'] => {
-  const length = reasonLength(reason);
-  if (length === 0) return 'required';
-  return length > BONUS_REASON_MAX ? 'tooLong' : undefined;
-};
 
 export function BonusPositionDialog({
   target,
@@ -267,13 +264,6 @@ export function BonusPositionDialog({
     offline: tNetwork('network'),
     failed: tSaving('saveFailed'),
   };
-  const reasonError =
-    errors.reason === 'required'
-      ? tCommon('confirmReasonRequired')
-      : errors.reason === 'tooLong'
-        ? tCommon('confirmReasonTooLong', { max: BONUS_REASON_MAX })
-        : chars.error;
-
   return (
     <Dialog open onOpenChange={(open) => !open && !pending && onClose()}>
       <DialogContent
@@ -291,28 +281,17 @@ export function BonusPositionDialog({
           <BonusValue position={base} />
         </DialogDescription>
         <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-          <FormField
-            id="bonus-amount"
-            label={t('amountLabel')}
-            required
+          <AmountField
+            ref={amountRef}
+            value={amount}
+            readOnly={pending}
             hint={t('hint')}
-            error={errors.amount ? t('errors.amount') : undefined}
-          >
-            {(control) => (
-              <Input
-                {...control}
-                ref={amountRef}
-                inputMode="numeric"
-                autoComplete="off"
-                value={amount}
-                readOnly={pending}
-                onChange={(event) => {
-                  setAmount(event.target.value);
-                  setErrors((current) => ({ ...current, amount: false }));
-                }}
-              />
-            )}
-          </FormField>
+            invalid={errors.amount}
+            onChange={(value) => {
+              setAmount(value);
+              setErrors((current) => ({ ...current, amount: false }));
+            }}
+          />
           <FormField
             id="bonus-scheme"
             label={t('schemeLabel')}
@@ -342,26 +321,17 @@ export function BonusPositionDialog({
               </RadioGroup>
             )}
           </FormField>
-          <FormField
-            id="bonus-reason"
-            label={t('reasonLabel')}
-            required
-            error={reasonError}
-            counter={{ count: reasonLength(reason), max: BONUS_REASON_MAX }}
-          >
-            {(control) => (
-              <Textarea
-                {...control}
-                ref={reasonRef}
-                value={reason}
-                readOnly={pending}
-                onChange={(event) => {
-                  setReason(event.target.value);
-                  setErrors((current) => ({ ...current, reason: undefined }));
-                }}
-              />
-            )}
-          </FormField>
+          <ReasonField
+            ref={reasonRef}
+            value={reason}
+            readOnly={pending}
+            problem={errors.reason}
+            refusal={chars.error}
+            onChange={(value) => {
+              setReason(value);
+              setErrors((current) => ({ ...current, reason: undefined }));
+            }}
+          />
           {banner === 'mfa' && (
             <MfaRequiredAlert
               message={tSettings('mfaRequired')}
@@ -369,16 +339,7 @@ export function BonusPositionDialog({
             />
           )}
           {banner && banner !== 'mfa' && (
-            <div
-              role="alert"
-              className="bg-warning-subtle text-warning-text flex items-start gap-2 rounded-lg p-3 text-sm"
-            >
-              <TriangleAlert
-                className="mt-0.5 size-4 shrink-0"
-                aria-hidden="true"
-              />
-              {bannerText[banner]}
-            </div>
+            <DialogBanner text={bannerText[banner]} />
           )}
           {unchanged && banner !== 'unchanged' && (
             <p className="text-muted-foreground text-sm">
