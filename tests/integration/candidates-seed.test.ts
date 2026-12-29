@@ -227,6 +227,12 @@ describe('candidate demo seed [STORY-SEED-3, D138]', () => {
     expect(row).toEqual({ routed: 1, bad: 0 });
   });
 
+  it('seeds one paid demo bonus part', async () => {
+    const paid = await db.admin`select kind, payout_month::text as month
+      from app.bonus_part where state = 'PAID'`;
+    expect([...paid]).toEqual([{ kind: 'DAY_30', month: '2026-11-01' }]);
+  });
+
   it('records a chain that ends at the stored stage, with the allowed event types only', async () => {
     const types =
       await db.admin`select distinct type from app.entity_event where candidate_id is not null order by 1`;

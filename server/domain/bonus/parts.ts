@@ -59,7 +59,7 @@ function duePart(
   period: Period,
   clock: Clock,
 ): PartRow {
-  const { probation, ownerId, fixedOn } = facts;
+  const { probation, fixedOn } = facts;
   const dueOn = ownPassFrom(period);
   const passed = probation?.status === 'PASSED';
   const endOn = probation?.actualEndDate ?? period.plannedEndDate;
@@ -80,32 +80,43 @@ function duePart(
   const closedOn = kyivDate(probation.closedAt ?? clock.now());
   const reachedOn = passed ? kyivDate(clock.now()) : closedOn;
   if (reachedOn < dueOn) return planned;
-  if (facts.ownerIsAdmin) return cancelled(planned, facts, clock);
-  const earnedOn =
+  const earnedOn = later(
     share.kind === 'DAY_30'
       ? dueOn
       : endOn < dueOn
         ? later(closedOn, dueOn)
-        : endOn;
-  return {
-    ...planned,
-    state: 'EARNED',
-    earnedOn: later(earnedOn, fixedOn),
-    recipientId: ownerId,
-  };
+        : endOn,
+    fixedOn,
+  );
+  const owner = ownerOn(facts, earnedOn);
+  if (owner.isAdmin) return cancelled(planned, owner, clock);
+  return { ...planned, state: 'EARNED', earnedOn, recipientId: owner.id };
 }
 
-function cancelled(
-  part: PartRow,
-  { ownerId, ownerIsAdmin }: BonusFacts,
-  clock: Clock,
-): PartRow {
+interface Owner {
+  readonly id: string;
+  readonly isAdmin: boolean;
+}
+
+const currentOwner = ({ ownerId, ownerIsAdmin }: BonusFacts): Owner => ({
+  id: ownerId,
+  isAdmin: ownerIsAdmin,
+});
+
+function ownerOn(facts: BonusFacts, day: KyivDate): Owner {
+  const next = facts.reassignments.find((change) => change.on > day);
+  return next
+    ? { id: next.from, isAdmin: next.fromIsAdmin }
+    : currentOwner(facts);
+}
+
+function cancelled(part: PartRow, owner: Owner, clock: Clock): PartRow {
   return {
     ...part,
     state: 'CANCELLED',
     earnedOn: null,
-    recipientId: ownerId,
-    recipientIsAdmin: ownerIsAdmin,
+    recipientId: owner.id,
+    recipientIsAdmin: owner.isAdmin,
     cancelledAt: clock.now(),
   };
 }
@@ -133,12 +144,17 @@ function partWrite(
   if (!facts.terms) return drop;
   const cancel: PartWrite | null =
     row?.state === 'PLANNED'
-      ? { type: 'update', part: cancelled(row, facts, clock) }
+      ? { type: 'update', part: cancelled(row, currentOwner(facts), clock) }
       : null;
   if (
     isRehireBlocked(
       facts.formerEmployee,
       facts.formerEmployeeLeftOn,
+      facts.addedOn,
+    ) ||
+    isRehireBlocked(
+      facts.priorProbationEndedOn !== null,
+      facts.priorProbationEndedOn,
       facts.addedOn,
     )
   )

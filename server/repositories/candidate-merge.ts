@@ -172,7 +172,7 @@ export async function touchMergeWinner(
     readonly winnerId: string;
     readonly winnerVersion: number;
     readonly lastActivityAt: Date;
-    readonly formerEmployeeLeftOn?: string;
+    readonly formerEmployee?: { readonly leftOn: string | null };
     readonly now: Date;
   },
 ): Promise<boolean> {
@@ -180,10 +180,10 @@ export async function touchMergeWinner(
     .update(candidate)
     .set({
       lastActivityAt: change.lastActivityAt,
-      ...(change.formerEmployeeLeftOn
+      ...(change.formerEmployee
         ? {
             formerEmployee: true,
-            formerEmployeeLeftOn: change.formerEmployeeLeftOn,
+            formerEmployeeLeftOn: change.formerEmployee.leftOn,
           }
         : {}),
       version: sql`${candidate.version} + 1`,

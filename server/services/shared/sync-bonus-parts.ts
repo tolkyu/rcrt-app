@@ -17,10 +17,13 @@ type FactsRow = NonNullable<Awaited<ReturnType<typeof findBonusFacts>>>;
 
 function bonusFacts(row: FactsRow): BonusFacts | null {
   const { amountMinor, scheme, fixedAt } = row;
-  if (amountMinor === null || scheme === null || fixedAt === null) return null;
+  const terms =
+    amountMinor === null || scheme === null ? null : { amountMinor, scheme };
+  if (fixedAt === null || (!terms && !row.hasParts)) return null;
   return {
     stage: row.stage,
-    terms: { amountMinor, scheme },
+    terms,
+    reassignments: row.reassignments,
     ownerId: row.ownerId,
     ownerIsAdmin: row.ownerIsAdmin,
     addedOn: kyivDate(row.addedAt),
@@ -41,6 +44,7 @@ function bonusFacts(row: FactsRow): BonusFacts | null {
           },
     formerEmployee: row.formerEmployee,
     formerEmployeeLeftOn: row.formerEmployeeLeftOn,
+    priorProbationEndedOn: row.priorProbationEndedOn,
   };
 }
 
@@ -54,13 +58,13 @@ export async function syncBonusParts(
   tx: DbExecutor,
   ctx: WriteContext,
   applicationId: string,
-): Promise<void> {
+): Promise<boolean> {
   const row = await findBonusFacts(tx, applicationId);
   const facts = row && bonusFacts(row);
-  if (!row || !facts) return;
+  if (!row || !facts) return false;
   const existing = await lockBonusParts(tx, applicationId);
   const writes = planPartWrites(facts, existing, ctx.clock);
-  if (!writes.length) return;
+  if (!writes.length) return false;
   const now = ctx.clock.now();
   const inserted = new Map<PartKind, string>();
   for (const write of writes) {
@@ -118,4 +122,5 @@ export async function syncBonusParts(
         : { ...envelope, type, payload },
     );
   }
+  return true;
 }

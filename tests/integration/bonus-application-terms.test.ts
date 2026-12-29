@@ -413,14 +413,42 @@ describe('after the launch [BONUS-02, BONUS-16, D304]', () => {
     await expect(
       attack(settled.id, `vacancy_id = '${target.id}'`),
     ).rejects.toMatchObject(REFUSED);
-    await database.admin`insert into app.bonus_part (application_id, vertical_id,
-      kind, amount_minor, state, expected_on, earned_on, recipient_id)
-      values (${settled.id}, ${world.verticalId}, 'DAY_30', 30000, 'EARNED',
-      '2026-12-02', '2026-12-02', ${world.recruiter})`;
+    await database.admin.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`insert into app.bonus_part (application_id, vertical_id,
+        kind, amount_minor, state, expected_on, earned_on, recipient_id)
+        values (${settled.id}, ${world.verticalId}, 'DAY_30', 30000, 'EARNED',
+        '2026-12-02', '2026-12-02', ${world.recruiter})`;
+    });
     await moveByDelete(world, source.id, target.id);
     expect(await terms(settled.id)).toEqual(fixed('100000'));
     expect(await terms(open.id)).toEqual(fixed('300000', SPLIT, LATER));
   });
+
+  it.each([
+    ['another amount', 300_000n],
+    ['no bonus', null],
+  ])(
+    'drops the expected parts on a move to a vacancy with %s',
+    async (_label, amount) => {
+      const world = await scene();
+      const source = await world.vacancy(0);
+      const target = await world.vacancy(1, {
+        bonusOverride: true,
+        bonusAmountMinor: amount,
+      });
+      const moved = await world.add(source.id);
+      await database.admin`insert into app.bonus_part (application_id, vertical_id,
+      kind, amount_minor, state, expected_on)
+      values (${moved.id}, ${world.verticalId}, 'DAY_30', 30000, 'PLANNED',
+      '2026-12-02')`;
+      await moveByDelete(world, source.id, target.id);
+      expect(
+        await database.admin`select id from app.bonus_part
+        where application_id = ${moved.id}`,
+      ).toHaveLength(0);
+    },
+  );
 
   it('refuses hand edits of fixed terms but not stage changes or deletion', async () => {
     const world = await scene();

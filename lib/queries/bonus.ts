@@ -17,6 +17,19 @@ export const bonusPositionsQuery = () =>
       }),
   });
 
+export const bonusLaunchQuery = () =>
+  queryOptions({
+    queryKey: queryKeys.bonusLaunch(),
+    retry: retryServerErrors,
+    queryFn: ({ signal }) =>
+      apiRequest('/bonus/launch', {
+        schema: async () =>
+          (await import('@/lib/schemas/bonus')).bonusLaunchSchema,
+        signal,
+        background: true,
+      }),
+  });
+
 export const vacancyBonusQuery = (id: string, positionId: string | null) =>
   queryOptions({
     queryKey: queryKeys.vacancyBonus(id, positionId),

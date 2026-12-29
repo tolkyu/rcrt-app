@@ -20,9 +20,10 @@ import {
   vi,
 } from 'vitest';
 import { BonusPositionsView } from '@/components/bonus/bonus-positions-view';
+import { BonusLaunch } from '@/components/bonus/bonus-launch';
 import { ApiError, apiRequest } from '@/lib/api-client';
 import { bonusClientMessages } from '@/lib/i18n/bonus-messages';
-import { bonusPositionsQuery } from '@/lib/queries/bonus';
+import { bonusLaunchQuery, bonusPositionsQuery } from '@/lib/queries/bonus';
 import type { BonusPositionList } from '@/lib/schemas/bonus';
 import messages from '@/messages/uk.json';
 
@@ -156,6 +157,12 @@ beforeEach(() => {
     options: { body?: unknown; headers?: Record<string, string> },
   ) => {
     if (path === '/bonus/positions') return Promise.resolve({ items: stored });
+    if (path === '/bonus/launch')
+      return Promise.resolve({
+        launched: true,
+        applicationCount: 0,
+        positions: [],
+      });
     writes.push({
       body: options.body,
       key: options.headers!['Idempotency-Key']!,
@@ -193,6 +200,179 @@ const value = (amount: number, scheme: string) =>
 const rowOf = (name: string) =>
   screen.getByRole('rowheader', { name }).closest('tr')!;
 const textOf = (name: string) => rowOf(name).textContent!.replace(/\s/g, ' ');
+
+describe('single bonus launch [BONUS-21]', () => {
+  const preview = {
+    launched: false,
+    applicationCount: 3,
+    positions: [
+      {
+        positionId: BUYER.id,
+        positionName: BUYER.name,
+        applicationCount: 3,
+        hasAmount: true,
+      },
+      {
+        positionId: DESIGNER.id,
+        positionName: DESIGNER.name,
+        applicationCount: 1,
+        hasAmount: false,
+      },
+    ],
+  };
+
+  function mountLaunch(initial: typeof preview | null = preview) {
+    const client = new QueryClient({
+      defaultOptions: { queries: { staleTime: Infinity, retry: false } },
+    });
+    if (initial) client.setQueryData(bonusLaunchQuery().queryKey, initial);
+    render(
+      createElement(NextIntlClientProvider, {
+        locale: 'uk',
+        messages: bonusClientMessages(messages),
+        children: createElement(QueryClientProvider, {
+          client,
+          children: createElement(BonusLaunch),
+        }),
+      }),
+    );
+    return client;
+  }
+
+  async function confirmLaunch() {
+    await userEvent.click(
+      screen.getByRole('button', { name: t.launch.button }),
+    );
+    const dialog = await screen.findByRole('alertdialog');
+    return within(dialog).getByRole('button', { name: t.launch.button });
+  }
+
+  it('disables the action while the preview loads and hides it after launch', async () => {
+    let finish!: (result: typeof preview) => void;
+    vi.mocked(apiRequest).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    mountLaunch(null);
+    expect(
+      screen
+        .getByRole('button', { name: t.launch.button })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+    finish({ ...preview, launched: true, positions: [] });
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: t.launch.button }),
+      ).toBeNull(),
+    );
+  });
+
+  it('shows a retryable preview failure and the MFA verification route', async () => {
+    vi.mocked(apiRequest).mockRejectedValueOnce(
+      new ApiError(429, 'RATE_LIMITED'),
+    );
+    vi.mocked(apiRequest).mockRejectedValueOnce(
+      new ApiError(401, 'MFA_REQUIRED'),
+    );
+    mountLaunch(null);
+    await screen.findByText(t.launch.loadError);
+    await userEvent.click(
+      screen.getByRole('button', { name: messages.common.retry }),
+    );
+    expect(
+      (
+        await screen.findByRole('link', {
+          name: messages.settings.common.mfaVerify,
+        })
+      ).getAttribute('href'),
+    ).toBe('/mfa/verify?next=%2Fsettings%2Fbonuses');
+  });
+
+  it('previews position counts, warns about missing amounts and prevents double submit', async () => {
+    let finish!: (result: typeof preview) => void;
+    vi.mocked(apiRequest).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const client = mountLaunch();
+    const refresh = vi.spyOn(client, 'invalidateQueries');
+    const confirm = await confirmLaunch();
+    const list = screen.getByRole('list', { name: t.launch.positions });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    expect(list.textContent).toContain(DESIGNER.name);
+    expect(list.textContent).toContain(t.launch.missingAmount);
+    await userEvent.dblClick(confirm);
+    expect(apiRequest).toHaveBeenCalledTimes(1);
+    expect(confirm.getAttribute('aria-busy')).toBe('true');
+    expect(apiRequest).toHaveBeenCalledWith(
+      '/bonus/launch',
+      expect.objectContaining({ method: 'POST', body: { confirm: true } }),
+    );
+    finish({ ...preview, launched: true, positions: [] });
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(client.getQueryData(bonusLaunchQuery().queryKey)).toMatchObject({
+      launched: true,
+    });
+    expect(screen.queryByRole('button', { name: t.launch.button })).toBeNull();
+    expect(refresh).toHaveBeenCalledWith({ queryKey: ['bonus'] });
+    expect(toast.success).toHaveBeenCalledWith(
+      t.launch.saved.replace('{count}', '3'),
+    );
+  });
+
+  it('blocks another launch until MFA is verified', async () => {
+    vi.mocked(apiRequest).mockRejectedValue(new ApiError(401, 'MFA_REQUIRED'));
+    mountLaunch();
+    const confirm = await confirmLaunch();
+    await userEvent.click(confirm);
+    await screen.findByRole('link', {
+      name: messages.settings.common.mfaVerify,
+    });
+    expect(confirm.getAttribute('aria-disabled')).toBe('true');
+    await userEvent.click(confirm);
+    expect(apiRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('retires the action on a concurrent launch even if refreshing fails', async () => {
+    vi.mocked(apiRequest).mockRejectedValue(
+      new ApiError(409, 'BONUS_ALREADY_LAUNCHED'),
+    );
+    const client = mountLaunch();
+    await userEvent.click(await confirmLaunch());
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(client.getQueryData(bonusLaunchQuery().queryKey)).toMatchObject({
+      launched: true,
+    });
+    expect(screen.queryByRole('button', { name: t.launch.button })).toBeNull();
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(t.launch.alreadyLaunched),
+    );
+  });
+
+  it('allows a retry after a network error', async () => {
+    vi.mocked(apiRequest).mockRejectedValueOnce(new Error('offline'));
+    vi.mocked(apiRequest).mockResolvedValueOnce({
+      ...preview,
+      launched: true,
+      positions: [],
+    });
+    mountLaunch();
+    const confirm = await confirmLaunch();
+    await userEvent.click(confirm);
+    await screen.findByText(messages.vacancies.draft.close.error.network);
+    await userEvent.click(confirm);
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(
+      vi
+        .mocked(apiRequest)
+        .mock.calls.filter(([, options]) => options.method === 'POST'),
+    ).toHaveLength(2);
+  });
+});
 
 describe('«Бонуси» list [BONUS-01, D302]', () => {
   it('shows amount and scheme or «Без бонусу», without actions for a reader', () => {
@@ -241,7 +421,9 @@ describe('«Бонуси» list [BONUS-01, D302]', () => {
     );
     expect(await screen.findByText(t.loadError)).toBeTruthy();
     expect(
-      screen.getByRole('button', { name: messages.common.retry }),
+      within(
+        screen.getByRole('region', { name: messages.positions.listLabel }),
+      ).getByRole('button', { name: messages.common.retry }),
     ).toBeTruthy();
   });
 });

@@ -37,6 +37,7 @@ import {
   BonusTable,
   type BonusPosition,
 } from './bonus-position-rows';
+import { BonusLaunch } from './bonus-launch';
 import { BonusDecisionHost } from './bonus-decision-host';
 import { BonusRequestList } from './bonus-request-list';
 import { useBonusDecision } from './use-bonus-decision';
@@ -202,6 +203,7 @@ export function BonusPositionsView({
         />
       ) : (
         <>
+          {canEdit && <BonusLaunch />}
           {requestMode && (
             <BonusRequestList
               mode={requestMode}

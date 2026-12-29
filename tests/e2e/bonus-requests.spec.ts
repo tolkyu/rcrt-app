@@ -103,7 +103,7 @@ test('Head proposes, withdraws, proposes again and Admin approves [BONUS-17, D30
     await expect(actionOn(admin, r.decline, fixture.title)).toBeFocused();
   });
 
-  await admin.goto('/');
+  await admin.goto('/home');
   await expect(
     admin.getByText(messages.dashboard.tasks.kind.BONUS_REQUEST).first(),
   ).toBeVisible();
