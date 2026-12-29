@@ -59,6 +59,7 @@ import {
   demoVacancyId,
   seedDemoVacancies,
 } from '../../server/db/seed/vacancies';
+import { allowHandMadeApplications } from '../support/hand-made-applications';
 import { createTemporaryDatabase } from './temporary-database';
 
 let db: Awaited<ReturnType<typeof createTemporaryDatabase>>;
@@ -226,6 +227,7 @@ beforeAll(async () => {
   await seedDemo(db.source);
   await seedDemoVacancies(db.source);
   await seedDemoCandidates(db.source);
+  await allowHandMadeApplications(db.admin);
 }, 120_000);
 afterAll(() => db.drop());
 

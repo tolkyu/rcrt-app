@@ -23,6 +23,7 @@ import {
   stagePath,
   syntheticContacts,
 } from './candidates';
+import { launchSeedBonuses } from './bonus';
 import { demoId } from './index';
 import { seedPerfComments } from './perf-comments';
 import { interviewFollowUps } from './perf-interviews';
@@ -87,7 +88,13 @@ interface PerfVacancy {
   vertical: number;
   positionId: string;
   leadId: string;
+  bonus: ReturnType<typeof perfBonus>;
 }
+
+const perfBonus = (position: number) =>
+  position % 2
+    ? { bonusAmountMinor: 200_000n, bonusScheme: 'FULL' as const }
+    : { bonusAmountMinor: 100_000n, bonusScheme: 'SPLIT_30_70' as const };
 
 function organisation() {
   const createdAt = new Date(fixedClockNow().getTime() - 400 * DAY);
@@ -137,6 +144,7 @@ function organisation() {
         nameKey: positionNameKey(name),
         createdBy: perfUserId(v, 'HEAD_RECRUITER'),
         createdAt,
+        ...perfBonus(p),
       });
     }
   }
@@ -153,6 +161,7 @@ function organisation() {
       id: perfId(`vacancy:${i}`),
       vertical,
       positionId: perfId(`position:${vertical}:${p}`),
+      bonus: perfBonus(p),
       leadId: perfUserId(
         vertical,
         'TEAM_LEAD',
@@ -291,6 +300,8 @@ function candidateBundle(i: number, org: Organisation, next: () => number) {
       vacancyId: vacancy.id,
       verticalId,
       positionId: vacancy.positionId,
+      ...vacancy.bonus,
+      bonusFixedAt: created,
       teamLeadId: vacancy.leadId,
       stage: end,
       maxStageReached: rank,
@@ -423,6 +434,7 @@ export async function seedPerf(
       await tx.insert(schema.userRole).values(org.roles);
       await tx.insert(schema.teamLeadPriority).values(org.priorities);
       await tx.insert(schema.position).values(org.positions);
+      await launchSeedBonuses(tx, org.verticals[0]!.createdAt!);
       for (let i = 0; i < org.vacancies.length; i += 500)
         await tx.insert(schema.vacancy).values(org.vacancies.slice(i, i + 500));
       await tx.insert(schema.vacancyRecruiter).values(org.recruiters);

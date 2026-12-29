@@ -27,6 +27,7 @@ import { listVacancyApplications } from '../../server/repositories/vacancy-appli
 import { listVacancyPoolCandidates } from '../../server/repositories/vacancy-pool';
 import { listCloneSuggestionRows } from '../../server/repositories/clone-suggestion';
 import { vacancyHistoryQuery } from '../../server/repositories/vacancy-history';
+import { allowHandMadeApplications } from '../support/hand-made-applications';
 import { createTemporaryDatabase } from './temporary-database';
 import { rewound } from '../support/rewound';
 
@@ -47,6 +48,7 @@ let captured: { query: string; params: unknown[] } | null = null;
 beforeAll(async () => {
   db = await createTemporaryDatabase();
   await seedPerf(db.source);
+  await allowHandMadeApplications(db.admin);
   const [vacancy] = await db.admin`select v.id from app.vacancy v
     where v.vertical_id = ${perfVerticalId(0)} and v.status = 'OPEN' and v.deleted_at is null
     order by v.public_no limit 1`;

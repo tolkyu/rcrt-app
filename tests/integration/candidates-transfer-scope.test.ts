@@ -42,6 +42,7 @@ import {
 } from '../../server/db/seed/index';
 import { seedDemoVacancies } from '../../server/db/seed/vacancies';
 import { rewound } from '../support/rewound';
+import { allowHandMadeApplications } from '../support/hand-made-applications';
 import { createTemporaryDatabase } from './temporary-database';
 
 /** D144(3), D146: after a transfer, an application of the old vertical grants no read and shows on no card except Admin's. */
@@ -111,6 +112,7 @@ beforeAll(async () => {
   await seedDemo(db.source);
   await seedDemoVacancies(db.source);
   await seedDemoCandidates(db.source);
+  await allowHandMadeApplications(db.admin);
   const [row] =
     await db.admin`select phone_e164 from app.candidate where id = ${XT}`;
   phone = (row!.phone_e164 as string).replace(/\D/g, '');

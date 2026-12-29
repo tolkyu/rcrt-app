@@ -22,6 +22,7 @@ import { fixedClock } from '../../server/domain/clock';
 import { NotFoundError, UnauthenticatedError } from '../../server/http/errors';
 import { readDashboardKpi } from '../../server/repositories/dashboard-kpi';
 import { getDashboardKpi } from '../../server/services/dashboard';
+import { allowHandMadeApplications } from '../support/hand-made-applications';
 import { createTemporaryDatabase } from './temporary-database';
 
 const NOW = new Date('2026-02-15T09:00:00.000Z');
@@ -38,6 +39,7 @@ let captured: { query: string; params: unknown[] }[] = [];
 beforeAll(async () => {
   db = await createTemporaryDatabase();
   await seedPerf(db.source);
+  await allowHandMadeApplications(db.admin);
   const apps =
     await db.admin`select a.id, a.candidate_id, a.vacancy_id, a.vertical_id from app.application a
     join app.candidate c on c.id = a.candidate_id
