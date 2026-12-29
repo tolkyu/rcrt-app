@@ -5,7 +5,6 @@ import { getTranslations } from 'next-intl/server';
 import { VacancyCandidatesSection } from '@/components/vacancies/vacancy-candidates-section';
 import { VacancyDetailView } from '@/components/vacancies/vacancy-detail-view';
 import { VacancyHistorySection } from '@/components/vacancies/vacancy-history-section';
-import { mayReadVacancyBonus } from '@/lib/bonus-access';
 import {
   APPLICATION_STATE_PARAM,
   parseApplicationState,
@@ -71,9 +70,7 @@ export default async function VacancyPage({ params, searchParams }: Props) {
         return null;
       }),
       loaded.then((found) =>
-        found && mayReadVacancyBonus(bonusViewer, found)
-          ? loadVacancyBonus(id, found.position?.id ?? null)
-          : undefined,
+        found ? loadVacancyBonus(bonusViewer, found) : undefined,
       ),
     ]);
   return (
