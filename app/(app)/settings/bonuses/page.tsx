@@ -4,7 +4,11 @@ import { cookies, headers } from 'next/headers';
 import { getTranslations } from 'next-intl/server';
 import { BonusPositionsView } from '@/components/bonus/bonus-positions-view';
 import { PREFERENCE_COOKIES } from '@/lib/preference-cookie';
-import { bonusPositionsQuery } from '@/lib/queries/bonus';
+import {
+  bonusPositionsQuery,
+  bonusRequestsQuery,
+  type BonusRequestMode,
+} from '@/lib/queries/bonus';
 import { isPhoneUserAgent } from '@/lib/user-agent';
 import { resolveVerticalFilter } from '@/lib/vertical-filter';
 import { can, hasAnyGrant } from '@/server/authz/can';
@@ -12,6 +16,7 @@ import type { VerticalId } from '@/server/authz/types';
 import { describeError, logger } from '@/server/observability/logger';
 import { getQueryClient } from '@/server/query/query-client';
 import { listPositionBonuses } from '@/server/services/bonus';
+import { listBonusChangeRequests } from '@/server/services/bonus-requests';
 import { requireSettingsSection } from '../../_lib/settings-section';
 import { getVisibleVerticals } from '../../_lib/verticals';
 
@@ -23,6 +28,14 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function SettingsBonusesPage() {
   const ctx = await requireSettingsSection('bonuses');
   const queryClient = getQueryClient();
+  const requestMode: BonusRequestMode | null = hasAnyGrant(
+    ctx.auth,
+    'bonus.amount.decide',
+  )
+    ? 'decide'
+    : hasAnyGrant(ctx.auth, 'bonus.amount.request')
+      ? 'request'
+      : null;
   const [cookieStore, headerStore, visible] = await Promise.all([
     cookies(),
     headers(),
@@ -35,6 +48,24 @@ export default async function SettingsBonusesPage() {
           'bonus position list prefetch failed',
         ),
     ),
+    requestMode &&
+      listBonusChangeRequests(
+        ctx,
+        requestMode === 'decide'
+          ? { status: 'PENDING' }
+          : { requestsOnly: 'true' },
+      ).then(
+        (page) =>
+          queryClient.setQueryData(bonusRequestsQuery(requestMode).queryKey, {
+            pages: [page],
+            pageParams: [null],
+          }),
+        (error: unknown) =>
+          logger.error(
+            { err: describeError(error) },
+            'bonus request list prefetch failed',
+          ),
+      ),
   ]);
   const managed = visible.items.filter((entry) =>
     can(ctx.auth, 'bonus.amount.read', {
@@ -52,6 +83,7 @@ export default async function SettingsBonusesPage() {
       <BonusPositionsView
         managedVerticals={managed}
         canEdit={hasAnyGrant(ctx.auth, 'settings.bonus_schemes.manage')}
+        requestMode={requestMode}
         initialLayout={
           isPhoneUserAgent(headerStore.get('user-agent')) ? 'cards' : 'table'
         }

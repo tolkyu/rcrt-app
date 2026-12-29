@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { BONUS_CHANGE_MODES } from '../bonus-options';
 import { movedVacancyNumbersSchema } from './moved-vacancy';
 import { probationFactsSchema } from './probation-history';
 import { PROBATION_HISTORY_TYPES } from '../candidate-history';
@@ -31,6 +32,10 @@ const userName = z.object({ user: z.string().nullable() });
 const stage = z.enum(APPLICATION_STAGES);
 const status = z.enum(VACANCY_STATUSES);
 const priority = z.enum(VACANCY_PRIORITIES);
+const bonusValue = z.object({
+  override: z.boolean(),
+  amountMinor: z.string().nullable(),
+});
 
 export const vacancyHistoryEventSchema = z
   .discriminatedUnion('type', [
@@ -55,6 +60,37 @@ export const vacancyHistoryEventSchema = z
       data: z
         .object({ from: status, to: status, reason: z.string().optional() })
         .optional(),
+    }),
+    z.object({
+      ...eventBase,
+      type: z.literal('vacancy.bonus_changed'),
+      data: z
+        .object({
+          from: bonusValue,
+          to: bonusValue,
+          reason: z.string().optional(),
+        })
+        .optional(),
+    }),
+    z.object({
+      ...eventBase,
+      type: z.literal('bonus.change_requested'),
+      data: z
+        .object({
+          mode: z.enum(BONUS_CHANGE_MODES),
+          amountMinor: z.string().nullable(),
+          reason: z.string().optional(),
+        })
+        .optional(),
+    }),
+    z.object({
+      ...eventBase,
+      type: z.literal('bonus.change_declined'),
+      data: z.object({ reason: z.string() }).optional(),
+    }),
+    z.object({
+      ...eventBase,
+      type: z.enum(['bonus.change_approved', 'bonus.change_withdrawn']),
     }),
     z.object({
       ...eventBase,

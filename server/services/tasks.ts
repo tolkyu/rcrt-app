@@ -28,6 +28,7 @@ export function hasTaskScopes(auth: AuthContext): boolean {
     scopes.firstDay,
     scopes.probationPass,
     scopes.probationOverride,
+    scopes.bonusDecide,
   ].some((scope) => scope !== null);
 }
 
@@ -41,6 +42,17 @@ function requiredAt(row: TaskRow): string {
 }
 
 export function toTaskItem(row: TaskRow): TaskItem {
+  if (row.kind === 'BONUS_REQUEST') {
+    if (row.person_name === null) throw new Error('TASK_ROW_WITHOUT_AUTHOR');
+    return {
+      kind: row.kind,
+      source: 'SYSTEM',
+      at: requiredAt(row),
+      changeId: row.application_id,
+      targetName: row.vacancy_title,
+      requestedByName: row.person_name,
+    };
+  }
   const base = {
     applicationId: row.application_id,
     candidateId: row.candidate_id,

@@ -92,5 +92,6 @@ export async function applyDeleted(
     client.invalidateQueries({ queryKey: queryKeys.candidateAll() }),
     client.invalidateQueries({ queryKey: queryKeys.applicationsAll() }),
     client.invalidateQueries({ queryKey: queryKeys.tasksMe() }),
+    client.invalidateQueries({ queryKey: queryKeys.bonusRequestsAll() }),
   ]);
 }

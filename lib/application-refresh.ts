@@ -18,6 +18,7 @@ export function refreshApplicationCaches(
       { queryKey: queryKeys.vacancyPoolAll(vacancyId) },
       { queryKey: queryKeys.vacancyHistory(vacancyId) },
       { queryKey: queryKeys.vacancy(vacancyId), exact: true },
+      { queryKey: queryKeys.vacancyBonusAll(vacancyId) },
     ]),
     cloneSuggestionQueries,
     { queryKey: queryKeys.vacanciesAll() },
@@ -27,6 +28,7 @@ export function refreshApplicationCaches(
     { queryKey: queryKeys.applicationsAll() },
     { queryKey: queryKeys.applicationAll() },
     { queryKey: queryKeys.tasksMe() },
+    { queryKey: queryKeys.bonusRequestsAll() },
     { queryKey: queryKeys.calendarAll() },
     { queryKey: queryKeys.cancellationTextsAll() },
   ];

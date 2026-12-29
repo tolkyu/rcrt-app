@@ -1,7 +1,39 @@
-import { and, eq, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  desc,
+  eq,
+  getTableColumns,
+  gt,
+  isNotNull,
+  lt,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
+import {
+  BONUS_CHANGE_PAGE,
+  type BONUS_CHANGE_STATUSES,
+} from '../../lib/bonus-options';
+import type { TimeUuidCursor } from '../../lib/schemas/cursor';
 import { POSITION_LIST_LIMIT } from '../../lib/schemas/position';
 import type { DbExecutor } from '../db';
-import { bonusChange, position } from '../db/schema';
+import {
+  appUser,
+  bonusChange,
+  position,
+  userRole,
+  vacancy,
+} from '../db/schema';
+import type { LatestVacancyChange } from '../domain/bonus/changes';
+
+const pendingColumns = {
+  id: bonusChange.id,
+  mode: bonusChange.mode,
+  amountMinor: bonusChange.amountMinor,
+  reason: bonusChange.reason,
+  requestedAt: bonusChange.requestedAt,
+  requestedBy: bonusChange.requestedBy,
+};
 
 const termColumns = {
   id: position.id,
@@ -20,8 +52,18 @@ export async function listBonusPositions(
       ...termColumns,
       name: position.name,
       isActive: position.isActive,
+      pending: pendingColumns,
+      pendingByName: appUser.fullName,
     })
     .from(position)
+    .leftJoin(
+      bonusChange,
+      and(
+        eq(bonusChange.positionId, position.id),
+        eq(bonusChange.status, 'PENDING'),
+      ),
+    )
+    .leftJoin(appUser, eq(appUser.id, bonusChange.requestedBy))
     .where(
       and(scope, verticalId ? eq(position.verticalId, verticalId) : undefined),
     )
@@ -77,3 +119,240 @@ export async function findBonusChange(db: DbExecutor, changeId: string) {
 }
 
 export type BonusChangeRow = Awaited<ReturnType<typeof insertBonusChange>>;
+
+const vacancyTermColumns = {
+  id: vacancy.id,
+  verticalId: vacancy.verticalId,
+  positionId: vacancy.positionId,
+  status: vacancy.status,
+  deletedAt: vacancy.deletedAt,
+  override: vacancy.bonusOverride,
+  amountMinor: vacancy.bonusAmountMinor,
+};
+
+export async function findVacancyBonusRow(
+  db: DbExecutor,
+  scope: SQL,
+  vacancyId: string,
+) {
+  const [row] = await db
+    .select(vacancyTermColumns)
+    .from(vacancy)
+    .where(and(eq(vacancy.id, vacancyId), scope))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function lockVacancyBonusRow(
+  db: DbExecutor,
+  scope: SQL,
+  vacancyId: string,
+) {
+  const [row] = await db
+    .select(vacancyTermColumns)
+    .from(vacancy)
+    .where(and(eq(vacancy.id, vacancyId), scope))
+    .for('no key update')
+    .limit(1);
+  return row ?? null;
+}
+
+export async function findPositionTerms(
+  db: DbExecutor,
+  positionId: string | null,
+) {
+  if (positionId === null) return { amountMinor: null, scheme: null };
+  const [row] = await db
+    .select(termColumns)
+    .from(position)
+    .where(eq(position.id, positionId))
+    .limit(1);
+  return {
+    amountMinor: row?.amountMinor ?? null,
+    scheme: row?.scheme ?? null,
+  };
+}
+
+export async function setVacancyBonus(
+  db: DbExecutor,
+  vacancyId: string,
+  terms: Pick<
+    typeof vacancy.$inferSelect,
+    'bonusOverride' | 'bonusAmountMinor'
+  >,
+): Promise<void> {
+  await db.update(vacancy).set(terms).where(eq(vacancy.id, vacancyId));
+}
+
+export const isDirectChange = (row: {
+  readonly requestedBy: string;
+  readonly decidedBy: string | null;
+  readonly requestedAt: Date;
+  readonly decidedAt: Date | null;
+}): boolean =>
+  row.requestedBy === row.decidedBy &&
+  row.requestedAt.getTime() === row.decidedAt?.getTime();
+
+export async function findLatestVacancyChange(
+  db: DbExecutor,
+  vacancyId: string,
+): Promise<LatestVacancyChange | null> {
+  const rows = await db
+    .select({
+      id: bonusChange.id,
+      correctsId: bonusChange.correctsId,
+      requestedBy: bonusChange.requestedBy,
+      decidedBy: bonusChange.decidedBy,
+      requestedAt: bonusChange.requestedAt,
+      decidedAt: bonusChange.decidedAt,
+    })
+    .from(bonusChange)
+    .where(
+      and(
+        eq(bonusChange.vacancyId, vacancyId),
+        eq(bonusChange.status, 'APPROVED'),
+      ),
+    )
+    .orderBy(desc(bonusChange.decidedAt));
+  const corrected = new Set(rows.map((row) => row.correctsId));
+  const latest = rows.find((row) => !corrected.has(row.id));
+  if (!latest) return null;
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  let root = latest;
+  while (root.correctsId) root = byId.get(root.correctsId)!;
+  return {
+    id: latest.id,
+    direct: isDirectChange(latest),
+    anchorAt: root.decidedAt!,
+  };
+}
+
+type ChangeTarget =
+  { readonly positionId: string } | { readonly vacancyId: string };
+
+const pendingOf = (target: ChangeTarget) =>
+  and(
+    'positionId' in target
+      ? eq(bonusChange.positionId, target.positionId)
+      : eq(bonusChange.vacancyId, target.vacancyId),
+    eq(bonusChange.status, 'PENDING'),
+  );
+
+export async function findPendingChange(db: DbExecutor, target: ChangeTarget) {
+  const [row] = await db
+    .select({ ...pendingColumns, requestedByName: appUser.fullName })
+    .from(bonusChange)
+    .innerJoin(appUser, eq(appUser.id, bonusChange.requestedBy))
+    .where(pendingOf(target))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function supersedePendingChange(
+  db: DbExecutor,
+  target: ChangeTarget,
+  decidedBy: string,
+  decidedAt: Date,
+): Promise<string | undefined> {
+  const [row] = await db
+    .update(bonusChange)
+    .set({ status: 'SUPERSEDED', decidedBy, decidedAt })
+    .where(pendingOf(target))
+    .returning({ id: bonusChange.id });
+  return row?.id;
+}
+
+export async function lockBonusChange(
+  db: DbExecutor,
+  scope: SQL,
+  changeId: string,
+) {
+  const [row] = await db
+    .select()
+    .from(bonusChange)
+    .where(and(eq(bonusChange.id, changeId), scope))
+    .for('no key update')
+    .limit(1);
+  return row ?? null;
+}
+
+export async function findScopedBonusChange(
+  db: DbExecutor,
+  scope: SQL,
+  changeId: string,
+) {
+  const [row] = await db
+    .select()
+    .from(bonusChange)
+    .where(and(eq(bonusChange.id, changeId), scope))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function decideBonusChange(
+  db: DbExecutor,
+  changeId: string,
+  decision: Pick<
+    typeof bonusChange.$inferInsert,
+    'status' | 'decidedBy' | 'decidedAt' | 'declineReason' | 'scheme'
+  >,
+) {
+  const [row] = await db
+    .update(bonusChange)
+    .set(decision)
+    .where(and(eq(bonusChange.id, changeId), eq(bonusChange.status, 'PENDING')))
+    .returning();
+  return row!;
+}
+
+export async function listBonusChanges(
+  db: DbExecutor,
+  scope: SQL,
+  status: (typeof BONUS_CHANGE_STATUSES)[number] | undefined,
+  cursor: TimeUuidCursor | null,
+  requestsOnly = false,
+) {
+  return db
+    .select({
+      ...getTableColumns(bonusChange),
+      targetName: sql<string>`coalesce(${position.name}, ${vacancy.title})`,
+      requestedByName: appUser.fullName,
+    })
+    .from(bonusChange)
+    .innerJoin(appUser, eq(appUser.id, bonusChange.requestedBy))
+    .leftJoin(position, eq(position.id, bonusChange.positionId))
+    .leftJoin(vacancy, eq(vacancy.id, bonusChange.vacancyId))
+    .where(
+      and(
+        scope,
+        status && eq(bonusChange.status, status),
+        requestsOnly
+          ? sql`not (${bonusChange.status} = 'APPROVED' and ${bonusChange.requestedBy} = ${bonusChange.decidedBy} and ${bonusChange.requestedAt} = ${bonusChange.decidedAt})`
+          : undefined,
+        cursor
+          ? or(
+              lt(bonusChange.requestedAt, cursor.at),
+              and(
+                eq(bonusChange.requestedAt, cursor.at),
+                gt(bonusChange.id, cursor.id),
+              ),
+            )
+          : undefined,
+      ),
+    )
+    .orderBy(sql`${bonusChange.requestedAt} desc nulls last`, bonusChange.id)
+    .limit(BONUS_CHANGE_PAGE + 1);
+}
+
+export async function listActiveAdminIds(db: DbExecutor): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ id: appUser.id })
+    .from(appUser)
+    .innerJoin(
+      userRole,
+      and(eq(userRole.userId, appUser.id), eq(userRole.role, 'ADMIN')),
+    )
+    .where(and(eq(appUser.isActive, true), isNotNull(appUser.activatedAt)))
+    .orderBy(appUser.id);
+  return rows.map((row) => row.id);
+}

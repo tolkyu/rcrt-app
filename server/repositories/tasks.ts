@@ -18,6 +18,7 @@ import { hasEligibleSourcerSql } from './sourcer-eligibility';
 import {
   appUser,
   application,
+  bonusChange,
   candidate,
   comment,
   commentMention,
@@ -26,6 +27,7 @@ import {
   interview,
   offer,
   polygraph,
+  position,
   probation,
   rescheduleRequest,
   vacancy,
@@ -76,6 +78,7 @@ const taskRowSchema = z.object({
     'PROBATION_OVERDUE',
     'VACANCY_REOPEN',
     'VACANCY_FILLED_CHECK',
+    'BONUS_REQUEST',
   ]),
   application_id: z.uuid(),
   candidate_id: z.uuid(),
@@ -564,6 +567,24 @@ function filledVacancyArms(
   ];
 }
 
+function bonusRequestArm(scope: SQL): SQL {
+  const targetId = sql`coalesce(${bonusChange.positionId}, ${bonusChange.vacancyId})`;
+  return sql`(select 'BONUS_REQUEST'::text as kind, ${bonusChange.id} as application_id,
+      ${targetId} as candidate_id, ${nullText} as candidate_name,
+      ${targetId} as vacancy_id,
+      coalesce(${position.name}, ${vacancy.title}) as vacancy_title,
+      ${instantText(sql`${bonusChange.requestedAt}`)} as at,
+      ${bonusChange.requestedAt} as sort_at, false as overdue,
+      ${nullText} as outcome, ${nameOf(sql`${bonusChange.requestedBy}`)} as person_name,
+      null::boolean as meet_missing, ${nullText} as summary, null::integer as days_left
+    from ${bonusChange}
+    left join ${position} on ${position.id} = ${bonusChange.positionId}
+    left join ${vacancy} on ${vacancy.id} = ${bonusChange.vacancyId}
+    where ${scope} and ${bonusChange.status} = 'PENDING'
+    order by ${bonusChange.requestedAt}, ${bonusChange.id}
+    limit ${TASK_ARM_LIMIT})`;
+}
+
 export function taskArms(
   scopes: ApplicationTaskScopes,
   me: string,
@@ -643,6 +664,7 @@ export function taskArms(
   if (offered) arms.push(offered);
   if (scopes.firstDay) arms.push(firstDayArm(scopes, scopes.firstDay, dates));
   arms.push(...probationEndArms(scopes, me, dates));
+  if (scopes.bonusDecide) arms.push(bonusRequestArm(scopes.bonusDecide));
   arms.push(...filledVacancyArms(scopes, me, dates));
   if (scopes.oversee) {
     arms.push(

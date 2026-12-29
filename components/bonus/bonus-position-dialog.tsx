@@ -1,7 +1,6 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { MfaRequiredAlert } from '@/components/states/mfa-required-alert';
@@ -13,20 +12,24 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { FormField } from '@/components/ui/form-field';
-import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Textarea } from '@/components/ui/textarea';
 import { useReasonChars } from '@/components/ui/use-reason-chars';
 import { ApiError, apiRequest } from '@/lib/api-client';
 import { createAttemptKeys } from '@/lib/attempt-keys';
 import { bonusDollars, parseBonusDollars } from '@/lib/bonus-amount';
-import { BONUS_REASON_MAX, BONUS_SCHEMES } from '@/lib/bonus-options';
+import { BONUS_SCHEMES } from '@/lib/bonus-options';
 import { bonusPositionsQuery } from '@/lib/queries/bonus';
 import { queryKeys } from '@/lib/query-keys';
-import { reasonLength } from '@/lib/reason-length';
 import { refusedTexts } from '@/lib/reason-refusals';
 import type { BonusChange, CreateBonusChangeInput } from '@/lib/schemas/bonus';
 import { toast } from '@/lib/toast';
+import {
+  AmountField,
+  DialogBanner,
+  ReasonField,
+  reasonProblem,
+  type ReasonProblem,
+} from './bonus-dialog-parts';
 import { BonusValue, type BonusPosition } from './bonus-position-rows';
 
 type Scheme = (typeof BONUS_SCHEMES)[number];
@@ -37,11 +40,12 @@ type Banner =
   | 'rateLimited'
   | 'offline'
   | 'failed'
+  | 'requestPending'
   | 'mfa';
 interface Errors {
   readonly amount?: boolean;
   readonly scheme?: boolean;
-  readonly reason?: 'required' | 'tooLong';
+  readonly reason?: ReasonProblem;
 }
 
 const isScheme = (value: string): value is Scheme =>
@@ -55,18 +59,14 @@ const fieldsOf = (position: BonusPosition) => ({
   scheme: position.amountMinor === null ? null : position.scheme,
 });
 
-const reasonProblem = (reason: string): Errors['reason'] => {
-  const length = reasonLength(reason);
-  if (length === 0) return 'required';
-  return length > BONUS_REASON_MAX ? 'tooLong' : undefined;
-};
-
 export function BonusPositionDialog({
   target,
+  request,
   onClose,
   onCloseAutoFocus,
 }: {
   target: BonusPosition;
+  request: boolean;
   onClose: () => void;
   onCloseAutoFocus: (event: Event) => void;
 }) {
@@ -103,7 +103,7 @@ export function BonusPositionDialog({
   const unchanged =
     base.amountMinor !== null &&
     parsed === base.amountMinor &&
-    scheme === base.scheme;
+    (request || scheme === base.scheme);
   const initial = fieldsOf(base);
   const dirty =
     amount !== initial.amount || scheme !== initial.scheme || reason !== '';
@@ -154,6 +154,9 @@ export function BonusPositionDialog({
       case 'NOTHING_CHANGED':
         await adoptStored();
         return setBanner('unchanged');
+      case 'BONUS_REQUEST_PENDING':
+        void queryClient.invalidateQueries({ queryKey: queryKeys.bonusAll() });
+        return setBanner('requestPending');
       case 'VALIDATION_FAILED':
         return refuseFields(error, body);
       case 'MFA_REQUIRED':
@@ -188,7 +191,16 @@ export function BonusPositionDialog({
         schema: async () =>
           (await import('@/lib/schemas/bonus')).bonusChangeSchema,
       }),
-    onSuccess: (saved: BonusChange) => {
+    onSuccess: async (saved: BonusChange) => {
+      if (saved.status === 'PENDING') {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: queryKeys.bonusAll() }),
+          queryClient.invalidateQueries({ queryKey: queryKeys.tasksMe() }),
+        ]);
+        if (!mounted.current) return;
+        toast.success(t('request.sent'));
+        return onClose();
+      }
       queryClient.setQueryData(
         bonusPositionsQuery().queryKey,
         (current) =>
@@ -205,6 +217,7 @@ export function BonusPositionDialog({
           },
       );
       void queryClient.invalidateQueries({ queryKey: queryKeys.bonusAll() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.tasksMe() });
       if (!mounted.current) return;
       toast.success(t('saved'));
       onClose();
@@ -239,14 +252,19 @@ export function BonusPositionDialog({
     const problem = reasonProblem(reason);
     setErrors({
       amount: parsed === null,
-      scheme: scheme === null,
+      scheme: !request && scheme === null,
       reason: problem,
     });
     if (parsed === null) return amountRef.current?.focus();
-    if (scheme === null) return schemeRef.current?.focus();
+    if (!request && scheme === null) return schemeRef.current?.focus();
     if (problem) return reasonRef.current?.focus();
     if (chars.focusIfInvalid()) return;
-    send({ ...shared(), mode: 'SET', amountMinor: parsed, scheme });
+    send({
+      ...shared(),
+      mode: 'SET',
+      amountMinor: parsed,
+      ...(!request && scheme && { scheme }),
+    });
   };
 
   const remove = () => {
@@ -266,14 +284,8 @@ export function BonusPositionDialog({
     rateLimited: tPositions('rateLimited'),
     offline: tNetwork('network'),
     failed: tSaving('saveFailed'),
+    requestPending: t('request.errors.pending'),
   };
-  const reasonError =
-    errors.reason === 'required'
-      ? tCommon('confirmReasonRequired')
-      : errors.reason === 'tooLong'
-        ? tCommon('confirmReasonTooLong', { max: BONUS_REASON_MAX })
-        : chars.error;
-
   return (
     <Dialog open onOpenChange={(open) => !open && !pending && onClose()}>
       <DialogContent
@@ -292,77 +304,59 @@ export function BonusPositionDialog({
           <BonusValue position={base} />
         </DialogDescription>
         <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-          <FormField
-            id="bonus-amount"
-            label={t('amountLabel')}
-            required
+          <AmountField
+            ref={amountRef}
+            value={amount}
+            readOnly={pending}
             hint={t('hint')}
-            error={errors.amount ? t('errors.amount') : undefined}
-          >
-            {(control) => (
-              <Input
-                {...control}
-                ref={amountRef}
-                inputMode="numeric"
-                autoComplete="off"
-                value={amount}
-                readOnly={pending}
-                onChange={(event) => {
-                  setAmount(event.target.value);
-                  setErrors((current) => ({ ...current, amount: false }));
-                }}
-              />
-            )}
-          </FormField>
-          <FormField
-            id="bonus-scheme"
-            label={t('schemeLabel')}
-            layout="group"
-            required
-            error={errors.scheme ? t('errors.scheme') : undefined}
-          >
-            {(control) => (
-              <RadioGroup
-                {...control}
-                value={scheme ?? ''}
-                onValueChange={(value) => {
-                  if (pending || !isScheme(value)) return;
-                  setScheme(value);
-                  setErrors((current) => ({ ...current, scheme: false }));
-                }}
-              >
-                {BONUS_SCHEMES.map((value, index) => (
-                  <RadioGroupItem
-                    key={value}
-                    ref={index === 0 ? schemeRef : undefined}
-                    id={`bonus-scheme-${value}`}
-                    value={value}
-                    label={t(`scheme.${value}`)}
-                  />
-                ))}
-              </RadioGroup>
-            )}
-          </FormField>
-          <FormField
-            id="bonus-reason"
-            label={t('reasonLabel')}
-            required
-            error={reasonError}
-            counter={{ count: reasonLength(reason), max: BONUS_REASON_MAX }}
-          >
-            {(control) => (
-              <Textarea
-                {...control}
-                ref={reasonRef}
-                value={reason}
-                readOnly={pending}
-                onChange={(event) => {
-                  setReason(event.target.value);
-                  setErrors((current) => ({ ...current, reason: undefined }));
-                }}
-              />
-            )}
-          </FormField>
+            invalid={errors.amount}
+            onChange={(value) => {
+              setAmount(value);
+              setErrors((current) => ({ ...current, amount: false }));
+            }}
+          />
+          {!request && (
+            <FormField
+              id="bonus-scheme"
+              label={t('schemeLabel')}
+              layout="group"
+              required
+              error={errors.scheme ? t('errors.scheme') : undefined}
+            >
+              {(control) => (
+                <RadioGroup
+                  {...control}
+                  value={scheme ?? ''}
+                  onValueChange={(value) => {
+                    if (pending || !isScheme(value)) return;
+                    setScheme(value);
+                    setErrors((current) => ({ ...current, scheme: false }));
+                  }}
+                >
+                  {BONUS_SCHEMES.map((value, index) => (
+                    <RadioGroupItem
+                      key={value}
+                      ref={index === 0 ? schemeRef : undefined}
+                      id={`bonus-scheme-${value}`}
+                      value={value}
+                      label={t(`scheme.${value}`)}
+                    />
+                  ))}
+                </RadioGroup>
+              )}
+            </FormField>
+          )}
+          <ReasonField
+            ref={reasonRef}
+            value={reason}
+            readOnly={pending}
+            problem={errors.reason}
+            refusal={chars.error}
+            onChange={(value) => {
+              setReason(value);
+              setErrors((current) => ({ ...current, reason: undefined }));
+            }}
+          />
           {banner === 'mfa' && (
             <MfaRequiredAlert
               message={tSettings('mfaRequired')}
@@ -370,16 +364,7 @@ export function BonusPositionDialog({
             />
           )}
           {banner && banner !== 'mfa' && (
-            <div
-              role="alert"
-              className="bg-warning-subtle text-warning-text flex items-start gap-2 rounded-lg p-3 text-sm"
-            >
-              <TriangleAlert
-                className="mt-0.5 size-4 shrink-0"
-                aria-hidden="true"
-              />
-              {bannerText[banner]}
-            </div>
+            <DialogBanner text={bannerText[banner]} />
           )}
           {unchanged && banner !== 'unchanged' && (
             <p className="text-muted-foreground text-sm">
@@ -407,7 +392,11 @@ export function BonusPositionDialog({
               {tSaving('cancel')}
             </Button>
             <Button type="submit" disabled={unchanged} aria-disabled={pending}>
-              {pendingMode === 'SET' ? tSaving('saving') : t('save')}
+              {pendingMode === 'SET'
+                ? tSaving('saving')
+                : request
+                  ? t('request.propose')
+                  : t('save')}
             </Button>
           </div>
         </form>

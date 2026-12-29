@@ -4,6 +4,7 @@ import type { DbExecutor } from '../../db';
 import { fillsVacancy } from '../../domain/vacancy-status/transitions';
 import { appendEvent, emitVacancyChange } from '../../events';
 import { ConflictError } from '../../http/errors';
+import { supersedePendingChange } from '../../repositories/bonus';
 import { listActiveHeadRecruiters } from '../../repositories/event-addressees';
 import { lockVacancy, updateVacancy } from '../../repositories/vacancy';
 import { listRecruiterIds } from '../../repositories/vacancy-recruiter';
@@ -28,6 +29,7 @@ export async function fillIfFull(
     now,
   );
   if (!applied) throw new ConflictError('STALE_STATE');
+  await supersedePendingChange(tx, { vacancyId }, ctx.auth.userId, now);
   const { verticalId } = row;
   const [heads, recruiters] = await Promise.all([
     listActiveHeadRecruiters(tx, verticalId),

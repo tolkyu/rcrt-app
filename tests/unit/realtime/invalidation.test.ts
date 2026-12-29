@@ -101,3 +101,32 @@ describe('a comment change [ADR-027 §7]', () => {
       expect(client.getQueryState(queryKey)?.isInvalidated).toBe(false);
   });
 });
+
+describe('a vacancy change and the bonus requests [BONUS-17]', () => {
+  it('reads the request queue, the positions and the vacancy bonus again', async () => {
+    const client = new QueryClient();
+    const watched = [
+      queryKeys.bonusRequests('decide'),
+      queryKeys.bonusRequests('request'),
+      queryKeys.bonusPositions(),
+      queryKeys.vacancyBonus(ID, null),
+      queryKeys.tasksMe(),
+    ] as const;
+    for (const queryKey of watched) client.setQueryData(queryKey, 'cached');
+    await applyChanges(client, [event('vacancy')]);
+    for (const queryKey of watched)
+      expect(client.getQueryState(queryKey)?.isInvalidated).toBe(true);
+  });
+
+  it('fetches nothing for a request query that is not on screen', async () => {
+    const client = new QueryClient();
+    const queryFn = vi.fn(async () => 'rows');
+    await client.prefetchQuery({
+      queryKey: queryKeys.bonusRequests('decide'),
+      queryFn,
+    });
+    queryFn.mockClear();
+    await applyChanges(client, [event('vacancy')]);
+    expect(queryFn).not.toHaveBeenCalled();
+  });
+});

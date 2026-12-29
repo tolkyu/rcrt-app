@@ -25,7 +25,10 @@ import {
   type PositionVertical,
 } from '@/lib/position-list';
 import { positionNameKey } from '@/lib/position-name';
-import { bonusPositionsQuery } from '@/lib/queries/bonus';
+import {
+  bonusPositionsQuery,
+  type BonusRequestMode,
+} from '@/lib/queries/bonus';
 import { toast } from '@/lib/toast';
 import { useListLayout, type ListLayout } from '@/lib/use-list-layout';
 import { ALL_VERTICALS } from '@/lib/vertical-filter';
@@ -34,6 +37,10 @@ import {
   BonusTable,
   type BonusPosition,
 } from './bonus-position-rows';
+import { BonusDecisionHost } from './bonus-decision-host';
+import { BonusRequestList } from './bonus-request-list';
+import { useBonusDecision } from './use-bonus-decision';
+import { useBonusTerms } from './use-bonus-terms';
 
 const BonusPositionDialog = lazy(() =>
   import('./bonus-position-dialog').then((module) => ({
@@ -46,11 +53,13 @@ export function BonusPositionsView({
   defaultVertical,
   initialLayout,
   canEdit,
+  requestMode,
 }: {
   managedVerticals: readonly PositionVertical[];
   defaultVertical: string;
   initialLayout: ListLayout;
   canEdit: boolean;
+  requestMode: BonusRequestMode | null;
 }) {
   const t = useTranslations('bonus');
   const tPositions = useTranslations('positions');
@@ -70,6 +79,10 @@ export function BonusPositionsView({
   const [search, setSearch] = useState('');
   const [target, setTarget] = useState<BonusPosition | null>(null);
   const focusAfterClose = useRef('');
+  const withdrawal = useBonusDecision(() =>
+    focusByKey(focusAfterClose.current),
+  );
+  const { proposed } = useBonusTerms();
 
   const navigate = (next: { vertical?: string; inactive?: boolean }) => {
     const value = positionsSearch({
@@ -110,8 +123,28 @@ export function BonusPositionsView({
   const grouped = vertical === ALL_VERTICALS && managedVerticals.length > 1;
 
   const openDialog = (position: BonusPosition) => {
-    focusAfterClose.current = `edit:${position.id}`;
+    focusAfterClose.current = `${canEdit ? 'edit' : 'propose'}:${position.id}`;
     setTarget(position);
+  };
+
+  const withdraw = (
+    { id, name, pendingChange }: BonusPosition,
+    trigger: HTMLElement,
+  ) => {
+    if (!pendingChange) return;
+    focusAfterClose.current = `propose:${id}`;
+    withdrawal.decide(
+      {
+        action: 'withdraw',
+        request: {
+          id: pendingChange.id,
+          summary: `${name}: ${proposed(pendingChange)}`,
+          needsScheme: false,
+          vacancyId: null,
+        },
+      },
+      trigger,
+    );
   };
 
   let body: ReactNode;
@@ -153,6 +186,8 @@ export function BonusPositionsView({
         groups={matched}
         grouped={grouped}
         onEdit={canEdit ? openDialog : null}
+        onPropose={openDialog}
+        onWithdraw={withdraw}
       />
     );
   }
@@ -167,6 +202,13 @@ export function BonusPositionsView({
         />
       ) : (
         <>
+          {requestMode && (
+            <BonusRequestList
+              mode={requestMode}
+              layout={layout}
+              fallbackFocusId="bonus-search"
+            />
+          )}
           <section
             aria-label={tPositions('filtersLabel')}
             className="mb-4 flex flex-wrap items-end gap-x-6 gap-y-2"
@@ -239,6 +281,7 @@ export function BonusPositionsView({
           </p>
         </>
       )}
+      <BonusDecisionHost {...withdrawal} />
       {target && (
         <LoadBoundary
           key={target.id}
@@ -251,6 +294,7 @@ export function BonusPositionsView({
           <Suspense fallback={null}>
             <BonusPositionDialog
               target={target}
+              request={!canEdit}
               onClose={() => setTarget(null)}
               onCloseAutoFocus={(event) => {
                 event.preventDefault();

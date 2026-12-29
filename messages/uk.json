@@ -192,7 +192,8 @@
         "PROBATION_ENDING": "Випробування закінчується",
         "PROBATION_OVERDUE": "Завершіть випробування",
         "VACANCY_REOPEN": "Відкрити знову?",
-        "VACANCY_FILLED_CHECK": "Вакансію заповнено: перевірте кандидатуру"
+        "VACANCY_FILLED_CHECK": "Вакансію заповнено: перевірте кандидатуру",
+        "BONUS_REQUEST": "Розгляньте запит на бонус"
       },
       "probationPlanned": "Планований перший день: {date}",
       "probationDaysLeft": "Залишилось {n} дн.",
@@ -210,7 +211,8 @@
         "TL_SILENT": "З {date}",
         "PROBATION_ENDING": "Випробування до {date}",
         "VACANCY_REOPEN": "{date}",
-        "VACANCY_FILLED_CHECK": "{date}"
+        "VACANCY_FILLED_CHECK": "{date}",
+        "BONUS_REQUEST": "{date}"
       },
       "decide": {
         "accept": "Прийняти",
@@ -919,7 +921,8 @@
         "probationDays": "Випробувальний термін",
         "descriptionDoc": "Опис",
         "requirementsDoc": "Вимоги",
-        "unknown": "Інше поле"
+        "unknown": "Інше поле",
+        "bonus": "Бонус"
       },
       "events": {
         "filled": "Вакансію заповнено",
@@ -959,7 +962,17 @@
         "vacancyMoved": "Переведено з вакансії {from} на вакансію {to}",
         "vacancyMovedFrom": "Переведено з вакансії {from}",
         "vacancyMovedTo": "Переведено на вакансію {to}",
-        "vacancyMovedBare": "Переведено на іншу вакансію"
+        "vacancyMovedBare": "Переведено на іншу вакансію",
+        "bonusChanged": "Змінено бонус вакансії",
+        "bonusRequested": "Запит на зміну бонусу",
+        "bonusApproved": "Запит на зміну бонусу: затверджено",
+        "bonusDeclined": "Запит на зміну бонусу: відхилено",
+        "bonusWithdrawn": "Запит на зміну бонусу: відкликано"
+      },
+      "bonus": {
+        "asPosition": "Як у посади",
+        "none": "Без бонусу",
+        "amount": "{amount} USD"
       }
     },
     "actions": {
@@ -1320,6 +1333,7 @@
     "title": "Бонуси",
     "none": "Без бонусу",
     "value": "{amount} USD · {scheme}",
+    "amount": "{amount} USD",
     "scheme": {
       "SPLIT_30_70": "30/70: 30% після 30 днів роботи, 70% після випробування",
       "FULL": "100% після випробування"
@@ -1340,11 +1354,38 @@
     "remove": "Прибрати бонус",
     "errors": {
       "amount": "Вкажіть цілу суму від 1 до 1 000 000 USD",
-      "scheme": "Оберіть схему"
+      "scheme": "Оберіть схему",
+      "schemeMissing": "Спочатку задайте схему для посади"
     },
     "saved": "Бонус збережено",
     "stale": "Дані вже змінилися",
-    "loadError": "Не вдалося завантажити бонуси."
+    "loadError": "Не вдалося завантажити бонуси.",
+    "vacancy": {
+      "title": "Бонус",
+      "asPosition": "Як у посади",
+      "own": "Сума вакансії"
+    },
+    "limit": "Наступна зміна можлива з {date, date, ::dd.MM.yyyy}.",
+    "request": {
+      "title": "Запити на зміну бонусу",
+      "propose": "Запропонувати суму",
+      "approve": "Затвердити",
+      "decline": "Відхилити",
+      "withdraw": "Відкликати запит",
+      "status": {
+        "PENDING": "Очікує рішення адміністратора",
+        "APPROVED": "Затверджено",
+        "DECLINED": "Відхилено",
+        "WITHDRAWN": "Відкликано",
+        "SUPERSEDED": "Неактуальний"
+      },
+      "errors": {
+        "pending": "Для цього об’єкта вже є відкритий запит.",
+        "decided": "Запит уже опрацьовано."
+      },
+      "commentLabel": "Коментар до рішення",
+      "sent": "Запит надіслано"
+    }
   },
   "errors": {
     "BODY_TOO_LARGE": "Розмір запиту перевищує 1 МБ.",
@@ -2063,10 +2104,17 @@
         "applications": "Кандидатури",
         "polygraph": "Поліграф",
         "offer": "Офер",
+        "bonus": "Бонуси",
         "comments": "Коментарі",
         "privateNotes": "Приватні нотатки"
       },
       "actions": {
+        "bonus": {
+          "change_requested": "Запит на зміну бонусу",
+          "change_approved": "Запит на зміну бонусу: затверджено",
+          "change_declined": "Запит на зміну бонусу: відхилено",
+          "change_withdrawn": "Запит на зміну бонусу: відкликано"
+        },
         "polygraph": {
           "assigned": "Призначено HR-менеджера на поліграф",
           "scheduled": "Поліграф заплановано",
@@ -2199,7 +2247,8 @@
           "status_changed": "Змінено статус вакансії",
           "urgency_changed": "Змінено терміновість вакансії",
           "priority_override_changed": "Змінено пріоритет тімліда для вакансії",
-          "deleted": "Видалено вакансію"
+          "deleted": "Видалено вакансію",
+          "bonus_changed": "Змінено бонус вакансії"
         }
       },
       "fileUploadedCv": "Завантажено резюме",
@@ -2237,7 +2286,8 @@
         "bonusAmountUsd": "Сума бонусу, USD",
         "bonusScheme": "Схема виплати",
         "fields": "Змінені поля",
-        "changedFields": "Змінені поля"
+        "changedFields": "Змінені поля",
+        "bonusOverride": "Сума вакансії"
       },
       "loadMore": "Показати ще",
       "loadNewer": "Показати новіші",

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { VacancyStatus } from '@/server/authz/types';
 import {
   changeRefusal,
+  isCorrectable,
   nextVacancyChangeOn,
 } from '@/server/domain/bonus/changes';
 import type {
@@ -272,5 +273,30 @@ describe('changeRefusal [BONUS-16, 17, 18, ADR-032 §7]', () => {
 
   it('does not limit positions in time', () => {
     expect(codeOf(position(), change(positionNow))).toBeNull();
+  });
+});
+
+describe('24-hour correction window [D317]', () => {
+  const anchorAt = new Date('2026-12-29T10:00:00Z');
+  const latest = { id: 'change', direct: true, anchorAt };
+
+  it.each([
+    ['at the same instant', latest, '2026-12-29T10:00:00.000Z', true],
+    [
+      'one millisecond before the end',
+      latest,
+      '2026-12-30T09:59:59.999Z',
+      true,
+    ],
+    ['at 24 hours', latest, '2026-12-30T10:00:00.000Z', false],
+    [
+      'for an approved request',
+      { ...latest, direct: false },
+      '2026-12-29T11:00:00.000Z',
+      false,
+    ],
+    ['without a change', null, '2026-12-29T11:00:00.000Z', false],
+  ])('%s', (_name, change, now, expected) => {
+    expect(isCorrectable(change, new Date(now))).toBe(expected);
   });
 });

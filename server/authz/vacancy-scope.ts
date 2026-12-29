@@ -11,6 +11,7 @@ import {
 } from 'drizzle-orm';
 import {
   APPLICATION_SUBJECT_EVENT_TYPES,
+  BONUS_REQUEST_EVENT_TYPES,
   VACANCY_SUBJECT_EVENT_TYPES,
 } from '../../lib/vacancy-history-types';
 import {
@@ -100,6 +101,12 @@ export function vacancyReadWhere(
   return readWhere(ctx, vacancyReadScope(ctx), status);
 }
 
+export const vacancyBonusWhere = (ctx: AuthContext): SQL =>
+  and(
+    vacancyReadWhere(ctx),
+    scopeWhere(ctx, 'bonus.amount.read', vacancyScope),
+  )!;
+
 export function addsApplicationsIn(
   ctx: AuthContext,
   verticalId: string,
@@ -182,8 +189,7 @@ export function vacancyHistoryWhere(
   ctx: AuthContext,
   visible: { readonly id: string; readonly verticalId: string },
 ): SQL {
-  return and(
-    eq(entityEvent.vacancyId, visible.id),
+  const general = and(
     eq(entityEvent.sensitivity, 'GENERAL'),
     or(
       and(
@@ -207,7 +213,30 @@ export function vacancyHistoryWhere(
         )})`,
       ),
     ),
-  )!;
+  );
+  const onVacancy = (scope: SQL) =>
+    sql`exists (select 1 from ${vacancy} where ${and(eq(vacancy.id, visible.id), scope)})`;
+  const bonus = and(
+    eq(entityEvent.sensitivity, 'BONUS'),
+    eq(entityEvent.subjectType, 'vacancy'),
+    eq(entityEvent.subjectId, visible.id),
+    or(
+      and(
+        eq(entityEvent.type, 'vacancy.bonus_changed'),
+        onVacancy(scopeWhere(ctx, 'bonus.amount.read', vacancyScope)),
+      ),
+      and(
+        inArray(entityEvent.type, [...BONUS_REQUEST_EVENT_TYPES]),
+        onVacancy(
+          or(
+            scopeWhere(ctx, 'bonus.amount.request', vacancyScope),
+            scopeWhere(ctx, 'bonus.amount.decide', vacancyScope),
+          )!,
+        ),
+      ),
+    ),
+  );
+  return and(eq(entityEvent.vacancyId, visible.id), or(general, bonus))!;
 }
 
 export async function findVisibleVacancyOrThrow<T>(
