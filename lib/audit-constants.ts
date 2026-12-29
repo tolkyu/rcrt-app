@@ -43,6 +43,7 @@ export const AUDIT_ACTION_GROUPS = {
     'vacancy.recruiter_assigned',
     'vacancy.recruiter_unassigned',
     'vacancy.status_changed',
+    'vacancy.bonus_changed',
     'vacancy.team_lead_assigned',
     'vacancy.team_lead_changed',
     'vacancy.updated',

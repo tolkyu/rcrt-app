@@ -1,8 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import {
-  IDEMPOTENCY_TTL_MS,
-  idempotencyKeySchema,
-} from '../../lib/idempotency';
+import { idempotencyKeySchema } from '../../lib/idempotency';
 import {
   bonusPositionListQuerySchema,
   createBonusChangeSchema,
@@ -10,6 +7,7 @@ import {
   type BonusPositionList,
   type BonusPositionListQuery,
   type CreateBonusChangeInput,
+  type ParsedBonusChange,
 } from '../../lib/schemas/bonus';
 import { POSITION_LIST_LIMIT } from '../../lib/schemas/position';
 import { writeAudit } from '../audit';
@@ -28,16 +26,17 @@ import {
   listBonusPositions,
   lockBonusPosition,
   setPositionBonus,
-  type BonusChangeRow,
 } from '../repositories/bonus';
-import { claimIdempotencyKey } from '../repositories/idempotency';
 import { requestHash } from '../security/idempotency';
 import { PositionListOverflowError } from './position';
-
-const CHANGE_OPERATION = 'bonus.change';
-
-const money = (value: bigint | null) => value?.toString() ?? null;
-const dollars = (value: bigint | null) => money(value && value / 100n);
+import {
+  claimChange,
+  dollars,
+  money,
+  toChange,
+  type ChangeAttempt,
+} from './shared/bonus-change';
+import { changeVacancyBonus } from './vacancy-bonus';
 
 function requireBonusAccess(
   auth: AuthContext,
@@ -68,47 +67,36 @@ export async function listPositionBonuses(
   };
 }
 
-function toChange(row: BonusChangeRow): BonusChange {
-  return {
-    id: row.id,
-    target: row.positionId
-      ? { type: 'POSITION', id: row.positionId }
-      : { type: 'VACANCY', id: row.vacancyId! },
-    mode: row.mode,
-    amountMinor: money(row.amountMinor),
-    scheme: row.scheme,
-    status: row.status,
-    reason: row.reason,
-    requestedAt: row.requestedAt.toISOString(),
-    decidedAt: row.decidedAt?.toISOString() ?? null,
-  };
-}
-
 export async function changeBonus(
   ctx: RequestContext,
   input: CreateBonusChangeInput,
   rawKey: string,
 ): Promise<BonusChange> {
-  requireBonusAccess(ctx.auth, ['settings.bonus_schemes.manage']);
+  requirePermission(ctx.auth, 'bonus.amount.read');
   const key = idempotencyKeySchema.parse(rawKey);
   const body = createBonusChangeSchema.parse(input);
-  const hash = requestHash(body);
-  const now = ctx.clock.now();
-  const changeId = randomUUID();
+  const attempt = {
+    key,
+    hash: requestHash(body),
+    changeId: randomUUID(),
+    now: ctx.clock.now(),
+  };
+  return body.target.type === 'VACANCY'
+    ? changeVacancyBonus(ctx, body, attempt)
+    : changePositionBonus(ctx, body, attempt);
+}
+
+async function changePositionBonus(
+  ctx: RequestContext,
+  body: ParsedBonusChange,
+  attempt: ChangeAttempt,
+): Promise<BonusChange> {
+  requireBonusAccess(ctx.auth, ['settings.bonus_schemes.manage']);
+  const { changeId, now } = attempt;
   const positionId = body.target.id;
 
   return ctx.db.transaction(async (tx) => {
-    const claim = await claimIdempotencyKey(tx, {
-      userId: ctx.auth.userId,
-      operation: CHANGE_OPERATION,
-      key,
-      requestHash: hash,
-      resourceId: changeId,
-      now,
-      expiredBefore: new Date(now.getTime() - IDEMPOTENCY_TTL_MS),
-    });
-    if (claim.replayed && claim.requestHash !== hash)
-      throw new ConflictError('IDEMPOTENCY_KEY_REUSED');
+    const claim = await claimChange(tx, ctx, attempt);
 
     const current = await findVisibleOrThrow(
       ctx.auth,

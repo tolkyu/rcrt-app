@@ -410,5 +410,278 @@
       }
     },
     "status": 201
+  },
+  {
+    "operation": "listVacancies",
+    "name": "Admin reads the Team Lead for the bonus run",
+    "as": "admin",
+    "query": {
+      "limit": "100"
+    },
+    "status": 200,
+    "script": "bonus-team-lead"
+  },
+  {
+    "operation": "createVacancy",
+    "name": "Head Recruiter publishes a vacancy for the bonus run",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "bonus-vacancy-{{bonus_run}}"
+    },
+    "body": {
+      "mode": "PUBLISH",
+      "verticalId": "{{bonus_vertical_id}}",
+      "positionId": "{{bonus_position_id}}",
+      "title": "Тест API бонус {{bonus_run}}",
+      "teamLeadId": "{{bonus_team_lead_id}}"
+    },
+    "status": 201,
+    "script": "bonus-vacancy-created"
+  },
+  {
+    "operation": "getVacancyBonus",
+    "name": "no token",
+    "as": null,
+    "params": {
+      "vacancyId": "{{bonus_vacancy_id}}"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "getVacancyBonus",
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "params": {
+      "vacancyId": "{{bonus_vacancy_id}}"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "getVacancyBonus",
+    "name": "Finance has no amounts",
+    "as": "finance",
+    "params": {
+      "vacancyId": "{{bonus_vacancy_id}}"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getVacancyBonus",
+    "name": "Team Lead of the vacancy has no amounts",
+    "as": "tl_vasyl",
+    "params": {
+      "vacancyId": "{{bonus_vacancy_id}}"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getVacancyBonus",
+    "name": "HR has no amounts",
+    "as": "hr",
+    "params": {
+      "vacancyId": "{{bonus_vacancy_id}}"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getVacancyBonus",
+    "name": "a Recruiter who is not assigned",
+    "as": "recruiter_gambling",
+    "params": {
+      "vacancyId": "{{bonus_vacancy_id}}"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "createBonusChange",
+    "name": "vacancy: Head Recruiter cannot change directly",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "bonus-vac-{{bonus_run}}-head"
+    },
+    "body": {
+      "target": {
+        "type": "VACANCY",
+        "id": "{{bonus_vacancy_id}}"
+      },
+      "mode": "SET",
+      "reason": "Зміна з Postman",
+      "expected": {
+        "override": false,
+        "amountMinor": null,
+        "scheme": null
+      },
+      "amountMinor": "150000"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "createBonusChange",
+    "name": "vacancy: Finance cannot change",
+    "as": "finance",
+    "headers": {
+      "Idempotency-Key": "bonus-vac-{{bonus_run}}-finc"
+    },
+    "body": {
+      "target": {
+        "type": "VACANCY",
+        "id": "{{bonus_vacancy_id}}"
+      },
+      "mode": "SET",
+      "reason": "Зміна з Postman",
+      "expected": {
+        "override": false,
+        "amountMinor": null,
+        "scheme": null
+      },
+      "amountMinor": "150000"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "createBonusChange",
+    "name": "vacancy: a scheme is refused",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "bonus-vac-{{bonus_run}}-schm"
+    },
+    "body": {
+      "target": {
+        "type": "VACANCY",
+        "id": "{{bonus_vacancy_id}}"
+      },
+      "mode": "SET",
+      "reason": "Зміна з Postman",
+      "expected": {
+        "override": false,
+        "amountMinor": null,
+        "scheme": null
+      },
+      "amountMinor": "150000",
+      "scheme": "FULL"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "createBonusChange",
+    "name": "vacancy: Admin sets 1500 USD",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "bonus-vac-{{bonus_run}}-set1"
+    },
+    "body": {
+      "target": {
+        "type": "VACANCY",
+        "id": "{{bonus_vacancy_id}}"
+      },
+      "mode": "SET",
+      "reason": "Зміна з Postman",
+      "expected": {
+        "override": false,
+        "amountMinor": null,
+        "scheme": null
+      },
+      "amountMinor": "150000"
+    },
+    "status": 201
+  },
+  {
+    "operation": "createBonusChange",
+    "name": "vacancy: stale expected values",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "bonus-vac-{{bonus_run}}-stal"
+    },
+    "body": {
+      "target": {
+        "type": "VACANCY",
+        "id": "{{bonus_vacancy_id}}"
+      },
+      "mode": "SET",
+      "reason": "Зміна з Postman",
+      "expected": {
+        "override": false,
+        "amountMinor": null,
+        "scheme": null
+      },
+      "amountMinor": "200000"
+    },
+    "status": 409,
+    "code": "STALE_STATE"
+  },
+  {
+    "operation": "createBonusChange",
+    "name": "vacancy: a change that changes nothing",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "bonus-vac-{{bonus_run}}-same"
+    },
+    "body": {
+      "target": {
+        "type": "VACANCY",
+        "id": "{{bonus_vacancy_id}}"
+      },
+      "mode": "SET",
+      "reason": "Зміна з Postman",
+      "expected": {
+        "override": true,
+        "amountMinor": "150000",
+        "scheme": null
+      },
+      "amountMinor": "150000"
+    },
+    "status": 409,
+    "code": "NOTHING_CHANGED"
+  },
+  {
+    "operation": "createBonusChange",
+    "name": "vacancy: Admin corrects within 24 hours",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "bonus-vac-{{bonus_run}}-fix1"
+    },
+    "body": {
+      "target": {
+        "type": "VACANCY",
+        "id": "{{bonus_vacancy_id}}"
+      },
+      "mode": "SET",
+      "reason": "Зміна з Postman",
+      "expected": {
+        "override": true,
+        "amountMinor": "150000",
+        "scheme": null
+      },
+      "amountMinor": "200000"
+    },
+    "status": 201
+  },
+  {
+    "operation": "getVacancyBonus",
+    "name": "Admin reads the override",
+    "as": "admin",
+    "params": {
+      "vacancyId": "{{bonus_vacancy_id}}"
+    },
+    "status": 200,
+    "script": "bonus-vacancy-admin"
+  },
+  {
+    "operation": "getVacancyBonus",
+    "name": "Head Recruiter reads the vacancy of the own vertical",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "vacancyId": "{{bonus_vacancy_id}}"
+    },
+    "status": 200
   }
 ]

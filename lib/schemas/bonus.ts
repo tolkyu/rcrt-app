@@ -41,18 +41,18 @@ export const bonusPositionListSchema = z
 export type BonusPositionList = z.infer<typeof bonusPositionListSchema>;
 
 const changeFields = {
-  target: z.object({ type: z.literal('POSITION'), id: uuid }).strict(),
+  target: z.object({ type: z.enum(BONUS_TARGETS), id: uuid }).strict(),
   reason: multilineReason(BONUS_REASON_MAX),
   expected: z
     .object({
-      override: z.literal(false),
+      override: z.boolean(),
       amountMinor: amountMinor.nullable(),
       scheme: scheme.nullable(),
     })
     .strict()
     .meta({
       description:
-        'The values the client last read; different current values answer 409 STALE_STATE.',
+        'The values the client last read (a vacancy: its own override and amount, scheme null); different current values answer 409 STALE_STATE.',
     }),
 };
 
@@ -65,14 +65,26 @@ export const createBonusChangeSchema = z
         amountMinor,
         scheme: scheme.optional().meta({
           description:
-            'Omitted keeps the scheme of the position; a position without one needs it.',
+            'Position only. Omitted keeps the scheme of the position; a position without one needs it.',
         }),
       })
       .strict(),
     z.object({ ...changeFields, mode: z.literal('REMOVE') }).strict(),
+    z.object({ ...changeFields, mode: z.literal('INHERIT') }).strict(),
   ])
+  .superRefine((value, ctx) => {
+    const refuse = (path: string[]) => ctx.addIssue({ code: 'custom', path });
+    if (value.target.type === 'POSITION') {
+      if (value.mode === 'INHERIT') refuse(['mode']);
+      if (value.expected.override) refuse(['expected', 'override']);
+      return;
+    }
+    if (value.mode === 'SET' && value.scheme !== undefined) refuse(['scheme']);
+    if (value.expected.scheme !== null) refuse(['expected', 'scheme']);
+  })
   .meta({ id: 'CreateBonusChange' });
 export type CreateBonusChangeInput = z.input<typeof createBonusChangeSchema>;
+export type ParsedBonusChange = z.output<typeof createBonusChangeSchema>;
 
 export const bonusChangeSchema = z
   .object({
@@ -88,3 +100,35 @@ export const bonusChangeSchema = z
   })
   .meta({ id: 'BonusChange' });
 export type BonusChange = z.infer<typeof bonusChangeSchema>;
+
+export const VACANCY_BONUS_SOURCES = [
+  'POSITION',
+  'VACANCY',
+  'REMOVED',
+  'NONE',
+] as const;
+
+export const vacancyBonusSchema = z
+  .object({
+    terms: z.object({ amountMinor: z.string(), scheme }).nullable(),
+    source: z.enum(VACANCY_BONUS_SOURCES),
+    nextChangeFrom: z.iso.date().nullable().optional().meta({
+      description:
+        'Only for holders of a bonus decide or request right: the first day of the next change, null when a change is possible today.',
+    }),
+    editing: z
+      .object({
+        override: z.boolean(),
+        amountMinor: z.string().nullable(),
+        positionScheme: scheme.nullable(),
+        correction: z.boolean(),
+        nextChangeIfSaved: z.iso.date(),
+      })
+      .optional()
+      .meta({
+        description:
+          'Only for holders of a bonus decide or request right: the stored values to send as `expected`, and whether a save now is the 24-hour correction.',
+      }),
+  })
+  .meta({ id: 'VacancyBonus' });
+export type VacancyBonus = z.infer<typeof vacancyBonusSchema>;

@@ -154,6 +154,20 @@ function present(row: VacancyHistoryRow, names: Names): VacancyHistoryEvent {
         },
       };
     }
+    case 'vacancy.bonus_changed': {
+      const payload = payloadOf(row, type);
+      const reason = z.object({ reason: z.string() }).safeParse(row.side)
+        .data?.reason;
+      return {
+        ...base,
+        type,
+        data: payload && {
+          from: payload.from,
+          to: payload.to,
+          ...(reason ? { reason } : {}),
+        },
+      };
+    }
     case 'vacancy.urgency_changed':
       return { ...base, type, data: payloadOf(row, type) };
     case 'vacancy.priority_override_changed':

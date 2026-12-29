@@ -31,6 +31,10 @@ const userName = z.object({ user: z.string().nullable() });
 const stage = z.enum(APPLICATION_STAGES);
 const status = z.enum(VACANCY_STATUSES);
 const priority = z.enum(VACANCY_PRIORITIES);
+const bonusValue = z.object({
+  override: z.boolean(),
+  amountMinor: z.string().nullable(),
+});
 
 export const vacancyHistoryEventSchema = z
   .discriminatedUnion('type', [
@@ -54,6 +58,17 @@ export const vacancyHistoryEventSchema = z
       type: z.literal('vacancy.status_changed'),
       data: z
         .object({ from: status, to: status, reason: z.string().optional() })
+        .optional(),
+    }),
+    z.object({
+      ...eventBase,
+      type: z.literal('vacancy.bonus_changed'),
+      data: z
+        .object({
+          from: bonusValue,
+          to: bonusValue,
+          reason: z.string().optional(),
+        })
         .optional(),
     }),
     z.object({

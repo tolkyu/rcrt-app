@@ -919,7 +919,8 @@
         "probationDays": "Випробувальний термін",
         "descriptionDoc": "Опис",
         "requirementsDoc": "Вимоги",
-        "unknown": "Інше поле"
+        "unknown": "Інше поле",
+        "bonus": "Бонус"
       },
       "events": {
         "filled": "Вакансію заповнено",
@@ -959,7 +960,13 @@
         "vacancyMoved": "Переведено з вакансії {from} на вакансію {to}",
         "vacancyMovedFrom": "Переведено з вакансії {from}",
         "vacancyMovedTo": "Переведено на вакансію {to}",
-        "vacancyMovedBare": "Переведено на іншу вакансію"
+        "vacancyMovedBare": "Переведено на іншу вакансію",
+        "bonusChanged": "Змінено бонус вакансії"
+      },
+      "bonus": {
+        "asPosition": "Як у посади",
+        "none": "Без бонусу",
+        "amount": "{amount} USD"
       }
     },
     "actions": {
@@ -1340,11 +1347,18 @@
     "remove": "Прибрати бонус",
     "errors": {
       "amount": "Вкажіть цілу суму від 1 до 1 000 000 USD",
-      "scheme": "Оберіть схему"
+      "scheme": "Оберіть схему",
+      "schemeMissing": "Спочатку задайте схему для посади"
     },
     "saved": "Бонус збережено",
     "stale": "Дані вже змінилися",
-    "loadError": "Не вдалося завантажити бонуси."
+    "loadError": "Не вдалося завантажити бонуси.",
+    "vacancy": {
+      "title": "Бонус",
+      "asPosition": "Як у посади",
+      "own": "Сума вакансії"
+    },
+    "limit": "Наступна зміна можлива з {date, date, ::dd.MM.yyyy}."
   },
   "errors": {
     "BODY_TOO_LARGE": "Розмір запиту перевищує 1 МБ.",
@@ -2199,7 +2213,8 @@
           "status_changed": "Змінено статус вакансії",
           "urgency_changed": "Змінено терміновість вакансії",
           "priority_override_changed": "Змінено пріоритет тімліда для вакансії",
-          "deleted": "Видалено вакансію"
+          "deleted": "Видалено вакансію",
+          "bonus_changed": "Змінено бонус вакансії"
         }
       },
       "fileUploadedCv": "Завантажено резюме",
@@ -2237,7 +2252,8 @@
         "bonusAmountUsd": "Сума бонусу, USD",
         "bonusScheme": "Схема виплати",
         "fields": "Змінені поля",
-        "changedFields": "Змінені поля"
+        "changedFields": "Змінені поля",
+        "bonusOverride": "Сума вакансії"
       },
       "loadMore": "Показати ще",
       "loadNewer": "Показати новіші",

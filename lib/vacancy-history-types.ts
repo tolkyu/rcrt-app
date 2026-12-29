@@ -26,6 +26,7 @@ export const APPLICATION_SUBJECT_EVENT_TYPES = [
 
 export const VACANCY_HISTORY_EVENT_TYPES = [
   ...VACANCY_SUBJECT_EVENT_TYPES,
+  'vacancy.bonus_changed',
   ...APPLICATION_SUBJECT_EVENT_TYPES,
 ] as const;
 export type VacancyHistoryEventType =

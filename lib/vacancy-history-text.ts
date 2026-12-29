@@ -1,3 +1,4 @@
+import { formatBonusDollars } from './bonus-amount';
 import {
   probationDates,
   probationSentence,
@@ -144,6 +145,32 @@ function updated(
   };
 }
 
+function bonusChanged(
+  data: NonNullable<
+    Extract<VacancyHistoryEvent, { type: 'vacancy.bonus_changed' }>['data']
+  >,
+  { t }: VacancyHistoryTranslators,
+): VacancyHistoryText {
+  const value = ({ override, amountMinor }: typeof data.to) => {
+    if (!override) return t('history.bonus.asPosition');
+    if (amountMinor === null) return t('history.bonus.none');
+    return t('history.bonus.amount', {
+      amount: formatBonusDollars(amountMinor),
+    });
+  };
+  return {
+    sentence: t('history.events.bonusChanged'),
+    details: [
+      t('history.change', {
+        field: t('history.fields.bonus'),
+        old: value(data.from),
+        new: value(data.to),
+      }),
+      ...(data.reason ? [t('history.reason', { reason: data.reason })] : []),
+    ],
+  };
+}
+
 function statusSentence(
   from: keyof Status,
   to: keyof Status,
@@ -175,6 +202,10 @@ export function describeVacancyHistoryEvent(
       return only(t('history.events.deleted'));
     case 'vacancy.updated':
       return updated(event.data, translators);
+    case 'vacancy.bonus_changed':
+      return event.data
+        ? bonusChanged(event.data, translators)
+        : only(t('history.events.bonusChanged'));
     case 'vacancy.status_changed':
       return event.data
         ? {

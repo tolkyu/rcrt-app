@@ -56,6 +56,41 @@ describe('bonus change contract [BONUS-01, BONUS-18]', () => {
   });
 });
 
+describe('vacancy bonus change contract [BONUS-16]', () => {
+  const shared = {
+    target: { type: 'VACANCY', id: ID },
+    reason: 'Нова сума',
+    expected: { override: true, amountMinor: '100000', scheme: null },
+  };
+
+  it.each([
+    { ...shared, mode: 'SET', amountMinor: '150000' },
+    { ...shared, mode: 'REMOVE' },
+    { ...shared, mode: 'INHERIT' },
+  ])('accepts $mode', (input) => {
+    expect(issues(input)).toBeUndefined();
+  });
+
+  it.each([
+    [
+      'a scheme',
+      { ...shared, mode: 'SET', amountMinor: '150000', scheme: 'FULL' },
+      'scheme',
+    ],
+    [
+      'an expected scheme',
+      {
+        ...shared,
+        mode: 'REMOVE',
+        expected: { ...shared.expected, scheme: 'FULL' },
+      },
+      'expected.scheme',
+    ],
+  ])('refuses %s', (_name, input, path) => {
+    expect(issues(input)).toEqual([path]);
+  });
+});
+
 describe('position payloads carry no bonus [BONUS-20]', () => {
   it.each([
     { bonusAmountMinor: '100000' },

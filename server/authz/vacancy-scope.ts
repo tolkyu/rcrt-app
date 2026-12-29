@@ -100,6 +100,12 @@ export function vacancyReadWhere(
   return readWhere(ctx, vacancyReadScope(ctx), status);
 }
 
+export const vacancyBonusWhere = (ctx: AuthContext): SQL =>
+  and(
+    vacancyReadWhere(ctx),
+    scopeWhere(ctx, 'bonus.amount.read', vacancyScope),
+  )!;
+
 export function addsApplicationsIn(
   ctx: AuthContext,
   verticalId: string,
@@ -182,8 +188,7 @@ export function vacancyHistoryWhere(
   ctx: AuthContext,
   visible: { readonly id: string; readonly verticalId: string },
 ): SQL {
-  return and(
-    eq(entityEvent.vacancyId, visible.id),
+  const general = and(
     eq(entityEvent.sensitivity, 'GENERAL'),
     or(
       and(
@@ -207,7 +212,18 @@ export function vacancyHistoryWhere(
         )})`,
       ),
     ),
-  )!;
+  );
+  const bonus = and(
+    eq(entityEvent.sensitivity, 'BONUS'),
+    eq(entityEvent.type, 'vacancy.bonus_changed'),
+    eq(entityEvent.subjectType, 'vacancy'),
+    eq(entityEvent.subjectId, visible.id),
+    sql`exists (select 1 from ${vacancy} where ${and(
+      eq(vacancy.id, visible.id),
+      scopeWhere(ctx, 'bonus.amount.read', vacancyScope),
+    )})`,
+  );
+  return and(eq(entityEvent.vacancyId, visible.id), or(general, bonus))!;
 }
 
 export async function findVisibleVacancyOrThrow<T>(

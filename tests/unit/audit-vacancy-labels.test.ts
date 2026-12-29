@@ -26,6 +26,7 @@ describe('audit viewer labels for vacancy actions [AUD, STORY-VAC-02-1, STORY-VA
 
   it('the services write the actions this suite expects, so the scan cannot go blind', () => {
     expect(written).toEqual([
+      'vacancy.bonus_changed',
       'vacancy.created',
       'vacancy.deleted',
       'vacancy.priority_override_changed',

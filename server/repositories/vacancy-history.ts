@@ -59,7 +59,7 @@ export function vacancyHistoryQuery(
       occurredAt: entityEvent.occurredAt,
       applicationId: entityEvent.applicationId,
       payload: entityEvent.payload,
-      side: sql<unknown>`case when ${entityEvent.applicationId} is null and ${entityEvent.type} in ('vacancy.updated', 'vacancy.status_changed') then ${entityEventPii.data} end`,
+      side: sql<unknown>`case when ${entityEvent.applicationId} is null and ${entityEvent.type} in ('vacancy.updated', 'vacancy.status_changed', 'vacancy.bonus_changed') then ${entityEventPii.data} end`,
       actor: {
         id: appUser.id,
         fullName: appUser.fullName,
