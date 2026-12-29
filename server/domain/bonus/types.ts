@@ -3,8 +3,9 @@ import type {
   BONUS_PART_KINDS,
   BONUS_SCHEMES,
 } from '../../../lib/bonus-options';
-import type { VacancyStatus } from '../../authz/types';
+import type { Stage, VacancyStatus } from '../../authz/types';
 import type { KyivDate } from '../pipeline/working-days';
+import type { ProbationStatus } from '../probation/period';
 
 export type { PartState } from '../../authz/types';
 
@@ -68,3 +69,44 @@ export type ChangeRefusal =
       readonly code: 'BONUS_CHANGE_TOO_SOON';
       readonly nextChangeOn: KyivDate;
     };
+
+export interface PartRow {
+  readonly kind: PartKind;
+  readonly state: PartState;
+  readonly amountMinor: bigint;
+  readonly expectedOn: KyivDate;
+  readonly earnedOn: KyivDate | null;
+  readonly recipientId: string | null;
+  readonly recipientIsAdmin: boolean;
+  readonly cancelledAt: Date | null;
+}
+
+export type PartWrite =
+  | { readonly type: 'insert' | 'update'; readonly part: PartRow }
+  | { readonly type: 'delete'; readonly kind: PartKind };
+
+export interface BonusFacts {
+  readonly stage: Stage;
+  readonly terms: BonusTerms | null;
+  readonly ownerId: string;
+  readonly ownerIsAdmin: boolean;
+  readonly addedOn: KyivDate;
+  readonly fixedOn: KyivDate;
+  readonly acceptedOffer: {
+    readonly startOn: KyivDate;
+    readonly days: number;
+  } | null;
+  readonly probation: {
+    readonly status: ProbationStatus;
+    readonly startDate: KyivDate;
+    readonly plannedEndDate: KyivDate;
+    readonly actualEndDate: KyivDate | null;
+    readonly closedAt: Date | null;
+  } | null;
+  readonly formerEmployee: boolean;
+  readonly formerEmployeeLeftOn: KyivDate | null;
+}
+
+export type PayoutCommand = 'markPaid' | 'undoPaid';
+
+export type PayoutRefusal = 'SELF_BENEFIT_FORBIDDEN' | 'INVALID_TRANSITION';
