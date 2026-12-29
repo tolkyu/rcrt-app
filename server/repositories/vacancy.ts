@@ -318,7 +318,8 @@ export async function countVacancies(
 
 export type VacancyRow = typeof vacancy.$inferSelect;
 type DocColumn = 'descriptionDoc' | 'requirementsDoc';
-export type VacancyLock = Omit<VacancyRow, DocColumn> &
+type BonusColumn = 'bonusOverride' | 'bonusAmountMinor';
+export type VacancyLock = Omit<VacancyRow, DocColumn | BonusColumn> &
   Partial<Pick<VacancyRow, DocColumn>>;
 export type VacancyChanges = Partial<
   Omit<
@@ -332,11 +333,24 @@ export type VacancyChanges = Partial<
     | 'createdAt'
     | 'updatedAt'
     | 'version'
+    | BonusColumn
   >
 >;
 
-const { descriptionDoc, requirementsDoc, ...scalarColumns } =
+function omit<T extends object, K extends keyof T>(
+  source: T,
+  keys: readonly K[],
+): Omit<T, K> {
+  return Object.fromEntries(
+    Object.entries(source).filter(([key]) =>
+      keys.every((omitted) => omitted !== key),
+    ),
+  ) as Omit<T, K>;
+}
+
+const { descriptionDoc, requirementsDoc, ...tableColumns } =
   getTableColumns(vacancy);
+const scalarColumns = omit(tableColumns, ['bonusOverride', 'bonusAmountMinor']);
 const stateColumns = {
   status: vacancy.status,
   deletedAt: vacancy.deletedAt,

@@ -8,6 +8,20 @@
   },
   {
     "operation": "getDashboardKpi",
+    "name": "Recruiter reads the tiles",
+    "as": "recruiter_gambling",
+    "status": 200,
+    "script": "dashboard-kpi-admin"
+  },
+  {
+    "operation": "getDashboardKpi",
+    "name": "Team Lead has no KPI row",
+    "as": "tl_vasyl",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getDashboardKpi",
     "name": "Admin without TOTP",
     "as": "admin_aal1",
     "status": 401,

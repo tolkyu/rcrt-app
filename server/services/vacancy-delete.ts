@@ -76,6 +76,7 @@ import {
 } from '../security/vacancy-delete-baseline';
 import { preloadedLookup } from './shared/addressees';
 import { writeApplicationClose } from './shared/application-close-write';
+import { fixedBonusFor } from './shared/fixed-bonus';
 import { lockAuthors } from './shared/lock-authors';
 import { mayAddToVacancy, vacancyRef } from './shared/vacancy-add-access';
 import { consumeVacancyWriteLimit } from './vacancy';
@@ -269,6 +270,7 @@ async function writeMoves(
       vacancyId: targetVacancyId,
       teamLeadId,
       now: input.now,
+      bonus: await fixedBonusFor(tx, targetVacancyId, input.now),
     }).catch((error: unknown) => {
       if (error instanceof ActiveApplicationInGroupError)
         throw new ConflictError('ACTIVE_APPLICATION_IN_GROUP');

@@ -87,6 +87,7 @@ export const BUILTIN_ROLES: Readonly<Record<BuiltinRole, readonly Grant[]>> = {
     'bonus.amount.request',
     'bonus.read',
     'bonus.payout_report.export',
+    'dashboard.kpi.read',
     'statistics.funnel.read',
     'statistics.hr.read',
     'statistics.bonus.read',
@@ -111,6 +112,7 @@ export const BUILTIN_ROLES: Readonly<Record<BuiltinRole, readonly Grant[]>> = {
       'user.directory.read',
       'vertical.read',
       'position.read',
+      'dashboard.kpi.read',
     ),
     ...grant(OWN_INITIATED_NEW, 'vacancy.delete'),
     ...grant(
@@ -168,6 +170,7 @@ export const BUILTIN_ROLES: Readonly<Record<BuiltinRole, readonly Grant[]>> = {
       'user.invite.hr',
       'vertical.read',
       'position.read',
+      'dashboard.kpi.read',
     ),
     ...grant(
       FROM_POLYGRAPH,
@@ -199,6 +202,7 @@ export const BUILTIN_ROLES: Readonly<Record<BuiltinRole, readonly Grant[]>> = {
       'user.directory.read',
       'vertical.read',
       'position.read',
+      'dashboard.kpi.read',
     ),
     ...grant(
       FROM_POLYGRAPH,

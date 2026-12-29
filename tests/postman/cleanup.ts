@@ -8,14 +8,22 @@ export const removeThrowawayPositions = (
   source: Record<string, string | undefined>,
   namePrefix = 'Тест API ',
 ) =>
-  removeByPrefix(
-    source,
-    namePrefix,
-    (sql) => sql`
-      delete from app.position p
-      where starts_with(p.name, ${namePrefix})
-        and not exists (select 1 from app.vacancy v where v.position_id = p.id)
-      returning p.id`,
+  removeByPrefix(source, namePrefix, (sql) =>
+    sql.begin(async (tx) => {
+      await tx`alter table app.bonus_change disable trigger bonus_change_append_only`;
+      await tx`
+          delete from app.bonus_change c
+          using app.position p
+          where c.position_id = p.id
+            and starts_with(p.name, ${namePrefix})
+            and not exists (select 1 from app.vacancy v where v.position_id = p.id)`;
+      await tx`alter table app.bonus_change enable trigger bonus_change_append_only`;
+      return tx`
+          delete from app.position p
+          where starts_with(p.name, ${namePrefix})
+            and not exists (select 1 from app.vacancy v where v.position_id = p.id)
+          returning p.id`;
+    }),
   );
 
 export const removeThrowawayPlaces = (

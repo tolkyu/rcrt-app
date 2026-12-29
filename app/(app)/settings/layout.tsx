@@ -5,7 +5,6 @@ import { SettingsNav } from '@/components/settings/settings-nav';
 import { visibleSettingsSections } from '@/lib/nav';
 import { requirePrivilegedSession } from '../_lib/session';
 
-/** «Налаштування» frame: sub-menu of the sections the Admin's permissions open (wireframe settings-admin §0). */
 export default async function SettingsLayout({
   children,
 }: {

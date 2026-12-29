@@ -1,0 +1,414 @@
+[
+  {
+    "operation": "listBonusPositions",
+    "name": "no token",
+    "as": null,
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "listBonusPositions",
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "listBonusPositions",
+    "name": "Finance has no amounts",
+    "as": "finance",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listBonusPositions",
+    "name": "HR has no amounts",
+    "as": "hr",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listBonusPositions",
+    "name": "Recruiter cannot open position amounts",
+    "as": "recruiter_crypto",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "listBonusPositions",
+    "name": "Admin reads every position",
+    "as": "admin",
+    "status": 200,
+    "script": "bonus-run-start"
+  },
+  {
+    "operation": "listBonusPositions",
+    "name": "Head Recruiter reads the own vertical",
+    "as": "head_recruiter_gambling",
+    "status": 200,
+    "script": "bonus-head-vertical"
+  },
+  {
+    "operation": "createPosition",
+    "name": "Head Recruiter adds a position for the run",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "verticalId": "{{bonus_vertical_id}}",
+      "name": "Тест API бонус {{bonus_run}}"
+    },
+    "status": 201,
+    "script": "bonus-position-created"
+  },
+  {
+    "operation": "createBonusChange",
+    "name": "Head Recruiter cannot change directly",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "bonus-change-{{bonus_run}}-head"
+    },
+    "body": {
+      "target": {
+        "type": "POSITION",
+        "id": "{{bonus_position_id}}"
+      },
+      "mode": "SET",
+      "reason": "Зміна з Postman",
+      "expected": {
+        "override": false,
+        "amountMinor": null,
+        "scheme": null
+      },
+      "amountMinor": "100000",
+      "scheme": "SPLIT_30_70"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "createBonusChange",
+    "name": "Recruiter cannot change",
+    "as": "recruiter_crypto",
+    "headers": {
+      "Idempotency-Key": "bonus-change-{{bonus_run}}-recr"
+    },
+    "body": {
+      "target": {
+        "type": "POSITION",
+        "id": "{{bonus_position_id}}"
+      },
+      "mode": "SET",
+      "reason": "Зміна з Postman",
+      "expected": {
+        "override": false,
+        "amountMinor": null,
+        "scheme": null
+      },
+      "amountMinor": "100000",
+      "scheme": "SPLIT_30_70"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "createBonusChange",
+    "name": "Finance cannot change",
+    "as": "finance",
+    "headers": {
+      "Idempotency-Key": "bonus-change-{{bonus_run}}-finc"
+    },
+    "body": {
+      "target": {
+        "type": "POSITION",
+        "id": "{{bonus_position_id}}"
+      },
+      "mode": "SET",
+      "reason": "Зміна з Postman",
+      "expected": {
+        "override": false,
+        "amountMinor": null,
+        "scheme": null
+      },
+      "amountMinor": "100000",
+      "scheme": "SPLIT_30_70"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "createBonusChange",
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "headers": {
+      "Idempotency-Key": "bonus-change-{{bonus_run}}-aal1"
+    },
+    "body": {
+      "target": {
+        "type": "POSITION",
+        "id": "{{bonus_position_id}}"
+      },
+      "mode": "SET",
+      "reason": "Зміна з Postman",
+      "expected": {
+        "override": false,
+        "amountMinor": null,
+        "scheme": null
+      },
+      "amountMinor": "100000",
+      "scheme": "SPLIT_30_70"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "createBonusChange",
+    "name": "amount with cents",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "bonus-change-{{bonus_run}}-cent"
+    },
+    "body": {
+      "target": {
+        "type": "POSITION",
+        "id": "{{bonus_position_id}}"
+      },
+      "mode": "SET",
+      "reason": "Зміна з Postman",
+      "expected": {
+        "override": false,
+        "amountMinor": null,
+        "scheme": null
+      },
+      "amountMinor": "100050",
+      "scheme": "SPLIT_30_70"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "createBonusChange",
+    "name": "reason of spaces",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "bonus-change-{{bonus_run}}-spce"
+    },
+    "body": {
+      "target": {
+        "type": "POSITION",
+        "id": "{{bonus_position_id}}"
+      },
+      "mode": "SET",
+      "reason": "   ",
+      "expected": {
+        "override": false,
+        "amountMinor": null,
+        "scheme": null
+      },
+      "amountMinor": "100000",
+      "scheme": "SPLIT_30_70"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "createBonusChange",
+    "name": "a position without a scheme needs one",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "bonus-change-{{bonus_run}}-nosc"
+    },
+    "body": {
+      "target": {
+        "type": "POSITION",
+        "id": "{{bonus_position_id}}"
+      },
+      "mode": "SET",
+      "reason": "Зміна з Postman",
+      "expected": {
+        "override": false,
+        "amountMinor": null,
+        "scheme": null
+      },
+      "amountMinor": "100000"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.scheme",
+        "code": "scheme_required"
+      }
+    ]
+  },
+  {
+    "operation": "createBonusChange",
+    "name": "unknown position",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "bonus-change-{{bonus_run}}-none"
+    },
+    "body": {
+      "target": {
+        "type": "POSITION",
+        "id": "00000000-0000-4000-8000-000000000000"
+      },
+      "mode": "SET",
+      "reason": "Зміна з Postman",
+      "expected": {
+        "override": false,
+        "amountMinor": null,
+        "scheme": null
+      },
+      "amountMinor": "100000",
+      "scheme": "SPLIT_30_70"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "createBonusChange",
+    "name": "Admin sets 1000 USD 30/70",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "bonus-change-{{bonus_run}}-set1"
+    },
+    "body": {
+      "target": {
+        "type": "POSITION",
+        "id": "{{bonus_position_id}}"
+      },
+      "mode": "SET",
+      "reason": "Зміна з Postman",
+      "expected": {
+        "override": false,
+        "amountMinor": null,
+        "scheme": null
+      },
+      "amountMinor": "100000",
+      "scheme": "SPLIT_30_70"
+    },
+    "status": 201,
+    "snapshot": "bonus_change"
+  },
+  {
+    "operation": "createBonusChange",
+    "name": "replay of the same key",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "bonus-change-{{bonus_run}}-set1"
+    },
+    "body": {
+      "target": {
+        "type": "POSITION",
+        "id": "{{bonus_position_id}}"
+      },
+      "mode": "SET",
+      "reason": "Зміна з Postman",
+      "expected": {
+        "override": false,
+        "amountMinor": null,
+        "scheme": null
+      },
+      "amountMinor": "100000",
+      "scheme": "SPLIT_30_70"
+    },
+    "status": 201,
+    "sameAs": "bonus_change"
+  },
+  {
+    "operation": "createBonusChange",
+    "name": "same key with another body",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "bonus-change-{{bonus_run}}-set1"
+    },
+    "body": {
+      "target": {
+        "type": "POSITION",
+        "id": "{{bonus_position_id}}"
+      },
+      "mode": "SET",
+      "reason": "Зміна з Postman",
+      "expected": {
+        "override": false,
+        "amountMinor": null,
+        "scheme": null
+      },
+      "amountMinor": "200000",
+      "scheme": "SPLIT_30_70"
+    },
+    "status": 409,
+    "code": "IDEMPOTENCY_KEY_REUSED"
+  },
+  {
+    "operation": "createBonusChange",
+    "name": "stale expected values",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "bonus-change-{{bonus_run}}-stal"
+    },
+    "body": {
+      "target": {
+        "type": "POSITION",
+        "id": "{{bonus_position_id}}"
+      },
+      "mode": "SET",
+      "reason": "Зміна з Postman",
+      "expected": {
+        "override": false,
+        "amountMinor": null,
+        "scheme": null
+      },
+      "amountMinor": "200000",
+      "scheme": "SPLIT_30_70"
+    },
+    "status": 409,
+    "code": "STALE_STATE"
+  },
+  {
+    "operation": "createBonusChange",
+    "name": "a change that changes nothing",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "bonus-change-{{bonus_run}}-same"
+    },
+    "body": {
+      "target": {
+        "type": "POSITION",
+        "id": "{{bonus_position_id}}"
+      },
+      "mode": "SET",
+      "reason": "Зміна з Postman",
+      "expected": {
+        "override": false,
+        "amountMinor": "100000",
+        "scheme": "SPLIT_30_70"
+      },
+      "amountMinor": "100000",
+      "scheme": "SPLIT_30_70"
+    },
+    "status": 409,
+    "code": "NOTHING_CHANGED"
+  },
+  {
+    "operation": "createBonusChange",
+    "name": "Admin removes the bonus",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "bonus-change-{{bonus_run}}-remv"
+    },
+    "body": {
+      "target": {
+        "type": "POSITION",
+        "id": "{{bonus_position_id}}"
+      },
+      "mode": "REMOVE",
+      "reason": "Зміна з Postman",
+      "expected": {
+        "override": false,
+        "amountMinor": "100000",
+        "scheme": "SPLIT_30_70"
+      }
+    },
+    "status": 201
+  }
+]

@@ -35,6 +35,7 @@ export const AUDIT_ACTION_GROUPS = {
     'position.renamed',
     'position.deactivated',
     'position.reactivated',
+    'position.bonus_changed',
   ],
   vacancies: [
     'vacancy.created',

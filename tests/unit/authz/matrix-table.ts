@@ -100,4 +100,5 @@ export const MATRIX = `
 103 | bonus.amount.read | G | V | asg | 404 | 404 | 404 | 404
 104 | bonus.amount.request | 403 | V | 403 | 404 | 404 | 404 | 404
 105 | bonus.amount.decide | G | 403 | 403 | 404 | 404 | 404 | 404
+106 | dashboard.kpi.read | G | V | V | V | V | 404 | 404
 `;

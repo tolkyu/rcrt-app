@@ -84,11 +84,11 @@ function PositionActions({
   );
 }
 
-function GroupTitle({
+export function GroupTitle({
   group,
   className,
 }: {
-  group: PositionGroup;
+  group: Pick<PositionGroup, 'vertical' | 'activeCount' | 'inactiveCount'>;
   className?: string;
 }) {
   const t = useTranslations('positions');

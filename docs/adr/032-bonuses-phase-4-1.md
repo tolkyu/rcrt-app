@@ -78,7 +78,16 @@ Grants: `SELECT, INSERT` + `UPDATE(status, scheme, decided_by, decided_at, decli
   - on `INSERT`: all three null before launch; after launch `bonus_fixed_at` is set and the terms equal the effective terms of the vacancy.
 - Trigger on `app_setting`: `bonus_launched_at` changes only from null to a value, once.
 - Not in `applicationColumns`, so no existing DTO can leak it.
-- Grants: `UPDATE` of the three columns on `application`, of `bonus_launched_at` on `app_setting`.
+- Grants: `UPDATE` of the three columns on `application`; `app_setting` already has a table-level `UPDATE`.
+
+Built in slice d2:
+
+| Point              | Rule                                                                                                                                                                                                                                                 |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Launch transaction | `app_setting.bonus_launch_xid` is written only by the launch trigger. An existing row gets terms without a move only when it equals the current transaction id                                                                                       |
+| Move               | a changed `vacancy_id` may keep the old terms (§5, paid parts); changed terms must equal the target's. Slice e may narrow the keep case                                                                                                              |
+| Locks              | `app_setting` `FOR KEY SHARE`, then vacancy and position `FOR SHARE`, after the candidate, vacancy and application locks. An amount change waits for running adds, an add waits for a running change. Amount changes lock nothing after the position |
+| Slice f            | the launch follows the lock order of §9. Adds wait only for an explicit `FOR UPDATE` on `app_setting`, not for a plain `UPDATE`                                                                                                                      |
 
 ### 3.3 Migration 0053: `bonus_part`
 
@@ -213,7 +222,7 @@ export function payoutRefusal(
 
 ## 5. Write paths
 
-`fixedBonusFor(tx, vacancyId)`: read `app_setting` `FOR SHARE`; not launched → three nulls; else `resolveVacancyBonus` + `bonus_fixed_at = now`.
+`fixedBonusFor(tx, vacancyId)`: read `app_setting` `FOR KEY SHARE`; not launched → three nulls; else `resolveVacancyBonus` + `bonus_fixed_at = now`.
 
 | Path                                                               | File (`server/services/`)                        | Effect                                                                                                                                                                                   |
 | ------------------------------------------------------------------ | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -267,7 +276,7 @@ Parts are synced under the existing row locks, in the same transaction.
 | Vacancy request, position without scheme        | 409 `POSITION_SCHEME_MISSING` (Q-292)                                                                                                                                      |
 | Clone                                           | the vacancy override is not copied                                                                                                                                         |
 | Admin queue                                     | list on «Бонуси» and a computed row in «Мої задачі»                                                                                                                        |
-| Lock order                                      | vacancy (`FOR NO KEY UPDATE`) or position (`FOR UPDATE`) → `bonus_change`                                                                                                  |
+| Lock order                                      | vacancy (`FOR NO KEY UPDATE`) or position (`FOR NO KEY UPDATE`) → `bonus_change`                                                                                           |
 
 ## 8. Authorization
 
@@ -317,13 +326,13 @@ Denied status follows `requirePermission`: no grant → 404; grant withheld for 
 
 Amounts are unknown at migration time, so this is a one-time Admin action, not a migration.
 
-| Step            | Behaviour                                                                                                                                         |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Before launch   | new applications stay unfixed (`bonus_fixed_at` null)                                                                                             |
-| Preview         | counts per position; positions **without** amount highlighted                                                                                     |
-| Apply (confirm) | `app_setting` `FOR UPDATE`; set `bonus_launched_at`; fix every non-deleted `NEW`..`PROBATION` row with its vacancy terms (null stays null, fixed) |
-| After           | 409 `BONUS_ALREADY_LAUNCHED`; finished applications untouched                                                                                     |
-| Parts           | the response is followed by the job (same selection) for accepted offers and probations                                                           |
+| Step            | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                  |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Before launch   | new applications stay unfixed (`bonus_fixed_at` null)                                                                                                                                                                                                                                                                                                                                                      |
+| Preview         | counts per position; positions **without** amount highlighted                                                                                                                                                                                                                                                                                                                                              |
+| Apply (confirm) | 1. lock the rows in work (candidate, vacancy, application, in this order); 2. `app_setting` `FOR UPDATE`; 3. select the rows to fill again in a new statement; 4. set `bonus_launched_at`; fix every non-deleted `NEW`..`PROBATION` row with its vacancy terms (null stays null, fixed). A one-time deadlock with a concurrent write rolls the whole attempt back and the job retries it; this is accepted |
+| After           | 409 `BONUS_ALREADY_LAUNCHED`; finished applications untouched                                                                                                                                                                                                                                                                                                                                              |
+| Parts           | the response is followed by the job (same selection) for accepted offers and probations                                                                                                                                                                                                                                                                                                                    |
 
 `GET` and `POST /bonus/launch` are gated as in §8.1. The apply writes an `audit_log` row with the count.
 

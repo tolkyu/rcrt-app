@@ -681,6 +681,7 @@ describe('moving applications on vacancy delete [STORY-ARCH-03-2, D152, D194 Q10
         vacancyId: target,
         teamLeadId: null,
         now,
+        bonus: null,
       }),
     ).resolves.toMatchObject([{ vacancyId: target }]);
   });

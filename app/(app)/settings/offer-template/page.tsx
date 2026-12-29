@@ -1,15 +1,13 @@
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations } from 'next-intl/server';
 import { OfferTemplateView } from '@/components/settings/offer-template-view';
 import { offerTemplateClientMessages } from '@/lib/i18n/offer-template-messages';
 import { queryKeys } from '@/lib/query-keys';
-import { hasAnyGrant } from '@/server/authz/can';
 import { getQueryClient } from '@/server/query/query-client';
 import { getOfferTemplate } from '@/server/services/offer-template';
-import { requirePrivilegedSession } from '../../_lib/session';
+import { requireSettingsSection } from '../../_lib/settings-section';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('settings.offerTemplate');
@@ -17,8 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function SettingsOfferTemplatePage() {
-  const ctx = await requirePrivilegedSession();
-  if (!hasAnyGrant(ctx.auth, 'settings.reference_data.manage')) notFound();
+  const ctx = await requireSettingsSection('offerTemplate');
   const queryClient = getQueryClient();
   const [messages] = await Promise.all([
     getMessages(),

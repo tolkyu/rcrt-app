@@ -64,7 +64,7 @@ As an **Admin**, I want to set the bonus of a position in Гемблінг, so t
 
 - Given the position «Медіабаєр — Facebook» without a bonus, When I save 1000 and «30/70», Then the list shows «1 000 USD · 30/70».
 - Given no scheme is chosen, When I save, Then the field error «Оберіть схему» shows and nothing is saved.
-- Given amount 0, −5, 10.5, text or empty, Then «Вкажіть цілу суму від 1 USD».
+- Given amount 0, −5, 10.5, text or empty, Then «Вкажіть цілу суму від 1 до 1 000 000 USD».
 - Given a saved bonus, When I change it to 2000, Then applications already added keep 1000; new ones get 2000. No time limit for positions.
 - Given «Прибрати бонус», Then a reason is required; new applications get no bonus; existing ones keep theirs.
 - (denied) Head Recruiter direct save → 403; position of another vertical → 404. Recruiter, Team Lead, HR, Head HR, Finance: no menu item; page and API → 404.
@@ -321,7 +321,7 @@ As a **Фінансист**, I want a file that opens in Excel, so that I can pa
 | 14  | Field, reason                                | Причина зміни                                                                                                                                                                                  |
 | 15  | Hint on save                                 | Нова сума діятиме лише для кандидатів, доданих після зміни.                                                                                                                                    |
 | 16  | Limit hint                                   | Наступна зміна можлива з {date}.                                                                                                                                                               |
-| 17  | Errors                                       | Вкажіть цілу суму від 1 USD · Оберіть схему · Спочатку задайте схему для посади                                                                                                                |
+| 17  | Errors                                       | Вкажіть цілу суму від 1 до 1 000 000 USD · Оберіть схему · Спочатку задайте схему для посади                                                                                                   |
 | 18  | Request buttons                              | Запропонувати суму · Затвердити · Відхилити · Відкликати запит                                                                                                                                 |
 | 19  | Request states                               | Очікує рішення адміністратора · Затверджено · Відхилено · Відкликано · Неактуальний                                                                                                            |
 | 20  | Requests block                               | Запити на зміну бонусу                                                                                                                                                                         |
