@@ -17,10 +17,13 @@ type FactsRow = NonNullable<Awaited<ReturnType<typeof findBonusFacts>>>;
 
 function bonusFacts(row: FactsRow): BonusFacts | null {
   const { amountMinor, scheme, fixedAt } = row;
-  if (amountMinor === null || scheme === null || fixedAt === null) return null;
+  const terms =
+    amountMinor === null || scheme === null ? null : { amountMinor, scheme };
+  if (fixedAt === null || (!terms && !row.hasParts)) return null;
   return {
     stage: row.stage,
-    terms: { amountMinor, scheme },
+    terms,
+    reassignments: row.reassignments,
     ownerId: row.ownerId,
     ownerIsAdmin: row.ownerIsAdmin,
     addedOn: kyivDate(row.addedAt),

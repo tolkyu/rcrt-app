@@ -42,12 +42,39 @@ LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $guard$
 DECLARE
   terms record;
   amount bigint;
+  earning boolean;
 BEGIN
   IF TG_OP = 'DELETE' THEN
     IF OLD.state <> 'PLANNED' THEN
       RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'BONUS_PART_IMMUTABLE';
     END IF;
     RETURN OLD;
+  END IF;
+  earning := NEW.state = 'EARNED';
+  IF TG_OP = 'UPDATE' THEN
+    earning := earning AND OLD.state NOT IN ('EARNED', 'PAID');
+  END IF;
+  IF earning AND NEW.earned_on IS NOT NULL AND NEW.recipient_id IS NOT NULL AND (
+    NEW.earned_on > (now() AT TIME ZONE 'Europe/Kyiv')::date
+    OR NOT EXISTS (
+      SELECT FROM app.probation p WHERE p.application_id = NEW.application_id
+        AND (NEW.kind = 'DAY_30' OR p.status = 'PASSED')
+    )
+    OR EXISTS (
+      SELECT FROM app.user_role r WHERE r.user_id = NEW.recipient_id AND r.role = 'ADMIN'
+    )
+    OR NOT (
+      EXISTS (
+        SELECT FROM app.application a
+        WHERE a.id = NEW.application_id AND a.owner_id = NEW.recipient_id
+      )
+      OR EXISTS (
+        SELECT FROM app.entity_event e WHERE e.application_id = NEW.application_id
+          AND e.type = 'application.owner_reassigned' AND e.payload->>'from' = NEW.recipient_id::text
+      )
+    )
+  ) THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'BONUS_PART_EARNING';
   END IF;
   IF TG_OP = 'INSERT' THEN
     IF NEW.state = 'PAID' THEN
@@ -68,6 +95,15 @@ BEGIN
       ))
     ) THEN
       RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'BONUS_PART_STATE';
+    END IF;
+    IF (OLD.state = 'PAID' AND NEW.state = 'PAID'
+        AND to_jsonb(NEW) - 'updated_at' <> to_jsonb(OLD) - 'updated_at')
+       OR (OLD.state = 'CANCELLED' AND NEW.state = 'CANCELLED' AND (
+         NEW.recipient_id IS DISTINCT FROM OLD.recipient_id
+         OR NEW.recipient_is_admin <> OLD.recipient_is_admin
+         OR NEW.cancelled_at IS DISTINCT FROM OLD.cancelled_at
+       )) THEN
+      RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'BONUS_PART_IMMUTABLE';
     END IF;
     IF OLD.state IN ('EARNED', 'PAID') THEN
       IF NEW.amount_minor <> OLD.amount_minor OR (NEW.state <> 'PLANNED' AND (
@@ -120,6 +156,11 @@ BEGIN
       SELECT FROM app.bonus_part p WHERE p.application_id = OLD.id AND p.state IN ('EARNED', 'PAID')
     ) THEN
       RETURN NEW;
+    END IF;
+    IF NOT unchanged AND EXISTS (
+      SELECT FROM app.bonus_part p WHERE p.application_id = OLD.id AND p.state IN ('EARNED', 'PAID')
+    ) THEN
+      RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'BONUS_TERMS_IMMUTABLE';
     END IF;
   END IF;
   SELECT bonus_launched_at, bonus_launch_xid INTO setting

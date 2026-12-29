@@ -21,6 +21,7 @@ const base: BonusFacts = {
   terms: TERMS,
   ownerId: 'recruiter-a',
   ownerIsAdmin: false,
+  reassignments: [],
   addedOn: '2026-10-01',
   fixedOn: '2026-10-01',
   acceptedOffer: { startOn: '2026-11-02', days: 90 },
@@ -93,17 +94,18 @@ function sync(facts: BonusFacts, rows: readonly PartRow[], on: string) {
   return { writes, rows: next };
 }
 
+const byKind = (rows: readonly PartRow[]) =>
+  [...rows].sort((a, b) => a.kind.localeCompare(b.kind));
+
 const view = (rows: readonly PartRow[]) =>
-  [...rows]
-    .sort((a, b) => a.kind.localeCompare(b.kind))
-    .map((row) => [
-      row.kind,
-      row.state,
-      Number(row.amountMinor) / 100,
-      row.state === 'EARNED' || row.state === 'PAID'
-        ? row.earnedOn
-        : row.expectedOn,
-    ]);
+  byKind(rows).map((row) => [
+    row.kind,
+    row.state,
+    Number(row.amountMinor) / 100,
+    row.state === 'EARNED' || row.state === 'PAID'
+      ? row.earnedOn
+      : row.expectedOn,
+  ]);
 
 const planned = () => sync(base, [], '2026-10-20').rows;
 
@@ -529,6 +531,35 @@ describe('planPartWrites: daily job and launch [BONUS-04, BONUS-15, BONUS-21]', 
       ['DAY_30', 'EARNED', 300, '2026-12-16'],
       ['PASS', 'PLANNED', 700, '2027-01-30'],
     ]);
+  });
+
+  it.each([
+    ['before the earned day', '2026-12-01', 'recruiter-b'],
+    ['on the earned day', '2026-12-02', 'recruiter-b'],
+    ['after the earned day', '2026-12-03', 'recruiter-a'],
+  ])('pays the owner of the earned day, reassigned %s', (_when, on, owner) => {
+    const facts = running({
+      ownerId: 'recruiter-b',
+      reassignments: [{ on, from: 'recruiter-a', fromIsAdmin: false }],
+    });
+    expect(byKind(sync(facts, planned(), '2026-12-10').rows)).toMatchObject([
+      { kind: 'DAY_30', state: 'EARNED', recipientId: owner },
+      { kind: 'PASS', state: 'PLANNED' },
+    ]);
+  });
+
+  it('applies the Admin rule to the owner of the earned day', () => {
+    const facts = running({
+      reassignments: [
+        { on: '2026-12-05', from: 'admin-a', fromIsAdmin: true },
+        { on: '2026-12-08', from: 'recruiter-c', fromIsAdmin: false },
+      ],
+    });
+    expect(byKind(sync(facts, planned(), '2026-12-10').rows)[0]).toMatchObject({
+      state: 'CANCELLED',
+      recipientId: 'admin-a',
+      recipientIsAdmin: true,
+    });
   });
 
   it('cancels a due part of an Admin owner and leaves it cancelled', () => {
