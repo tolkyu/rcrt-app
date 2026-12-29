@@ -38,14 +38,12 @@ const fieldPermissions = new Set<PermissionCode>([
   'offer.salary.read',
 ]);
 
-/** The permission whose visibility decides 403 (visible, action denied) vs 404 (hidden) — test-plan §3.1. */
 function baseRead(permission: PermissionCode): PermissionCode {
   if (permission === 'candidate.purge' || permission === 'archive.restore')
     return 'archive.deleted.read';
   if (permission === 'polygraph.file.read' || permission === 'offer.file.read')
     return permission;
-  if (permission.startsWith('bonus.payout_report.'))
-    return 'bonus.payout_report.read';
+  if (permission.startsWith('bonus.amount.')) return 'bonus.amount.read';
   if (permission.startsWith('bonus.')) return 'bonus.read';
   if (permission === 'position.manage') return 'position.read';
   if (permission.startsWith('vacancy.')) return 'vacancy.read';
@@ -81,14 +79,13 @@ function scopeToken(scopes: readonly Scope[]): string {
   }
 }
 
-/** Self-benefit permissions are checked through canActOn; fixtures never make ME a beneficiary there. */
 const check = (
   ctx: AuthContext,
   permission: PermissionCode,
   resource: ResourceRef,
 ) =>
   PERMISSIONS[permission].selfBenefit
-    ? canActOn(ctx, permission as 'bonus.approve', resource as never, [])
+    ? canActOn(ctx, permission as 'bonus.mark_paid', resource as never, [])
     : can(ctx, permission as 'vacancy.read', resource as never);
 
 const resourceOf = (permission: PermissionCode) =>
@@ -137,7 +134,6 @@ describe('Authorization matrix: allowed and denied per granted cell [VIS-03]', (
           ? fixture(type, 'base')
           : fixture(type, 'other_vertical');
       expect(check(roleContext(role), permission, allowed)).toBe(true);
-      // Global roles are ADMIN/FINANCE: without aal2 their grants are withheld (MFA-02/03).
       expect(check(roleContext(role, 'aal1'), permission, allowed)).toBe(false);
       return;
     }

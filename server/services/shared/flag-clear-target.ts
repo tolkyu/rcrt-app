@@ -29,7 +29,6 @@ export async function flagClearTarget(
       ownerId: app.ownerId as UserId,
       sourcerId: app.sourcerId as UserId,
       teamLeadId: app.teamLeadId as UserId | null,
-      splitRecipientIds: [],
     })),
   };
 }

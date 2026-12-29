@@ -13,7 +13,6 @@ export const MATRIX = `
 011 | vacancy.reopen | G | V | 403 | 403 | 403 | 403 | 404
 012 | vacancy.delete | G | V | ownN | 403 | 403 | 403 | 404
 013 | vacancy.priority.override | G | 403 | 403 | 403 | 403 | 403 | 404
-014 | vacancy.bonus_scheme.override | G | 403 | 403 | 403 | 403 | 403 | 404
 015 | vacancy.bonus.update | G | 403 | 403 | 403 | 403 | 403 | 404
 016 | vacancy.probation_length.set | G | 403 | 403 | V | 403 | 403 | 404
 017 | position.manage | G | V | 403 | 403 | 403 | 403 | 404
@@ -49,7 +48,6 @@ export const MATRIX = `
 046 | application.move_back.hr | G | V | 403 | V | 403 | 403 | 404
 047 | application.force_move | G | 403 | 403 | 403 | 403 | 403 | 404
 048 | application.reassign_owner | G | V | 403 | 403 | 403 | 403 | 404
-049 | application.bonus_split.set | G | V | 403 | 403 | 403 | 403 | 404
 050 | polygraph.assign | G | 403 | 403 | V | 403 | 403 | 404
 051 | polygraph.assign.self | 403 | 403 | 403 | 403 | V | 403 | 404
 052 | polygraph.schedule | G | 403 | 403 | V | V | 403 | 404
@@ -69,20 +67,13 @@ export const MATRIX = `
 063 | probation.pass | G | 403 | 403 | V | 403 | sub | 404
 064 | probation.pass.override | G | 403 | 403 | V | 403 | 403 | 404
 065 | probation.fail | G | 403 | 403 | V | 403 | sub | 404
-066 | bonus.read | G | V | own | 404 | 404 | 404 | 404
-067 | bonus.approve | G | V | 403 | 404 | 404 | 404 | 404
-068 | bonus.hold | G | V | 403 | 404 | 404 | 404 | 404
-069 | bonus.release | G | V | 403 | 404 | 404 | 404 | 404
-070 | bonus.mark_paid | G | 403 | 403 | 404 | 404 | 404 | 404
-071 | bonus.clawback.settle | G | 403 | 403 | 404 | 404 | 404 | 404
-072 | bonus.adjust | G | 403 | 403 | 404 | 404 | 404 | 404
-073 | bonus.self_referral.approve | G | 403 | 403 | 404 | 404 | 404 | 404
-074 | bonus.payout_report.read | G | V | 404 | 404 | 404 | 404 | G
-075 | bonus.payout_report.export | G | V | 404 | 404 | 404 | 404 | G
-076 | statistics.funnel.read | G | V | own | 404 | 404 | own | G
-077 | statistics.hr.read | G | V | 404 | V | own | 404 | G
+066 | bonus.read | G | V | own | 404 | 404 | 404 | G
+070 | bonus.mark_paid | G | 403 | 403 | 404 | 404 | 404 | G
+075 | bonus.payout_report.export | G | V | own | 404 | 404 | 404 | G
+076 | statistics.funnel.read | G | V | own | 404 | 404 | 404 | G
+077 | statistics.hr.read | G | V | 404 | 404 | 404 | 404 | G
 078 | statistics.bonus.read | G | V | own | 404 | 404 | 404 | G
-079 | statistics.export | G | V | own | V | own | own | G
+079 | statistics.export | G | V | own | 404 | 404 | 404 | G
 080 | settings.verticals.manage | G | 404 | 404 | 404 | 404 | 404 | 404
 081 | settings.vertical_flags.manage | G | 404 | 404 | 404 | 404 | 404 | 404
 082 | settings.users.manage | G | 404 | 404 | 404 | 404 | 404 | 404
@@ -106,4 +97,7 @@ export const MATRIX = `
 100 | probation.fail.after_end | G | 403 | 403 | 403 | 403 | 403 | 404
 101 | probation.correct | G | 403 | 403 | 403 | 403 | 403 | 404
 102 | probation.undo | G | 403 | 403 | 403 | 403 | 403 | 404
+103 | bonus.amount.read | G | V | asg | 404 | 404 | 404 | 404
+104 | bonus.amount.request | 403 | V | 403 | 404 | 404 | 404 | 404
+105 | bonus.amount.decide | G | 403 | 403 | 404 | 404 | 404 | 404
 `;

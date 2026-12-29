@@ -79,7 +79,6 @@ beforeAll(async () => {
     ownerId: row.owner_id as UserId,
     sourcerId: row.sourcer_id as UserId,
     teamLeadId: row.team_lead_id as UserId | null,
-    splitRecipientIds: [],
   }));
 }, 120_000);
 afterAll(() => db.drop());

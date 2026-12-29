@@ -25,7 +25,11 @@ import {
   userDirectoryScope,
   verticalScope,
 } from '@/server/authz/scopes';
-import type { BuiltinRole, ResourceType } from '@/server/authz/types';
+import type {
+  BonusPartRef,
+  BuiltinRole,
+  ResourceType,
+} from '@/server/authz/types';
 import { NotFoundError, UnauthenticatedError } from '@/server/http/errors';
 import {
   appFacts,
@@ -165,11 +169,12 @@ describe('Finance is global and confined to Statistics [STAT-08, FIN-03, FIN-09]
     'statistics.hr.read',
     'statistics.bonus.read',
     'statistics.export',
-    'bonus.payout_report.read',
+    'bonus.read',
+    'bonus.mark_paid',
     'bonus.payout_report.export',
   ]);
 
-  it('holds only statistics permissions', () => {
+  it('holds only statistics and bonus payout permissions', () => {
     expect(new Set(finance.grants.keys())).toEqual(allowed);
     for (const permission of PERMISSION_CODES.filter(
       (code) => !allowed.has(code),
@@ -279,25 +284,24 @@ describe('Nobody acts on their own bonus [DG-19, SB-01..13, SEC-CORE-01, SEC-COR
   const guarded = PERMISSION_CODES.filter(
     (code) => PERMISSIONS[code].selfBenefit,
   ).sort();
-  const tranche = (recipientId: typeof ME) =>
-    ({
-      type: 'bonus_tranche',
-      id: 't',
-      verticalId: GAMBLING,
-      recipientId,
-    }) as const;
+  const part = (
+    holder: typeof ME,
+    overrides: Partial<Omit<BonusPartRef, 'type'>> = {},
+  ): BonusPartRef => ({
+    type: 'bonus_part',
+    id: 'p',
+    verticalId: GAMBLING,
+    state: 'EARNED',
+    ownerId: holder,
+    recipientId: holder,
+    ...overrides,
+  });
 
   it('guards exactly the footnote-7 permissions', () => {
     expect(guarded).toEqual(
       [
-        'application.bonus_split.set',
         'application.reassign_owner',
-        'bonus.adjust',
-        'bonus.approve',
-        'bonus.hold',
         'bonus.mark_paid',
-        'bonus.release',
-        'bonus.self_referral.approve',
         'candidate.bonus_flags.clear',
       ].sort(),
     );
@@ -307,48 +311,85 @@ describe('Nobody acts on their own bonus [DG-19, SB-01..13, SEC-CORE-01, SEC-COR
     const admin = roleContext('ADMIN');
     for (const permission of guarded) {
       expect(() =>
-        can(admin, permission as 'vacancy.read', tranche(OTHER) as never),
+        can(admin, permission as 'vacancy.read', part(OTHER) as never),
       ).toThrow(/assertCanActOn/);
       expect(() =>
-        assertCan(admin, permission as 'vacancy.read', tranche(OTHER) as never),
+        assertCan(admin, permission as 'vacancy.read', part(OTHER) as never),
       ).toThrow(/assertCanActOn/);
     }
   });
 
-  it.each([
-    'bonus.approve',
-    'bonus.hold',
-    'bonus.release',
-    'bonus.mark_paid',
-    'bonus.adjust',
-    'bonus.self_referral.approve',
-  ] as const)(
-    '%s: Admin acts on another recipient, never on their own tranche',
-    (permission) => {
-      const admin = roleContext('ADMIN');
+  it('bonus.mark_paid: Admin and Finance pay another recipient, never their own part', () => {
+    for (const role of ['ADMIN', 'FINANCE'] as const) {
+      const actor = roleContext(role);
       expect(() =>
-        assertCanActOn(admin, permission, tranche(OTHER), []),
+        assertCanActOn(actor, 'bonus.mark_paid', part(OTHER), []),
       ).not.toThrow();
-      expect(() => assertCanActOn(admin, permission, tranche(ME), [])).toThrow(
+      expect(() =>
+        assertCanActOn(actor, 'bonus.mark_paid', part(ME), []),
+      ).toThrow(
         expect.objectContaining({
           code: 'SELF_BENEFIT_FORBIDDEN',
           status: 403,
         }),
       );
+      expect(permissionsFor(actor, part(ME)).has('bonus.mark_paid')).toBe(
+        false,
+      );
+    }
+  });
+
+  it.each([
+    'HEAD_RECRUITER',
+    'RECRUITER',
+    'HEAD_HR',
+    'HR',
+    'TEAM_LEAD',
+  ] as const)('bonus.mark_paid: %s cannot pay', (role) => {
+    expect(
+      canActOn(roleContext(role), 'bonus.mark_paid', part(OTHER), []),
+    ).toBe(false);
+  });
+
+  it('own part means the recipient, or the application owner while planned', () => {
+    const recruiter = roleContext('RECRUITER');
+    const planned = { state: 'PLANNED', recipientId: null } as const;
+    expect(can(recruiter, 'bonus.read', part(ME, planned))).toBe(true);
+    expect(can(recruiter, 'bonus.read', part(OTHER, planned))).toBe(false);
+    expect(
+      can(
+        recruiter,
+        'bonus.read',
+        part(OTHER, { ...planned, recipientId: ME }),
+      ),
+    ).toBe(false);
+    for (const state of ['EARNED', 'PAID', 'CANCELLED'] as const) {
+      expect(
+        can(recruiter, 'bonus.read', part(OTHER, { state, recipientId: ME })),
+      ).toBe(true);
+      expect(
+        can(recruiter, 'bonus.read', part(ME, { state, recipientId: OTHER })),
+      ).toBe(false);
+    }
+    expect(beneficiariesOf(part(ME, planned))).toEqual([ME]);
+    expect(
+      beneficiariesOf(part(ME, { state: 'CANCELLED', recipientId: null })),
+    ).toEqual([]);
+  });
+
+  it.each(['HEAD_HR', 'HR', 'TEAM_LEAD'] as const)(
+    '%s holds no bonus and no statistics permission [D309, D311]',
+    (role) => {
+      const held = [...roleContext(role).grants.keys()];
+      expect(
+        held.filter(
+          (code) => code.startsWith('bonus.') || code.startsWith('statistics.'),
+        ),
+      ).toEqual([]);
     },
   );
 
-  it('SB-01: Head Recruiter approves in the vertical but not their own tranche', () => {
-    const head = roleContext('HEAD_RECRUITER');
-    expect(canActOn(head, 'bonus.approve', tranche(OTHER), [])).toBe(true);
-    expect(canActOn(head, 'bonus.approve', tranche(ME), [])).toBe(false);
-    expect(permissionsFor(head, tranche(ME)).has('bonus.approve')).toBe(false);
-    expect(permissionsFor(head, tranche(OTHER)).has('bonus.approve')).toBe(
-      true,
-    );
-  });
-
-  it('SB-11/13: split and reassign check old and new beneficiaries', () => {
+  it('SB-11/13: reassign checks old and new beneficiaries', () => {
     const head = roleContext('HEAD_RECRUITER');
     expect(() =>
       assertCanActOn(
@@ -361,17 +402,6 @@ describe('Nobody acts on their own bonus [DG-19, SB-01..13, SEC-CORE-01, SEC-COR
     expect(() =>
       assertCanActOn(head, 'application.reassign_owner', application(), [ME]),
     ).toThrow(expect.objectContaining({ code: 'SELF_BENEFIT_FORBIDDEN' }));
-    expect(
-      canActOn(
-        head,
-        'application.bonus_split.set',
-        application({ splitRecipientIds: [ME] }),
-        [OTHER],
-      ),
-    ).toBe(false);
-    expect(
-      canActOn(head, 'application.bonus_split.set', application(), [OTHER]),
-    ).toBe(true);
   });
 
   describe('D66: bonus-relevant candidate flags', () => {
@@ -456,10 +486,6 @@ describe('Nobody acts on their own bonus [DG-19, SB-01..13, SEC-CORE-01, SEC-COR
       [
         'an application sourcer',
         candidate({ applications: [appFacts({ sourcerId: ME })] }),
-      ],
-      [
-        'a split recipient',
-        candidate({ applications: [appFacts({ splitRecipientIds: [ME] })] }),
       ],
     ])(
       'refuses an Admin who is %s with SELF_BENEFIT_FORBIDDEN',
@@ -555,7 +581,7 @@ describe('MFA follows the permission, custom roles are vertical-bound [SEC-CORE-
         code.startsWith('settings.') ||
         code === 'audit.read' ||
         code === 'candidate.purge' ||
-        (resources.includes('bonus_tranche') &&
+        (resources.includes('bonus_part') &&
           definition.write &&
           definition.scopes.every((kind) => kind === 'GLOBAL'))
       ) {
@@ -574,22 +600,23 @@ describe('MFA follows the permission, custom roles are vertical-bound [SEC-CORE-
       },
       {
         'custom:payroll': [
-          { permission: 'bonus.approve', scope: { kind: 'VERTICAL' } },
+          { permission: 'bonus.read', scope: { kind: 'VERTICAL' } },
           { permission: 'candidate.read', scope: { kind: 'VERTICAL' } },
         ],
       },
     );
     expect(ctx.mfaRequired).toBe(false);
     expect(can(ctx, 'candidate.read', candidate())).toBe(true);
-    expect(canActOn(ctx, 'bonus.approve', tranche(), [])).toBe(true);
-    function tranche() {
-      return {
-        type: 'bonus_tranche',
-        id: 't',
+    expect(
+      can(ctx, 'bonus.read', {
+        type: 'bonus_part',
+        id: 'p',
         verticalId: GAMBLING,
+        state: 'EARNED',
+        ownerId: OTHER,
         recipientId: OTHER,
-      } as const;
-    }
+      }),
+    ).toBe(true);
   });
 
   it('ignores global custom roles and invalid role codes', () => {
@@ -713,6 +740,18 @@ describe('Scoped SQL predicates [VIS-02]', () => {
       expect(new Set(supportedScopes(adapter))).toEqual(needed);
     },
   );
+
+  it('gives an assigned-vacancy grant no reach into catalog rows', () => {
+    expect(
+      render(
+        scopeWhere(
+          roleContext('RECRUITER'),
+          'bonus.amount.read',
+          verticalScope,
+        ),
+      ).sql,
+    ).toBe('false');
+  });
 
   it('drops custom grants whose scope the registry does not allow (ROLE-04 validation)', () => {
     const ctx = buildAuthContext(

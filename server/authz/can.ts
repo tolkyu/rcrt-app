@@ -15,6 +15,7 @@ import {
 import {
   stageOrdinal,
   type ApplicationRef,
+  type BonusPartRef,
   type ResourceRef,
   type Scope,
   type Stage,
@@ -50,6 +51,10 @@ function applicationMatches(
   }
 }
 
+function bonusPartHolder(part: BonusPartRef): UserId | null {
+  return part.state === 'PLANNED' ? part.ownerId : part.recipientId;
+}
+
 function scopeMatches(
   scope: Scope,
   me: UserId,
@@ -67,9 +72,9 @@ function scopeMatches(
     case 'statistics':
       if (scope.kind === 'VERTICAL') return true;
       return scope.kind === 'OWN' && resource.subjectUserId === me;
-    case 'bonus_tranche':
+    case 'bonus_part':
       if (scope.kind === 'VERTICAL') return true;
-      return scope.kind === 'OWN' && resource.recipientId === me;
+      return scope.kind === 'OWN' && bonusPartHolder(resource) === me;
     case 'application':
       return applicationMatches(scope, me, resource, write);
     case 'vacancy':
@@ -177,14 +182,12 @@ function evaluate(
 }
 
 export function beneficiariesOf(resource: ResourceRef): readonly UserId[] {
-  const ofApplication = (app: AppFacts) => [
-    app.ownerId,
-    app.sourcerId,
-    ...app.splitRecipientIds,
-  ];
+  const ofApplication = (app: AppFacts) => [app.ownerId, app.sourcerId];
   switch (resource.type) {
-    case 'bonus_tranche':
-      return [resource.recipientId];
+    case 'bonus_part': {
+      const holder = bonusPartHolder(resource);
+      return holder ? [holder] : [];
+    }
     case 'application':
       return ofApplication(resource);
     case 'candidate':

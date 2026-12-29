@@ -15,10 +15,7 @@ import {
   type UserId,
 } from './types';
 
-export interface MentionTarget extends Omit<
-  ApplicationRef,
-  'type' | 'splitRecipientIds'
-> {
+export interface MentionTarget extends Omit<ApplicationRef, 'type'> {
   readonly candidateVerticalId: string;
 }
 
@@ -59,7 +56,7 @@ export function mentionableRole(
         timezone: author.timezone,
       }),
       'application.read',
-      { ...target, type: 'application', splitRecipientIds: [] },
+      { ...target, type: 'application' },
     );
   if (!reads(roles)) return null;
   if (

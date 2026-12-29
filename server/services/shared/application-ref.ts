@@ -27,5 +27,4 @@ export const applicationRef = (
   ownerId: facts.ownerId as UserId,
   sourcerId: facts.sourcerId as UserId,
   teamLeadId: facts.teamLeadId as UserId | null,
-  splitRecipientIds: [],
 });

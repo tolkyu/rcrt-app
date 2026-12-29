@@ -112,7 +112,6 @@ function applicationRef(app: PlanningApplication): ApplicationRef {
     teamLeadId: app.teamLeadId as UserId | null,
     stage: app.stage,
     maxStageReached: STAGES[Math.min(Math.max(app.maxStageReached, 1), 8) - 1]!,
-    splitRecipientIds: [],
   };
 }
 

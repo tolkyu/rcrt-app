@@ -27,6 +27,7 @@ import type {
 import type { DbExecutor } from '../db';
 import { changeFeed, entityEvent, entityEventPii } from '../db/schema';
 import { isStageMove } from '../domain/pipeline/stage-moves';
+import { assertBonusEnvelope, BONUS_EVENT_PAYLOADS } from './bonus';
 import { validateVacancyHistoryWrite } from './vacancy-history';
 
 const id = z.uuid();
@@ -408,6 +409,7 @@ export const EVENT_PAYLOADS = {
   ...POLYGRAPH_EVENT_PAYLOADS,
   ...OFFER_EVENT_PAYLOADS,
   ...PROBATION_EVENT_PAYLOADS,
+  ...BONUS_EVENT_PAYLOADS,
   'comment.added': z.object({ commentId: id, ...addressed }).strict(),
   'comment.edited': z.object({ commentId: id, ...addressed }).strict(),
   'comment.deleted': z.object({ commentId: id }).strict(),
@@ -471,6 +473,7 @@ export async function appendEvent<T extends EventType>(
   draft: EventDraft<T>,
 ): Promise<bigint> {
   const data = envelopeSchema.parse(draft);
+  assertBonusEnvelope(data);
   if (data.type in POLYGRAPH_EVENT_PAYLOADS) {
     const allowedPii =
       data.pii === null ||

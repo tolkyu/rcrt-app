@@ -1,7 +1,7 @@
 # Authorization matrix — permission codes × roles × scopes
 
 Owner decisions of 2026-10-31 applied: CAND-06 (one vertical per candidate + transfer), no vertical deactivation, Head Recruiter can earn bonuses (actor ≠ beneficiary confirmed), mandatory Head HR polygraph review, MFA for Admin + Finance, Q-15 / Q-17 / Q-23. Phase 3 decisions D177–D192 (2026-12-17) applied: Head Recruiter at any stage for reject/withdraw/move back (D178), `.on_behalf` and `reject.undo` codes (D178, D181), polygraph in person with no-show (D183, D184).
-Source: PRD §2.3 (VIS-01..03), §2.2 (ROLE-01..06), CAND-06, POLY-04, OFFER-01, PROB-02..04, PIPE-06, BONUS-05/12/13, STAT-07/08, ARCH-01..05. Design: ADR-002.
+Source: PRD §2.3 (VIS-01..03), §2.2 (ROLE-01..06), CAND-06, POLY-04, OFFER-01, PROB-02..04, PIPE-06, BONUS-13/17/20, STAT-07/08, ARCH-01..05. Design: ADR-002.
 
 ## 1. Scope legend
 
@@ -25,27 +25,26 @@ Several cells in one column (e.g. `asg`+`uo`) = union. A user with several role 
 
 ### 2.1 Vacancies
 
-| Permission                                                                 | ADM | HREC | REC      | HHR | HR  | TL    | FIN | PRD                     |
-| -------------------------------------------------------------------------- | --- | ---- | -------- | --- | --- | ----- | --- | ----------------------- |
-| `vacancy.read` (a `DRAFT`: author only ᵇ)                                  | G   | V    | asg + uo | V   | V   | own   | —   | §2.3, D1, D92           |
-| `vacancy.create`                                                           | G   | V    | V ¹      | —   | —   | V ²   | —   | VAC-03                  |
-| `vacancy.update` (incl. «Терміновість вакансії», see ᵃ)                    | G   | V    | —        | —   | —   | own ⚠ | —   | VAC-01, VAC-08, D94     |
-| `vacancy.content.update`                                                   | G   | —    | asg      | —   | —   | —     | —   | VAC-08, D133, ADR-018   |
-| `vacancy.assign_recruiters`                                                | G   | V    | —        | —   | —   | —     | —   | §2.1, owner 2026-10-31  |
-| `vacancy.self_assign`                                                      | —   | —    | uo       | —   | —   | —     | —   | D1, owner 2026-10-31    |
-| `vacancy.team_lead.set`                                                    | G   | V ⚠  | —        | —   | —   | —     | —   | VAC-03                  |
-| `vacancy.approve` (DRAFT→OPEN) — unused; publish = author only ᵇ           | G   | V ⚠  | —        | —   | —   | —     | —   | inert, D89, D92         |
-| `vacancy.hold` / `vacancy.resume`                                          | G   | V    | —        | —   | —   | own ⚠ | —   | VAC-02                  |
-| `vacancy.cancel`                                                           | G   | V    | —        | —   | —   | own ⚠ | —   | VAC-02                  |
-| `vacancy.reopen` (FILLED→OPEN)                                             | G   | V    | —        | —   | —   | —     | —   | VAC-02                  |
-| `vacancy.delete`                                                           | G   | V    | ownN     | —   | —   | —     | —   | §2.3, D13, D65, ARCH-03 |
-| `vacancy.priority.override` («Пріоритет тімліда для цієї вакансії»)        | G   | —    | —        | —   | —   | —     | —   | ROUTE-01, D94 ᵃ ᵖ       |
-| `settings.vertical_flags.manage` («Автоматичний розподіл», 2FA)            | G   | —    | —        | —   | —   | —     | —   | ROUTE-09, D188          |
-| `vacancy.bonus_scheme.override`                                            | G   | —    | —        | —   | —   | —     | —   | VAC-01, BONUS-01        |
-| `vacancy.bonus.update` (recruiter reward amount + currency on the vacancy) | G   | —    | —        | —   | —   | —     | —   | BONUS-16 ⁵              |
-| `vacancy.probation_length.set`                                             | G   | —    | —        | V   | —   | —     | —   | PROB-02                 |
-| `position.manage`                                                          | G   | V    | —        | —   | —   | —     | —   | D76, ADR-013            |
-| `position.read` (catalog lists for forms/filters)                          | G   | V    | V        | V   | V   | V     | —   | D76, D90, ADR-013       |
+| Permission                                                          | ADM | HREC | REC      | HHR | HR  | TL    | FIN | PRD                     |
+| ------------------------------------------------------------------- | --- | ---- | -------- | --- | --- | ----- | --- | ----------------------- |
+| `vacancy.read` (a `DRAFT`: author only ᵇ)                           | G   | V    | asg + uo | V   | V   | own   | —   | §2.3, D1, D92           |
+| `vacancy.create`                                                    | G   | V    | V ¹      | —   | —   | V ²   | —   | VAC-03                  |
+| `vacancy.update` (incl. «Терміновість вакансії», see ᵃ)             | G   | V    | —        | —   | —   | own ⚠ | —   | VAC-01, VAC-08, D94     |
+| `vacancy.content.update`                                            | G   | —    | asg      | —   | —   | —     | —   | VAC-08, D133, ADR-018   |
+| `vacancy.assign_recruiters`                                         | G   | V    | —        | —   | —   | —     | —   | §2.1, owner 2026-10-31  |
+| `vacancy.self_assign`                                               | —   | —    | uo       | —   | —   | —     | —   | D1, owner 2026-10-31    |
+| `vacancy.team_lead.set`                                             | G   | V ⚠  | —        | —   | —   | —     | —   | VAC-03                  |
+| `vacancy.approve` (DRAFT→OPEN) — unused; publish = author only ᵇ    | G   | V ⚠  | —        | —   | —   | —     | —   | inert, D89, D92         |
+| `vacancy.hold` / `vacancy.resume`                                   | G   | V    | —        | —   | —   | own ⚠ | —   | VAC-02                  |
+| `vacancy.cancel`                                                    | G   | V    | —        | —   | —   | own ⚠ | —   | VAC-02                  |
+| `vacancy.reopen` (FILLED→OPEN)                                      | G   | V    | —        | —   | —   | —     | —   | VAC-02                  |
+| `vacancy.delete`                                                    | G   | V    | ownN     | —   | —   | —     | —   | §2.3, D13, D65, ARCH-03 |
+| `vacancy.priority.override` («Пріоритет тімліда для цієї вакансії») | G   | —    | —        | —   | —   | —     | —   | ROUTE-01, D94 ᵃ ᵖ       |
+| `settings.vertical_flags.manage` («Автоматичний розподіл», 2FA)     | G   | —    | —        | —   | —   | —     | —   | ROUTE-09, D188          |
+| `vacancy.bonus.update` (direct change of the vacancy bonus, USD)    | G   | —    | —        | —   | —   | —     | —   | BONUS-16, D302 ⁵        |
+| `vacancy.probation_length.set`                                      | G   | —    | —        | V   | —   | —     | —   | PROB-02                 |
+| `position.manage`                                                   | G   | V    | —        | —   | —   | —     | —   | D76, ADR-013            |
+| `position.read` (catalog lists for forms/filters)                   | G   | V    | V        | V   | V   | V     | —   | D76, D90, ADR-013       |
 
 ᵖ 2FA required; only an `OPEN` or `ON_HOLD` vacancy with a Team Lead (ADR-026 §7).
 ¹ Recruiter-initiated (no TL); created `OPEN` or saved as the author's `DRAFT` (D89); the creator is auto-assigned so it is visible via `asg`. ² `team_lead_id = self`, status always `OPEN` (D87); D2 approval is superseded by D89, so `vacancy.approve` stays defined but unused: a draft is published by its author only (D92).
@@ -54,29 +53,29 @@ Several cells in one column (e.g. `asg`+`uo`) = union. A user with several role 
 Urgency at creation: any authorised creator (Admin, Head Recruiter, Recruiter) may set «Терміновість вакансії» when creating; changing it afterwards is `vacancy.update` (Head Recruiter, Admin) (D100). A Head Recruiter/Admin creator is an ASSIGNER and is not auto-assigned; only a Recruiter creator is (D102). Self-assignment (D103): a Head Recruiter may assign himself as executor in a vertical he heads through `vacancy.assign_recruiters` (no Recruiter role needed, no new permission, `assigned_by = user_id`); an Admin may not (not offered in the picker, 403 by API); other executors are active Recruiters of the vertical. Role constraints (owner 2026-11-09): Admin and Finance are single-role users (D105, D107) and a Head Recruiter heads exactly one vertical and needs no Recruiter role (D104, D106); HR, Head HR, Team Lead and Recruiter may hold several verticals (D108) — so the Admin and Finance columns never combine with another role for one user and `V` for a Head Recruiter is always one vertical; enforcement in user management is queued, not built (D109). Drafts write no audit row; publish writes one with author and original creation date (D101). Implementation (V2b S1): the full create form needs `vacancy.create` **and** a recruiting-side grant in the vertical (`vacancy.assign_recruiters` — Admin, Head Recruiter — or `vacancy.self_assign` — Recruiter), because a Team Lead's `vacancy.create` is the request path only (D87); `teamLeadId` needs `vacancy.team_lead.set`, `probationDays` needs `vacancy.probation_length.set` (403 otherwise). One SQL predicate (`vacancyReadWhere`) applies ᵇ to every vacancy read; `can()` also denies every permission on another user's DRAFT, GLOBAL grants included.
 Published content endpoint (`PATCH /vacancies/{id}/content`, ADR-018): effective authority is the union of `vacancy.update` and `vacancy.content.update` on the freshly locked resource. The new-action row above lists grants only; Head Recruiter and own Team Lead retain their existing update grants. Only `OPEN`/`ON_HOLD` content can change (D133); read/pool/creator rights alone grant no edit access. This two-field command never grants operational, urgency, team, bonus or probation writes. Draft PATCH and private-draft rules remain unchanged.
 Clone (VAC-05) = `vacancy.read` on source **and** `vacancy.create` in the vertical (no separate code).
-⁵ Permission only says _who_. The "at most one change per 2 months per vacancy" limit is a domain rule (`server/domain/bonus/` `vacancyRewardChangeAllowed`) enforced in the service → 409 `VACANCY_BONUS_CHANGE_TOO_SOON`, never only in the UI. Reason is mandatory. ⚠ OPEN edge rules: does the first set count; calendar months vs. 60 days; 24 h typo-fix window. Who sees the amount follows `vacancy.read` ⚠ OPEN (whether TL/HR may see the recruiter reward; default: same as `bonus.read` holders + Admin).
+⁵ Permission only says _who_. The "at most one approved change per 2 calendar months per vacancy" limit is a domain rule (`server/domain/bonus/` `changeRefusal`) enforced in the service → 409 `BONUS_CHANGE_TOO_SOON`, never only in the UI. Reason is mandatory. Who sees and requests amounts is §2.4.
 
 ### 2.2 Candidates & files
 
-| Permission                                                                                                  | ADM | HREC       | REC    | HHR          | HR  | TL     | FIN | PRD                                                                      |
-| ----------------------------------------------------------------------------------------------------------- | --- | ---------- | ------ | ------------ | --- | ------ | --- | ------------------------------------------------------------------------ |
-| `candidate.read`                                                                                            | G   | V ³        | own    | V≥P          | V≥P | sub    | —   | §2.3, CAND-06                                                            |
-| `candidate.contacts.read` (email, phone, Telegram ⁸)                                                        | G   | V          | own    | V≥P          | V≥P | —      | —   | Q-17                                                                     |
-| `candidate.transfer_vertical`                                                                               | G   | V (source) | —      | V≥P (source) | —   | —      | —   | CAND-06, D50, D144 ⁹                                                     |
-| `candidate.create`                                                                                          | G   | V          | V      | —            | —   | —      | —   | §2.3                                                                     |
-| `candidate.update` (profile fields, photo ¹⁰)                                                               | G   | V          | own    | —            | —   | —      | —   | CAND-01, Q-122, D159 ¹¹                                                  |
-| `candidate.bonus_flags.set` (set former-employee flag CAND-05, `referrer_user_id` / self-referral BONUS-05) | G   | V          | own ¹¹ | —            | —   | —      | —   | D66 ⁶                                                                    |
-| `candidate.bonus_flags.clear` (clear any of those flags; reason mandatory, audited)                         | G ⁷ | —          | —      | —            | —   | —      | —   | D66 ⁶                                                                    |
-| `candidate.file.read` (CV, attachments)                                                                     | G   | V          | own    | V≥P          | V≥P | sub    | —   | CAND-04                                                                  |
-| `candidate.file.upload`                                                                                     | G   | V          | own    | —            | —   | —      | —   | CAND-01                                                                  |
-| `candidate.file.remove_any` (remove an attachment someone else uploaded; the uploader removes their own)    | G   | V          | —      | —            | —   | —      | —   | CAND-01, D141                                                            |
-| `candidate.merge`                                                                                           | G   | V          | —      | —            | —   | —      | —   | CAND-02                                                                  |
-| `candidate.delete`                                                                                          | G   | V          | —      | —            | —   | —      | —   | §2.3, D65 (recruiters reject instead; the candidate goes to the archive) |
-| `archive.deleted.read`                                                                                      | G   | V          | —      | —            | —   | —      | —   | ARCH-01                                                                  |
-| `archive.restore`                                                                                           | G   | V          | —      | —            | —   | —      | —   | §2.3                                                                     |
-| `candidate.purge`                                                                                           | G   | —          | —      | —            | —   | —      | —   | ARCH-04/05                                                               |
-| `comment.create` (per application; the check is `application.read`; @ offers only readers)                  | G   | V          | own    | V≥P          | V≥P | sub ¹⁴ | —   | PIPE-08, D178, D226, D231, D235                                          |
-| `comment.delete_any` (delete another user's comment; the author deletes his own; ADR-027)                   | G   | V          | —      | —            | —   | —      | —   | D228                                                                     |
+| Permission                                                                                               | ADM | HREC       | REC    | HHR          | HR  | TL     | FIN | PRD                                                                      |
+| -------------------------------------------------------------------------------------------------------- | --- | ---------- | ------ | ------------ | --- | ------ | --- | ------------------------------------------------------------------------ |
+| `candidate.read`                                                                                         | G   | V ³        | own    | V≥P          | V≥P | sub    | —   | §2.3, CAND-06                                                            |
+| `candidate.contacts.read` (email, phone, Telegram ⁸)                                                     | G   | V          | own    | V≥P          | V≥P | —      | —   | Q-17                                                                     |
+| `candidate.transfer_vertical`                                                                            | G   | V (source) | —      | V≥P (source) | —   | —      | —   | CAND-06, D50, D144 ⁹                                                     |
+| `candidate.create`                                                                                       | G   | V          | V      | —            | —   | —      | —   | §2.3                                                                     |
+| `candidate.update` (profile fields, photo ¹⁰)                                                            | G   | V          | own    | —            | —   | —      | —   | CAND-01, Q-122, D159 ¹¹                                                  |
+| `candidate.bonus_flags.set` (set former-employee flag CAND-05)                                           | G   | V          | own ¹¹ | —            | —   | —      | —   | D66 ⁶                                                                    |
+| `candidate.bonus_flags.clear` (clear any of those flags; reason mandatory, audited)                      | G ⁷ | —          | —      | —            | —   | —      | —   | D66 ⁶                                                                    |
+| `candidate.file.read` (CV, attachments)                                                                  | G   | V          | own    | V≥P          | V≥P | sub    | —   | CAND-04                                                                  |
+| `candidate.file.upload`                                                                                  | G   | V          | own    | —            | —   | —      | —   | CAND-01                                                                  |
+| `candidate.file.remove_any` (remove an attachment someone else uploaded; the uploader removes their own) | G   | V          | —      | —            | —   | —      | —   | CAND-01, D141                                                            |
+| `candidate.merge`                                                                                        | G   | V          | —      | —            | —   | —      | —   | CAND-02                                                                  |
+| `candidate.delete`                                                                                       | G   | V          | —      | —            | —   | —      | —   | §2.3, D65 (recruiters reject instead; the candidate goes to the archive) |
+| `archive.deleted.read`                                                                                   | G   | V          | —      | —            | —   | —      | —   | ARCH-01                                                                  |
+| `archive.restore`                                                                                        | G   | V          | —      | —            | —   | —      | —   | §2.3                                                                     |
+| `candidate.purge`                                                                                        | G   | —          | —      | —            | —   | —      | —   | ARCH-04/05                                                               |
+| `comment.create` (per application; the check is `application.read`; @ offers only readers)               | G   | V          | own    | V≥P          | V≥P | sub ¹⁴ | —   | PIPE-08, D178, D226, D231, D235                                          |
+| `comment.delete_any` (delete another user's comment; the author deletes his own; ADR-027)                | G   | V          | —      | —            | —   | —      | —   | D228                                                                     |
 
 ³ CAND-06: a candidate belongs to exactly one vertical (`candidate.vertical_id`), and all of its applications are in that vertical. Candidate in vertical = `candidate.vertical_id ∈ V`.
 ⁸ D20/D48 (owner): contact fields = email, phone, Telegram only. TL never receives them — not in any DTO, search match (ADR-021 §Search) or history entry; LinkedIn/portfolio URLs and CV files are shown to TL as is. HR/HHR receive contacts from Polygraph on.
@@ -120,7 +119,6 @@ Clone (VAC-05) = `vacancy.read` on source **and** `vacancy.create` in the vertic
 | `application.reject.undo` («Скасувати відмову», 7 days, not passed on to a next Team Lead)                      | G   | V        | —     | —   | —   | —   | —   | PIPE-07, D181 ¹²                                                                 |
 | `application.force_move`                                                                                        | G   | —        | —     | —   | —   | —   | —   | PIPE-02                                                                          |
 | `application.reassign_owner`                                                                                    | G   | V ⁷      | —     | —   | —   | —   | —   | BONUS-05, ROLE-06                                                                |
-| `application.bonus_split.set`                                                                                   | G ⁷ | V ⁷      | —     | —   | —   | —   | —   | BONUS-05                                                                         |
 | `polygraph.assign`                                                                                              | G   | —        | —     | V   | —   | —   | —   | POLY-01                                                                          |
 | `polygraph.assign.self`                                                                                         | —   | —        | —     | —   | V   | —   | —   | POLY-01                                                                          |
 | `polygraph.schedule` (city + address + time; reschedule; places picker)                                         | G   | —        | —     | V   | V   | —   | —   | POLY-02, D184                                                                    |
@@ -170,28 +168,31 @@ Interview/polygraph/offer/probation sub-objects are always read through `applica
 
 ### 2.4 Bonuses
 
-| Permission                                             | ADM | HREC  | REC | HHR | HR  | TL  | FIN                   | PRD            |
-| ------------------------------------------------------ | --- | ----- | --- | --- | --- | --- | --------------------- | -------------- |
-| `bonus.read`                                           | G   | V     | own | —   | —   | —   | —                     | §2.3, BONUS-14 |
-| `bonus.approve` (ELIGIBLE→APPROVED)                    | G ⁷ | V ⁷   | —   | —   | —   | —   | —                     | §9.3           |
-| `bonus.hold` / `bonus.release`                         | G ⁷ | V ⚠ ⁷ | —   | —   | —   | —   | —                     | §9.3           |
-| `bonus.mark_paid` (bulk)                               | G ⁷ | —     | —   | —   | —   | —   | —                     | §9.3, BONUS-13 |
-| `bonus.clawback.settle` (CLAWBACK_PENDING→CLAWED_BACK) | G   | —     | —   | —   | —   | —   | —                     | BONUS-08 ⚠     |
-| `bonus.adjust`                                         | G ⁷ | —     | —   | —   | —   | —   | —                     | BONUS-12       |
-| `bonus.self_referral.approve`                          | G ⁷ | —     | —   | —   | —   | —   | —                     | BONUS-05       |
-| `bonus.payout_report.read` / `.export`                 | G   | V ⚠   | —   | —   | —   | —   | G (inside Statistics) | BONUS-13       |
+| Permission                                         | ADM | HREC | REC         | HHR | HR  | TL  | FIN | PRD            |
+| -------------------------------------------------- | --- | ---- | ----------- | --- | --- | --- | --- | -------------- |
+| `bonus.amount.read` (position and vacancy amounts) | G   | V    | assigned ¹⁶ | —   | —   | —   | —   | BONUS-20, D309 |
+| `bonus.amount.request` (propose an amount)         | —   | V    | —           | —   | —   | —   | —   | BONUS-17, D302 |
+| `bonus.amount.decide` (approve or decline, aal2)   | G   | —    | —           | —   | —   | —   | —   | BONUS-17, D302 |
+| `bonus.read`                                       | G   | V    | own ¹⁷      | —   | —   | —   | G   | BONUS-14, 20   |
+| `bonus.mark_paid` (mark and undo, aal2)            | G ⁷ | —    | —           | —   | —   | —   | G ⁷ | BONUS-13, D308 |
+| `bonus.payout_report.export`                       | G   | V    | own         | —   | —   | —   | G   | STAT-07        |
 
-⁶ D66 (owner 2026-10-31): setting a bonus-relevant flag only ever blocks a bonus, so the own Recruiter and the Head Recruiter may set it; **clearing** unblocks a bonus, so it is Admin-only (aal2), with a mandatory reason, audited and shown on the bonus approval screen. Head HR holds neither. `clear` also carries the self-benefit guard (footnote 7) as defence in depth.
-⁷ **Actor ≠ beneficiary** (DG-19), **owner-confirmed 2026-10-31**: a Head Recruiter can be sourcer/owner and earn bonuses, and nobody approves their own bonus. Another HREC of the vertical, or an Admin, approves. The permission alone isn't enough: the actor must not be the tranche recipient (approve, hold/release, mark paid, adjust, self-referral approval) or a split recipient; for `candidate.bonus_flags.clear` the beneficiaries are the candidate's sourcer and owner plus the owners, sourcers and split recipients of all its applications. Reassigning an owner to yourself needs another HREC or an Admin; split and reassign check the old **and** new beneficiaries. Code: these permissions are excluded from `can`/`assertCan` at type level and checked only with `canActOn`/`assertCanActOn(ctx, permission, resource, incoming)` (SEC-CORE-04). Enforced in the service → 403 `SELF_BENEFIT_FORBIDDEN`, plus DB CHECKs (`approved_by <> recipient_id`, `paid_by <> recipient_id`). Bulk mark-paid skips the actor's own rows. Needs ≥ 2 Admins. ⚠ OWNER: a vertical with a single HREC depends on Admin approval.
+¹⁶ Vacancy amounts of assigned vacancies only; the position catalog gives a Recruiter nothing.
+¹⁷ Own = `recipient_id`, or the application owner while the part is `PLANNED`.
+
+⁶ D66 (owner 2026-10-31): setting the former-employee flag only ever blocks a bonus, so the own Recruiter and the Head Recruiter may set it; **clearing** unblocks a bonus, so it is Admin-only (aal2), with a mandatory reason, audited. Head HR holds neither. `clear` also carries the self-benefit guard (footnote 7) as defence in depth.
+⁷ **Actor ≠ beneficiary** (DG-19), **owner-confirmed 2026-10-31**: nobody marks their own bonus part as paid or clears a flag that unblocks their own bonus. The beneficiary of a part is its recipient, or the application owner while it is `PLANNED`; for `candidate.bonus_flags.clear` the beneficiaries are the candidate's sourcer and owner plus the owners and sourcers of all its applications. Reassigning an owner to yourself needs another HREC or an Admin; reassign checks the old **and** new beneficiaries. Code: these permissions are excluded from `can`/`assertCan` at type level and checked only with `canActOn`/`assertCanActOn(ctx, permission, resource, incoming)` (SEC-CORE-04). Enforced in the service → 403 `SELF_BENEFIT_FORBIDDEN`; `bonus_part` adds `CHECK (paid_by IS DISTINCT FROM recipient_id)` (ADR-032).
 
 ### 2.5 Statistics (STAT-07/08)
 
-| Permission                                                                                 | ADM | HREC | REC                  | HHR | HR                 | TL                   | FIN |
-| ------------------------------------------------------------------------------------------ | --- | ---- | -------------------- | --- | ------------------ | -------------------- | --- |
-| `statistics.funnel.read` (funnel, conversion, time, sources, TL metrics, who-brought-whom) | G   | V    | own (`recruiter_id`) | —   | —                  | own (`team_lead_id`) | G   |
-| `statistics.hr.read` (polygraph/offer/probation stages)                                    | G   | V    | —                    | V   | own (`hr_user_id`) | —                    | G   |
-| `statistics.bonus.read`                                                                    | G   | V    | own (`recruiter_id`) | —   | —                  | —                    | G   |
-| `statistics.export` (same scope as the section read)                                       | G   | V    | own                  | V   | own                | own                  | G   |
+| Permission                                                                                 | ADM | HREC | REC                  | HHR | HR  | TL  | FIN |
+| ------------------------------------------------------------------------------------------ | --- | ---- | -------------------- | --- | --- | --- | --- |
+| `statistics.funnel.read` (funnel, conversion, time, sources, TL metrics, who-brought-whom) | G   | V    | own (`recruiter_id`) | —   | —   | —   | G   |
+| `statistics.hr.read` (polygraph/offer/probation stages)                                    | G   | V    | —                    | —   | —   | —   | G   |
+| `statistics.bonus.read`                                                                    | G   | V    | own (`recruiter_id`) | —   | —   | —   | G   |
+| `statistics.export` (same scope as the section read)                                       | G   | V    | own                  | —   | —   | —   | G   |
+
+Head HR, HR and Team Lead have no statistics (D311).
 
 Finance rows (Q-23, owner): candidate-level rows in payout reports / who-brought-whom show **only the candidate's full name + application ID** (purged → stub). No contacts, no other candidate fields, no links to cards. Counts follow Q-15: only objects the viewer can open (ADR-008).
 
@@ -205,25 +206,25 @@ Finance rows (Q-23, owner): candidate-level rows in payout reports / who-brought
 
 `:me` = user id, `:V` = vertical ids of the granting role(s). Several grants ⇒ predicates `OR`-ed. No grant ⇒ `false`. `GLOBAL` ⇒ `true`.
 
-| Resource      | Scope           | Predicate                                                                                                                                                                                                                                                    | Index                                                                                                                                 |
-| ------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| vacancy       | V               | `v.vertical_id = ANY(:V)`                                                                                                                                                                                                                                    | `vacancy(vertical_id, status, updated_at DESC, id DESC) WHERE LIVE` (IDX-23)                                                          |
-| vacancy       | asg             | `v.vertical_id = ANY(:V) AND EXISTS (SELECT 1 FROM vacancy_recruiter vr WHERE vr.vacancy_id = v.id AND vr.user_id = :me)`                                                                                                                                    | `vacancy_recruiter(user_id, vacancy_id)`                                                                                              |
-| vacancy       | uo              | `v.vertical_id = ANY(:V) AND v.status = 'OPEN' AND NOT EXISTS (SELECT 1 FROM vacancy_recruiter vr WHERE vr.vacancy_id = v.id)`                                                                                                                               | `vacancy_recruiter(vacancy_id)`                                                                                                       |
-| vacancy       | own             | `v.vertical_id = ANY(:V) AND v.team_lead_id = :me` (D67)                                                                                                                                                                                                     | `vacancy(team_lead_id)`                                                                                                               |
-| vacancy       | ownN            | `v.vertical_id = ANY(:V) AND v.created_by = :me AND v.recruiter_initiated AND NOT EXISTS (SELECT 1 FROM application a WHERE a.vacancy_id = v.id AND a.max_stage_reached > 'NEW')` (D13, D65)                                                                 | `vacancy(created_by)`, `application(vacancy_id)`                                                                                      |
-| application   | V               | `a.vertical_id = ANY(:V)`                                                                                                                                                                                                                                    | board: `application(vertical_id, stage, stage_entered_at DESC, id DESC) WHERE ACTIVE` (ERD IDX-01); lists/archive: IDX-08/09/13       |
-| application   | V≥P             | `a.vertical_id = ANY(:V) AND a.max_stage_reached >= 'POLYGRAPH'` (ordinal smallint)                                                                                                                                                                          | `application(vertical_id, max_stage_reached)`                                                                                         |
-| application   | own             | `a.vertical_id = ANY(:V) AND (a.owner_id = :me OR a.sourcer_id = :me)`                                                                                                                                                                                       | `application(owner_id, stage, stage_entered_at DESC, id DESC)` (IDX-02), `application(sourcer_id, created_at DESC, id DESC)` (IDX-12) |
-| application   | own (write) ᵇ   | `a.vertical_id = ANY(:V) AND a.owner_id = :me` (`OWNER_ONLY` arm)                                                                                                                                                                                            | `application(owner_id, candidate_id)` (IDX-06)                                                                                        |
-| application   | sub             | `a.vertical_id = ANY(:V) AND a.team_lead_id = :me AND a.max_stage_reached >= 'SUBMITTED_TO_TL'`                                                                                                                                                              | `application(team_lead_id, stage, stage_entered_at DESC, id DESC)` (IDX-03)                                                           |
-| candidate     | V               | `c.vertical_id = ANY(:V)` (CAND-06)                                                                                                                                                                                                                          | `candidate(vertical_id, last_activity_at DESC, id DESC) WHERE LIVE` (IDX-14)                                                          |
-| candidate     | own / V≥P / sub | `c.vertical_id = ANY(:V) AND (` `c.sourcer_id = :me OR c.owner_id = :me` (own only) `OR c.id IN (SELECT a.candidate_id FROM application a WHERE <application predicate for same scope> AND a.deleted_at IS NULL))` — exact builders: ADR-021 §Scope builders | IDX-15, N31 (own); IDX-06/12 (own), IDX-08 (V≥P), IDX-07 (sub)                                                                        |
-| bonus_tranche | V / own         | `t.vertical_id = ANY(:V)` / `t.recipient_id = :me`                                                                                                                                                                                                           | `bonus_tranche(recipient_id, status)`, `(vertical_id, status, due_date)`                                                              |
-| stat_*        | V / own         | `s.vertical_id = ANY(:V)` / `s.<subject>_id = :me`                                                                                                                                                                                                           | `(vertical_id, day)`, `(<subject>_id, day)`                                                                                           |
+| Resource    | Scope           | Predicate                                                                                                                                                                                                                                                    | Index                                                                                                                                 |
+| ----------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| vacancy     | V               | `v.vertical_id = ANY(:V)`                                                                                                                                                                                                                                    | `vacancy(vertical_id, status, updated_at DESC, id DESC) WHERE LIVE` (IDX-23)                                                          |
+| vacancy     | asg             | `v.vertical_id = ANY(:V) AND EXISTS (SELECT 1 FROM vacancy_recruiter vr WHERE vr.vacancy_id = v.id AND vr.user_id = :me)`                                                                                                                                    | `vacancy_recruiter(user_id, vacancy_id)`                                                                                              |
+| vacancy     | uo              | `v.vertical_id = ANY(:V) AND v.status = 'OPEN' AND NOT EXISTS (SELECT 1 FROM vacancy_recruiter vr WHERE vr.vacancy_id = v.id)`                                                                                                                               | `vacancy_recruiter(vacancy_id)`                                                                                                       |
+| vacancy     | own             | `v.vertical_id = ANY(:V) AND v.team_lead_id = :me` (D67)                                                                                                                                                                                                     | `vacancy(team_lead_id)`                                                                                                               |
+| vacancy     | ownN            | `v.vertical_id = ANY(:V) AND v.created_by = :me AND v.recruiter_initiated AND NOT EXISTS (SELECT 1 FROM application a WHERE a.vacancy_id = v.id AND a.max_stage_reached > 'NEW')` (D13, D65)                                                                 | `vacancy(created_by)`, `application(vacancy_id)`                                                                                      |
+| application | V               | `a.vertical_id = ANY(:V)`                                                                                                                                                                                                                                    | board: `application(vertical_id, stage, stage_entered_at DESC, id DESC) WHERE ACTIVE` (ERD IDX-01); lists/archive: IDX-08/09/13       |
+| application | V≥P             | `a.vertical_id = ANY(:V) AND a.max_stage_reached >= 'POLYGRAPH'` (ordinal smallint)                                                                                                                                                                          | `application(vertical_id, max_stage_reached)`                                                                                         |
+| application | own             | `a.vertical_id = ANY(:V) AND (a.owner_id = :me OR a.sourcer_id = :me)`                                                                                                                                                                                       | `application(owner_id, stage, stage_entered_at DESC, id DESC)` (IDX-02), `application(sourcer_id, created_at DESC, id DESC)` (IDX-12) |
+| application | own (write) ᵇ   | `a.vertical_id = ANY(:V) AND a.owner_id = :me` (`OWNER_ONLY` arm)                                                                                                                                                                                            | `application(owner_id, candidate_id)` (IDX-06)                                                                                        |
+| application | sub             | `a.vertical_id = ANY(:V) AND a.team_lead_id = :me AND a.max_stage_reached >= 'SUBMITTED_TO_TL'`                                                                                                                                                              | `application(team_lead_id, stage, stage_entered_at DESC, id DESC)` (IDX-03)                                                           |
+| candidate   | V               | `c.vertical_id = ANY(:V)` (CAND-06)                                                                                                                                                                                                                          | `candidate(vertical_id, last_activity_at DESC, id DESC) WHERE LIVE` (IDX-14)                                                          |
+| candidate   | own / V≥P / sub | `c.vertical_id = ANY(:V) AND (` `c.sourcer_id = :me OR c.owner_id = :me` (own only) `OR c.id IN (SELECT a.candidate_id FROM application a WHERE <application predicate for same scope> AND a.deleted_at IS NULL))` — exact builders: ADR-021 §Scope builders | IDX-15, N31 (own); IDX-06/12 (own), IDX-08 (V≥P), IDX-07 (sub)                                                                        |
+| bonus_part  | V / own         | `p.vertical_id = ANY(:V)` / `p.recipient_id = :me`, or `a.owner_id = :me` while `PLANNED`                                                                                                                                                                    | `bonus_part(recipient_id, state, id)`, `(vertical_id, state, id)`                                                                     |
+| stat_*      | V / own         | `s.vertical_id = ANY(:V)` / `s.<subject>_id = :me`                                                                                                                                                                                                           | `(vertical_id, day)`, `(<subject>_id, day)`                                                                                           |
 
 CAND-06 invariant: `application.vertical_id = candidate.vertical_id` (checked at application create → 409 `CANDIDATE_VERTICAL_MISMATCH`; transfer requires no active applications; closed applications keep their historical vertical).
-Denormalised for index-only scoping (kept consistent by the service in the same transaction): `application.vertical_id`, `application.position_id`, `application.team_lead_id` (copied from the vacancy at creation; follows a Team Lead change only while the application is `NEW`/`IN_WORK`, D189; frozen from SUBMITTED_TO_TL, so the `sub` scope and routing history stay stable), `application.max_stage_reached` (monotonic except force/move-back recompute), `bonus_tranche.vertical_id`.
+Denormalised for index-only scoping (kept consistent by the service in the same transaction): `application.vertical_id`, `application.position_id`, `application.team_lead_id` (copied from the vacancy at creation; follows a Team Lead change only while the application is `NEW`/`IN_WORK`, D189; frozen from SUBMITTED_TO_TL, so the `sub` scope and routing history stay stable), `application.max_stage_reached` (monotonic except force/move-back recompute), `bonus_part.vertical_id`.
 Soft delete: every predicate is AND-ed with `deleted_at IS NULL` except in `archive.deleted.read` queries.
 
 ## 4. VIS-02 — no leaks, by surface
@@ -307,7 +308,6 @@ export type PermissionCode =
   | 'vacancy.reopen'
   | 'vacancy.delete'
   | 'vacancy.priority.override'
-  | 'vacancy.bonus_scheme.override'
   | 'vacancy.bonus.update'
   | 'vacancy.probation_length.set'
   | 'position.manage'
@@ -350,7 +350,6 @@ export type PermissionCode =
   | 'application.reject.undo'
   | 'application.force_move'
   | 'application.reassign_owner'
-  | 'application.bonus_split.set'
   | 'application.move.probation'
   | 'polygraph.assign'
   | 'polygraph.assign.self'
@@ -373,15 +372,11 @@ export type PermissionCode =
   | 'probation.fail.after_end'
   | 'probation.correct'
   | 'probation.undo'
+  | 'bonus.amount.read'
+  | 'bonus.amount.request'
+  | 'bonus.amount.decide'
   | 'bonus.read'
-  | 'bonus.approve'
-  | 'bonus.hold'
-  | 'bonus.release'
   | 'bonus.mark_paid'
-  | 'bonus.clawback.settle'
-  | 'bonus.adjust'
-  | 'bonus.self_referral.approve'
-  | 'bonus.payout_report.read'
   | 'bonus.payout_report.export'
   | 'statistics.funnel.read'
   | 'statistics.hr.read'
@@ -437,7 +432,7 @@ export type ResourceType =
   | 'vacancy'
   | 'candidate'
   | 'application'
-  | 'bonus_tranche'
+  | 'bonus_part'
   | 'file'
   | 'statistics'
   | 'settings';
@@ -470,11 +465,13 @@ export interface CandidateRef {
   readonly ownerId: UserId | null;
   readonly applications: readonly Omit<ApplicationRef, 'type'>[];
 }
-export interface BonusTrancheRef {
-  readonly type: 'bonus_tranche';
+export interface BonusPartRef {
+  readonly type: 'bonus_part';
   readonly id: string;
   readonly verticalId: VerticalId;
-  readonly recipientId: UserId;
+  readonly state: BonusPartState;
+  readonly ownerId: UserId;
+  readonly recipientId: UserId | null;
 }
 export interface StatisticsRef {
   readonly type: 'statistics';
@@ -491,7 +488,7 @@ export type ResourceRef =
   | VacancyRef
   | ApplicationRef
   | CandidateRef
-  | BonusTrancheRef
+  | BonusPartRef
   | StatisticsRef
   | SettingsRef;
 
@@ -499,7 +496,7 @@ export type ResourceRef =
 export interface PermissionResourceMap {
   'vacancy.read': VacancyRef;
   'application.move.polygraph': ApplicationRef;
-  'bonus.approve': BonusTrancheRef;
+  'bonus.mark_paid': BonusPartRef;
   'statistics.funnel.read': StatisticsRef;
   'settings.users.manage': SettingsRef; /* …one entry per PermissionCode */
 }
@@ -563,7 +560,7 @@ export type PermissionsOn<R extends ResourceType> = {
 
 /** Returns a WHERE fragment: sql`true` for GLOBAL, sql`false` when no grant; OR of all grants otherwise. */
 export declare function scopeWhere<
-  R extends 'vacancy' | 'application' | 'candidate' | 'bonus_tranche',
+  R extends 'vacancy' | 'application' | 'candidate' | 'bonus_part',
 >(ctx: AuthContext, resource: R, permission: PermissionsOn<R>): SQL;
 
 export type StatTable =

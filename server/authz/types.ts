@@ -1,3 +1,6 @@
+import type { BONUS_PART_STATES } from '../../lib/bonus-options';
+
+export type BonusPartState = (typeof BONUS_PART_STATES)[number];
 export type UserId = string & { readonly __brand: 'UserId' };
 export type VerticalId = string & { readonly __brand: 'VerticalId' };
 
@@ -73,7 +76,7 @@ export type ResourceType =
   | 'vacancy'
   | 'candidate'
   | 'application'
-  | 'bonus_tranche'
+  | 'bonus_part'
   | 'statistics'
   | 'settings'
   | 'vertical'
@@ -100,7 +103,6 @@ export interface ApplicationRef {
   readonly ownerId: UserId;
   readonly sourcerId: UserId;
   readonly teamLeadId: UserId | null;
-  readonly splitRecipientIds: readonly UserId[];
 }
 export interface CandidateRef {
   readonly type: 'candidate';
@@ -110,11 +112,13 @@ export interface CandidateRef {
   readonly ownerId: UserId | null;
   readonly applications: readonly Omit<ApplicationRef, 'type'>[];
 }
-export interface BonusTrancheRef {
-  readonly type: 'bonus_tranche';
+export interface BonusPartRef {
+  readonly type: 'bonus_part';
   readonly id: string;
   readonly verticalId: VerticalId;
-  readonly recipientId: UserId;
+  readonly state: BonusPartState;
+  readonly ownerId: UserId;
+  readonly recipientId: UserId | null;
 }
 export interface StatisticsRef {
   readonly type: 'statistics';
@@ -138,7 +142,7 @@ export type ResourceRef =
   | VacancyRef
   | ApplicationRef
   | CandidateRef
-  | BonusTrancheRef
+  | BonusPartRef
   | StatisticsRef
   | SettingsRef
   | VerticalRef
