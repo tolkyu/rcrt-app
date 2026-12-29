@@ -26,7 +26,8 @@ CREATE TABLE "app"."bonus_change" (
 	CONSTRAINT "bonus_change_scheme_chk" CHECK ("app"."bonus_change"."scheme" is null or ("app"."bonus_change"."scheme" IN ('SPLIT_30_70','FULL') and "app"."bonus_change"."position_id" is not null)),
 	CONSTRAINT "bonus_change_base_scheme_chk" CHECK ("app"."bonus_change"."base_scheme" IN ('SPLIT_30_70','FULL')),
 	CONSTRAINT "bonus_change_reason_chk" CHECK (length(trim("app"."bonus_change"."reason")) > 0 and length("app"."bonus_change"."reason") <= 500),
-	CONSTRAINT "bonus_change_corrects_chk" CHECK ("app"."bonus_change"."corrects_id" is null or "app"."bonus_change"."vacancy_id" is not null),
+	CONSTRAINT "bonus_change_corrects_chk" CHECK ("app"."bonus_change"."corrects_id" is null or ("app"."bonus_change"."vacancy_id" is not null and "app"."bonus_change"."corrects_id" <> "app"."bonus_change"."id")),
+	CONSTRAINT "bonus_change_decline_reason_chk" CHECK (length(trim("app"."bonus_change"."decline_reason")) > 0 and length("app"."bonus_change"."decline_reason") <= 500),
 	CONSTRAINT "bonus_change_status_chk" CHECK ("app"."bonus_change"."status" IN ('PENDING','APPROVED','DECLINED','WITHDRAWN','SUPERSEDED')),
 	CONSTRAINT "bonus_change_decided_chk" CHECK (("app"."bonus_change"."status" = 'PENDING') = ("app"."bonus_change"."decided_by" is null) and ("app"."bonus_change"."status" = 'PENDING') = ("app"."bonus_change"."decided_at" is null)),
 	CONSTRAINT "bonus_change_decline_chk" CHECK (("app"."bonus_change"."status" = 'DECLINED') = ("app"."bonus_change"."decline_reason" is not null))
@@ -65,6 +66,19 @@ $guard$;--> statement-breakpoint
 CREATE TRIGGER bonus_change_append_only
 BEFORE UPDATE OR DELETE ON app.bonus_change
 FOR EACH ROW EXECUTE FUNCTION app.bonus_change_guard();--> statement-breakpoint
+CREATE FUNCTION app.bonus_change_decided_at_guard() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $guard$
+BEGIN
+  IF NEW.decided_at < now() - interval '1 day' OR NEW.decided_at > now() + interval '5 minutes' THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'BONUS_CHANGE_DECIDED_AT';
+  END IF;
+  RETURN NEW;
+END
+$guard$;--> statement-breakpoint
+CREATE TRIGGER bonus_change_decided_at_now
+BEFORE INSERT OR UPDATE ON app.bonus_change
+FOR EACH ROW EXECUTE FUNCTION app.bonus_change_decided_at_guard();--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.bonus_change_decided_at_guard() FROM PUBLIC;--> statement-breakpoint
 REVOKE ALL ON app.bonus_change FROM PUBLIC;--> statement-breakpoint
 REVOKE ALL ON FUNCTION app.bonus_change_guard() FROM PUBLIC;--> statement-breakpoint
 DO $revoke_client_roles$
@@ -74,6 +88,7 @@ BEGIN
     IF EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = client_role) THEN
       EXECUTE format('REVOKE ALL ON app.bonus_change FROM %I', client_role);
       EXECUTE format('REVOKE ALL ON FUNCTION app.bonus_change_guard() FROM %I', client_role);
+      EXECUTE format('REVOKE ALL ON FUNCTION app.bonus_change_decided_at_guard() FROM %I', client_role);
     END IF;
   END LOOP;
 END

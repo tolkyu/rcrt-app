@@ -42,7 +42,7 @@ export async function lockBonusPosition(
     .select(termColumns)
     .from(position)
     .where(and(eq(position.id, positionId), scope))
-    .for('update')
+    .for('no key update')
     .limit(1);
   return row ?? null;
 }
