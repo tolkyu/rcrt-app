@@ -71,19 +71,9 @@ describe('visibleNavItems: sections follow permission codes, never role names [U
       'aal1',
       ['/', '/vacancies', '/candidates', '/statistics'],
     ],
-    [
-      'Head HR',
-      'HEAD_HR',
-      'aal1',
-      ['/', '/vacancies', '/candidates', '/statistics'],
-    ],
-    ['HR', 'HR', 'aal1', ['/', '/vacancies', '/candidates', '/statistics']],
-    [
-      'Team Lead',
-      'TEAM_LEAD',
-      'aal1',
-      ['/', '/vacancies', '/candidates', '/statistics'],
-    ],
+    ['Head HR', 'HEAD_HR', 'aal1', ['/', '/vacancies', '/candidates']],
+    ['HR', 'HR', 'aal1', ['/', '/vacancies', '/candidates']],
+    ['Team Lead', 'TEAM_LEAD', 'aal1', ['/', '/vacancies', '/candidates']],
     [
       'Finance with aal2 sees only Statistics',
       'FINANCE',

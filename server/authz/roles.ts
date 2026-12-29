@@ -24,6 +24,7 @@ const grant = (scope: Scope, ...permissions: PermissionCode[]): Grant[] =>
 const adminExcluded = new Set<PermissionCode>([
   'vacancy.self_assign',
   'polygraph.assign.self',
+  'bonus.amount.request',
 ]);
 
 export const BUILTIN_ROLES: Readonly<Record<BuiltinRole, readonly Grant[]>> = {
@@ -79,15 +80,12 @@ export const BUILTIN_ROLES: Readonly<Record<BuiltinRole, readonly Grant[]>> = {
     'application.move_back.hr',
     'application.reject.undo',
     'application.reassign_owner',
-    'application.bonus_split.set',
     'polygraph.message',
     'offer.read',
     'offer.salary.read',
+    'bonus.amount.read',
+    'bonus.amount.request',
     'bonus.read',
-    'bonus.approve',
-    'bonus.hold',
-    'bonus.release',
-    'bonus.payout_report.read',
     'bonus.payout_report.export',
     'statistics.funnel.read',
     'statistics.hr.read',
@@ -98,7 +96,12 @@ export const BUILTIN_ROLES: Readonly<Record<BuiltinRole, readonly Grant[]>> = {
     'vertical.read',
   ),
   RECRUITER: [
-    ...grant(ASSIGNED, 'vacancy.read', 'vacancy.content.update'),
+    ...grant(
+      ASSIGNED,
+      'vacancy.read',
+      'vacancy.content.update',
+      'bonus.amount.read',
+    ),
     ...grant(UNASSIGNED_OPEN, 'vacancy.read', 'vacancy.self_assign'),
     ...grant(
       VERTICAL,
@@ -135,6 +138,7 @@ export const BUILTIN_ROLES: Readonly<Record<BuiltinRole, readonly Grant[]>> = {
       'offer.read',
       'offer.salary.read',
       'bonus.read',
+      'bonus.payout_report.export',
       'statistics.funnel.read',
       'statistics.bonus.read',
       'statistics.export',
@@ -160,8 +164,6 @@ export const BUILTIN_ROLES: Readonly<Record<BuiltinRole, readonly Grant[]>> = {
       'probation.pass',
       'probation.pass.override',
       'probation.fail',
-      'statistics.hr.read',
-      'statistics.export',
       'user.directory.read',
       'user.invite.hr',
       'vertical.read',
@@ -211,7 +213,6 @@ export const BUILTIN_ROLES: Readonly<Record<BuiltinRole, readonly Grant[]>> = {
       'offer.salary.read',
       'offer.file.read',
     ),
-    ...grant(OWN, 'statistics.hr.read', 'statistics.export'),
   ],
   TEAM_LEAD: [
     ...grant(
@@ -221,8 +222,6 @@ export const BUILTIN_ROLES: Readonly<Record<BuiltinRole, readonly Grant[]>> = {
       'vacancy.hold',
       'vacancy.resume',
       'vacancy.cancel',
-      'statistics.funnel.read',
-      'statistics.export',
     ),
     ...grant(
       VERTICAL,
@@ -253,7 +252,8 @@ export const BUILTIN_ROLES: Readonly<Record<BuiltinRole, readonly Grant[]>> = {
     'statistics.hr.read',
     'statistics.bonus.read',
     'statistics.export',
-    'bonus.payout_report.read',
+    'bonus.read',
+    'bonus.mark_paid',
     'bonus.payout_report.export',
   ),
 };

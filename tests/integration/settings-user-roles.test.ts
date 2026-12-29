@@ -48,7 +48,6 @@ type FixtureArgs = Parameters<
 >[0];
 type Role = { role: string; verticalId: string | null };
 
-/** `PUT /users/{id}/roles` through the real route factory, bound to the fixture transaction. */
 function route({ ctx }: FixtureArgs, identity: VerifiedIdentity) {
   const defineRoute = createRouteFactory({
     db: () => ctx.db,
@@ -123,7 +122,6 @@ async function asRole(
   };
 }
 
-/** An activated user with RECRUITER in the fixture vertical, signed in on its own session. */
 async function member(args: FixtureArgs, roles?: Role[]) {
   const { ctx, user, provider } = args;
   const userId = randomUUID();
@@ -161,7 +159,6 @@ async function member(args: FixtureArgs, roles?: Role[]) {
   };
 }
 
-/** A never-activated user with RECRUITER and a pending invite whose token we know. */
 async function invitee(args: FixtureArgs) {
   const { ctx, user } = args;
   const userId = randomUUID();
@@ -248,7 +245,6 @@ const auditsOf = (args: FixtureArgs, userId: string) =>
     )
     .orderBy(schema.auditLog.id);
 
-/** Committed Admins from other suites would otherwise count as «another active Admin». */
 async function onlyAdminsAre(args: FixtureArgs, keep: string[]) {
   const now = args.ctx.clock.now();
   const holders = args.ctx.db
@@ -515,9 +511,10 @@ describe('Change roles: stored difference, timeline and audit [STORY-ROLE-01-1/0
       expect(hasAnyGrant(after, 'vacancy.approve')).toBe(true);
       expect(hasAnyGrant(after, 'vacancy.self_assign')).toBe(false);
       expect(after.mfaRequired).toBe(true);
-      // FINANCE's global payout grant waits for aal2; only the vertical one from HEAD_RECRUITER is usable.
       expect(
-        after.grants.get('bonus.payout_report.read')?.map((g) => g.scope.kind),
+        after.grants
+          .get('bonus.payout_report.export')
+          ?.map((g) => g.scope.kind),
       ).toEqual(['VERTICAL']);
     });
   });
@@ -613,7 +610,6 @@ describe('Change roles: refusals [STORY-ROLE-01-2 negatives, D45, ADR-006]', () 
       expect((await getUserDetail(ctx, target.userId)).lastActiveAdmin).toBe(
         false,
       );
-      // The caller lost ADMIN after this request was authorised (another Admin removed it meanwhile).
       await args.ctx.db
         .delete(schema.userRole)
         .where(
@@ -712,7 +708,6 @@ describe('Change roles: concurrent writers on separate connections [D45, ADR-006
       await admin`select u.id from app.app_user u join app.user_role r on r.user_id = u.id
         where r.role = 'ADMIN' and u.is_active`;
     const otherIds = others.map((row) => row.id as string);
-    // Committed Admins from other suites are parked so these two are the only active ones.
     if (otherIds.length)
       await admin`update app.app_user set is_active = false, deactivated_at = ${now} where id in ${admin(otherIds)}`;
     try {

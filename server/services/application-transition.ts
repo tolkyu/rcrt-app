@@ -196,7 +196,6 @@ export const applicationRefOf = (locked: LockedApplication) =>
     ownerId: locked.ownerId as UserId,
     sourcerId: locked.sourcerId as UserId,
     teamLeadId: locked.teamLeadId as UserId | null,
-    splitRecipientIds: [],
   }) as const;
 
 const PROGRESS_STAGES = 8;

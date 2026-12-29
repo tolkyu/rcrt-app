@@ -166,7 +166,6 @@ export async function reassignApplicationOwners(
           ownerId: row.ownerId as UserId,
           sourcerId: row.sourcerId as UserId,
           teamLeadId: row.teamLeadId as UserId | null,
-          splitRecipientIds: [],
         },
         [item.ownerId as UserId],
       );

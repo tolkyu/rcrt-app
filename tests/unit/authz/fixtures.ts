@@ -57,7 +57,6 @@ const appFacts = (overrides: Partial<AppFacts> = {}): AppFacts => ({
   ownerId: OTHER,
   sourcerId: OTHER,
   teamLeadId: OTHER,
-  splitRecipientIds: [],
   ...overrides,
 });
 const atStage = (stage: Stage, overrides: Partial<AppFacts> = {}) =>
@@ -126,14 +125,18 @@ export function fixture(type: ResourceType, variant: Variant): ResourceRef {
         subjectUserId:
           variant === 'own' || variant === 'max_visible' ? ME : OTHER,
       };
-    case 'bonus_tranche':
+    case 'bonus_part': {
+      const holder =
+        variant === 'own' || variant === 'max_visible' ? ME : OTHER;
       return {
-        type: 'bonus_tranche',
-        id: 'tranche-1',
+        type: 'bonus_part',
+        id: 'part-1',
         verticalId: vertical,
-        recipientId:
-          variant === 'own' || variant === 'max_visible' ? ME : OTHER,
+        state: 'EARNED',
+        ownerId: holder,
+        recipientId: holder,
       };
+    }
     case 'vacancy':
       switch (variant) {
         case 'own':

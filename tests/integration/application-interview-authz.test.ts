@@ -105,7 +105,6 @@ async function refOf(): Promise<ApplicationRef> {
     ownerId: row!.owner_id as UserId,
     sourcerId: row!.sourcer_id as UserId,
     teamLeadId: row!.team_lead_id as UserId,
-    splitRecipientIds: [],
   };
 }
 

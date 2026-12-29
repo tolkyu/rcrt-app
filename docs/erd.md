@@ -304,58 +304,7 @@ erDiagram
 
 ### 1.4 Bonuses
 
-```mermaid
-erDiagram
-    bonus_scheme |o--o{ vacancy : "override"
-    application ||--o{ bonus_snapshot : "1 non-voided"
-    offer ||--o| bonus_snapshot : "accepted offer"
-    bonus_scheme ||--o{ bonus_snapshot : "frozen copy"
-    bonus_snapshot ||--o{ bonus_tranche : "tranche x recipient"
-    application |o--o{ bonus_tranche : "adjustments too"
-    app_user ||--o{ bonus_tranche : "recipient"
-    payout_period |o--o{ bonus_tranche : "paid in"
-    fx_rate }o--o{ bonus_snapshot : "rate copied"
-    bonus_scheme {
-        uuid id PK
-        int version
-        text base_type
-        bigint base_value
-        char(3) currency
-        jsonb tranches "sum 10000 bp"
-    }
-    bonus_snapshot {
-        uuid id PK
-        uuid application_id FK
-        uuid offer_id FK
-        text amount_source
-        bigint total_minor
-        char(3) currency
-        timestamptz voided_at
-    }
-    bonus_tranche {
-        uuid id PK
-        uuid snapshot_id FK
-        text kind
-        smallint tranche_index
-        int share_bp
-        bigint amount_minor
-        uuid recipient_id FK
-        uuid approved_by FK "<> recipient"
-        text status
-        date due_date
-    }
-    payout_period {
-        uuid id PK
-        text period UK "YYYY-MM"
-    }
-    fx_rate {
-        date rate_date PK
-        char(3) from_currency PK
-        char(3) to_currency PK
-        text source PK
-        numeric rate
-    }
-```
+See [ADR-032](adr/032-bonuses-phase-4-1.md) §3. Its design replaces `bonus_scheme`, `bonus_snapshot`, `bonus_tranche`, `payout_period`, `fx_rate` and `stat_bonus_monthly`; other mentions of these tables in this document are superseded.
 
 ### 1.5 Events, audit, notifications, jobs, security
 
@@ -1040,110 +989,9 @@ NN = NOT NULL. Defaults left blank = none.
 
 - Checks, indexes, backfill: ADR-030 §2. Day 1 is the first working day (D185): start 01.03.2027, 90 days → end 29.05.2027, early pass from 31.03.2027. Guard: §3.2.
 
-### 2.4 Bonuses (5)
+### 2.4 Bonuses
 
-#### `bonus_scheme`
-
-| Column                 | Type     | Null | Default           | Notes                                                                                            |
-| ---------------------- | -------- | ---- | ----------------- | ------------------------------------------------------------------------------------------------ |
-| id                     | uuid     | NN   | gen_random_uuid() |                                                                                                  |
-| name                   | text     | NN   |                   |                                                                                                  |
-| version                | int      | NN   | 1                 | +1 per edit; copied into snapshots                                                               |
-| base_type              | text     | NN   |                   | `FIXED`, `PERCENT_OF_MONTHLY_SALARY`, `PERCENT_OF_ANNUAL_SALARY`                                 |
-| base_value             | bigint   | NN   |                   | FIXED: minor units; PERCENT: bp; CHECK > 0                                                       |
-| currency               | char(3)  | NN   |                   | scheme currency (BONUS-03)                                                                       |
-| tranches               | jsonb    | NN   |                   | `[{index, trigger:{kind, days?}, percentBp}]`; CHECK `app.bonus_tranches_valid(tranches)` (§3.5) |
-| clawback_policy        | text     | NN   | 'NONE'            | `NONE`, `FULL_IF_LEFT_WITHIN_N_DAYS`, `PRORATED` (D9)                                            |
-| clawback_days          | smallint | null |                   | NN iff `FULL_IF_LEFT_WITHIN_N_DAYS`, CHECK > 0                                                   |
-| min_days_for_tranche1  | smallint | null |                   | CHECK > 0 (BONUS-09)                                                                             |
-| urgent_multiplier_bp   | int      | NN   | 10000             | CHECK > 0                                                                                        |
-| is_active              | boolean  | NN   | true              |                                                                                                  |
-| [ts], [by], updated_by |          |      |                   |                                                                                                  |
-
-- UQ `lower(name)`. No soft delete (deactivate; snapshots keep a frozen copy).
-
-#### `bonus_snapshot` (BONUS-02, frozen at T17; insert-only, DG-19)
-
-| Column                                         | Type             | Null | Default           | Notes                                                                                   |
-| ---------------------------------------------- | ---------------- | ---- | ----------------- | --------------------------------------------------------------------------------------- |
-| id                                             | uuid             | NN   | gen_random_uuid() |                                                                                         |
-| application_id                                 | uuid             | NN   |                   | composite FK `(application_id, vertical_id)` → `application(id, vertical_id)`           |
-| offer_id                                       | uuid             | NN   |                   | FK (accepted offer; the salary stays there and is not copied)                           |
-| vertical_id                                    | uuid             | NN   |                   | denorm (scope), pinned by the composite FK                                              |
-| scheme_id / scheme_version                     | uuid / int       | NN   |                   |                                                                                         |
-| scheme_json                                    | jsonb            | NN   |                   | frozen `BonusSchemeSnapshot`; CHECK `app.bonus_tranches_valid(scheme_json->'tranches')` |
-| amount_source                                  | text             | null |                   | `VACANCY_AMOUNT`, `SCHEME` (BONUS-16); null when blocked                                |
-| vacancy_amount_minor / vacancy_amount_currency | bigint / char(3) | null |                   | NN iff `VACANCY_AMOUNT`                                                                 |
-| fx_rate                                        | numeric(20,10)   | null |                   | BONUS-03 rate used                                                                      |
-| fx_from / fx_to                                | char(3)          | null |                   |                                                                                         |
-| fx_rate_date                                   | date             | null |                   |                                                                                         |
-| fx_source                                      | text             | null |                   |                                                                                         |
-| base_minor                                     | bigint           | null |                   |                                                                                         |
-| multiplier_bp                                  | int              | null |                   | urgent multiplier used (⚠ OPEN Q-111 for the vacancy amount)                            |
-| total_minor                                    | bigint           | null |                   | CHECK ≥ 0                                                                               |
-| currency                                       | char(3)          | NN   |                   |                                                                                         |
-| blocked_reason                                 | text             | null |                   | `REHIRE_WITHIN_12_MONTHS` (BONUS-11)                                                    |
-| voided_at / voided_by                          |                  | null |                   | move-back OFFER → POLYGRAPH (state machine §4)                                          |
-| created_at                                     | timestamptz      | NN   | now()             |                                                                                         |
-
-- CHECK `(blocked_reason IS NULL) = (amount_source IS NOT NULL AND base_minor IS NOT NULL AND total_minor IS NOT NULL)`. CHECK `amount_source = 'VACANCY_AMOUNT' ⇒ vacancy_amount_* NN AND fx_rate IS NULL`. CHECK: the fx columns are all-or-none.
-- `REVOKE UPDATE, DELETE` from `app_rw`; `GRANT UPDATE (voided_at, voided_by)` only (column-level grant), so voiding is possible and amounts are not.
-- Partial UQ `(application_id) WHERE voided_at IS NULL`.
-
-#### `bonus_tranche`
-
-| Column                      | Type               | Null | Default           | Notes                                                                                                                                             |
-| --------------------------- | ------------------ | ---- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| id                          | uuid               | NN   | gen_random_uuid() |                                                                                                                                                   |
-| kind                        | text               | NN   |                   | `TRANCHE`, `ADJUSTMENT` (BONUS-12)                                                                                                                |
-| snapshot_id                 | uuid               | null |                   | FK; NN for `TRANCHE`                                                                                                                              |
-| application_id              | uuid               | null |                   | composite FK `(application_id, vertical_id)` → `application(id, vertical_id)`; NN for `TRANCHE` (⚠ OPEN: are adjustments tied to an application?) |
-| vertical_id                 | uuid               | NN   |                   | denorm (scope)                                                                                                                                    |
-| tranche_index               | smallint           | null |                   | NN for `TRANCHE`                                                                                                                                  |
-| trigger_kind / trigger_days | text / smallint    | null |                   | `PROBATION_STARTED`, `PROBATION_PASSED`, `DAYS_AFTER_START`; days NN iff `DAYS_AFTER_START`                                                       |
-| tranche_percent_bp          | int                | null |                   | tranche share of the total (from the scheme)                                                                                                      |
-| share_bp                    | int                | null |                   | the recipient's share of this tranche, CHECK 1..10000 (split, BONUS-05)                                                                           |
-| amount_minor                | bigint             | NN   |                   | `TRANCHE` ≥ 0; `ADJUSTMENT` signed, ≠ 0                                                                                                           |
-| currency                    | char(3)            | NN   |                   | = snapshot currency (§3.5 trigger)                                                                                                                |
-| recipient_id                | uuid               | NN   |                   | FK `app_user`; may be a Head Recruiter (owner 2026-10-31)                                                                                         |
-| status                      | text               | NN   |                   | 8 states (§9.3)                                                                                                                                   |
-| status_before_hold          | text               | null |                   | `PLANNED`, `ELIGIBLE`, `APPROVED`                                                                                                                 |
-| hold_reason                 | text               | null |                   | `SELF_REFERRAL`, `MANUAL`                                                                                                                         |
-| due_date                    | date               | null |                   | expected date (Kyiv), only moves earlier (BONUS-10)                                                                                               |
-| eligible_at                 | timestamptz        | null |                   |                                                                                                                                                   |
-| approved_at / approved_by   | timestamptz / uuid | null |                   | CHECK `approved_by <> recipient_id`                                                                                                               |
-| paid_at / paid_by           | timestamptz / uuid | null |                   | CHECK `paid_by <> recipient_id` (SoD, owner 2026-10-31)                                                                                           |
-| payout_period_id            | uuid               | null |                   | FK                                                                                                                                                |
-| cancelled_at                | timestamptz        | null |                   |                                                                                                                                                   |
-| cancel_reason               | text               | null |                   | `PROBATION_FAILED`, `LEFT_WITHIN_MIN_DAYS`, `APPLICATION_CLOSED`, `SNAPSHOT_VOIDED`                                                               |
-| clawback_amount_minor       | bigint             | null |                   | CHECK 1..amount_minor                                                                                                                             |
-| clawback_settled_at         | timestamptz        | null |                   |                                                                                                                                                   |
-| clawback_payout_period_id   | uuid               | null |                   | FK; period it was deducted in                                                                                                                     |
-| superseded_at               | timestamptz        | null |                   | a split rewrite (T28) replaces non-paid rows                                                                                                      |
-| [ts], [by]                  |                    |      |                   | `created_by` NN for `ADJUSTMENT`                                                                                                                  |
-
-- CHECK `bonus_tranche_kind_chk`: `TRANCHE` ⇒ snapshot/application/index/trigger/percent/share NN and amount ≥ 0; `ADJUSTMENT` ⇒ those null, amount ≠ 0, `created_by` NN. CHECK `bonus_tranche_sod_chk` (§3.7): `approved_by <> recipient_id`, `paid_by <> recipient_id`, `kind <> 'ADJUSTMENT' OR created_by <> recipient_id`. CHECK `(status = 'ON_HOLD') = (status_before_hold IS NOT NULL)`. CHECK status ∈ (`PAID`, `CLAWBACK_PENDING`, `CLAWED_BACK`) ⇒ `paid_at`, `paid_by`, `payout_period_id` NN; `APPROVED ⇒ approved_at, approved_by`; `CANCELLED ⇒ cancelled_at, cancel_reason`; `CLAWBACK_*` ⇒ `clawback_amount_minor` NN; `CLAWED_BACK ⇒ clawback_settled_at`.
-- Deferred split/total trigger: §3.5.
-
-#### `payout_period`
-
-| Column           | Type | Null | Default           | Notes                                    |
-| ---------------- | ---- | ---- | ----------------- | ---------------------------------------- |
-| id               | uuid | NN   | gen_random_uuid() |                                          |
-| period           | text | NN   |                   | UQ, CHECK `~ '^\d{4}-(0[1-9]\|1[0-2])$'` |
-| created_at, [by] |      |      |                   |                                          |
-
-#### `fx_rate` (BONUS-03)
-
-| Column                      | Type           | Null | Default | Notes                                           |
-| --------------------------- | -------------- | ---- | ------- | ----------------------------------------------- |
-| rate_date                   | date           | NN   |         | Kyiv date                                       |
-| from_currency / to_currency | char(3)        | NN   |         | CHECK `from <> to`                              |
-| rate                        | numeric(20,10) | NN   |         | CHECK > 0                                       |
-| source                      | text           | NN   |         | no value CHECK until ⚠ OPEN Q-74 (NBU / manual) |
-| created_at, [by]            |                |      |         | writes audited (T-D10)                          |
-
-- PK `(rate_date, from_currency, to_currency, source)`.
+See [ADR-032](adr/032-bonuses-phase-4-1.md) §3.
 
 ### 2.5 Events, audit, notifications, jobs, security (10)
 
@@ -1311,7 +1159,6 @@ Every metric column is `int NN DEFAULT 0` (counts) or `bigint NN DEFAULT 0` (`*_
 | `stat_vacancy_daily`   | `(vertical_id, day, vacancy_id, position_id, team_lead_id)`                                | `entered_<stage>` × 8 (NEW…PROBATION_PASSED), `tl_accepted, tl_declined, tl_response_*, reschedule_requests, no_show_tl, tl_interviews_held, offers_sent`, `time_in_<stage>_*` × 7 active stages, `time_to_fill_*`                                                                                                                                                                                |
 | `stat_hr_daily`        | `(vertical_id, day, hr_user_id)`                                                           | `polygraphs_assigned, polygraphs_scheduled, polygraph_results_pass, polygraph_results_fail, polygraph_reviews_confirmed, polygraph_reviews_not_confirmed, polygraph_retakes, offers_drafted, offers_sent, offers_accepted, offers_declined, offers_expired, first_days_confirmed, probations_passed, probations_failed`. `hr_user_id` = the HR on the attempt; review metrics credit the reviewer |
 | `stat_rejection_daily` | `(vertical_id, day, recruiter_id, team_lead_id, position_id, stage, outcome, reason_code)` | `count` (C20). `stage` = stage when closed; `outcome` = `REJECTED`, `WITHDRAWN`, `PROBATION_FAILED`; `reason_code` FK, null for withdrawals                                                                                                                                                                                                                                                       |
-| `stat_bonus_monthly`   | PK `(vertical_id, month, recruiter_id, currency)`; CHECK `extract(day from month) = 1`     | `<status>_minor bigint` + `<status>_n int` for `planned, eligible, approved, paid, clawed_back` (⚠ OPEN: ON_HOLD/CANCELLED)                                                                                                                                                                                                                                                                       |
 | `stat_dirty_day`       | PK `day`                                                                                   | `first_marked_at timestamptz NN`. Force moves, move-backs, restores, merges, transfers and purges mark the day; `stats-reconcile` recomputes it and deletes the row                                                                                                                                                                                                                               |
 
 - `recruiter_id` = the credited owner/sourcer per metric (ADR-008). `stat_vacancy_daily.team_lead_id` is null for recruiter-initiated vacancies. A vertical transfer doesn't rewrite history: past rows stay in the vertical where the events happened.
@@ -1371,15 +1218,9 @@ CREATE TRIGGER probation_no_extension BEFORE UPDATE OR DELETE ON app.probation
 - `planned_end_date` can only move earlier, and only through an Admin start-date correction (D282); an early pass sets `actual_end_date` and leaves the planned dates. A closed probation can only return to `ACTIVE` with the same dates (Admin undo within 7 days, D283; the term is a service rule). No delete. UQ `probation(application_id)`; force moves into or out of PROBATION → `PROBATION_IMMUTABLE`.
 - A pass or fail after `planned_end_date` records `actual_end_date = planned_end_date` (D191); such a fail is Admin only with a comment.
 
-### 3.3 BONUS-16 — history of the vacancy reward amount
+### 3.3 BONUS-16 — history of the vacancy amount
 
-- **No separate history table** (architecture §8.2, ADR-003). History = append-only `entity_event` rows `type = 'vacancy.bonus_amount_changed'` with `vacancy_id` set, `sensitivity = 'BONUS'` and payload `{v:1, old:{amountMinor,currency}|null, new:{…}|null}`. The mandatory reason goes to `entity_event_pii`; actor and time are event columns.
-- Current value: `vacancy.bonus_amount_minor` + `bonus_currency` (pair CHECK) + `bonus_amount_changed_at` (cache for list display).
-- Enforcement: the service takes `SELECT … FOR UPDATE` on the vacancy (serialises concurrent Admins), reads the history via IDX-32 + a type filter (a few rows), calls the pure `vacancyRewardChangeAllowed()` → 409 `VACANCY_BONUS_CHANGE_TOO_SOON`. The offer-acceptance transaction reads the vacancy row under the same lock, so a reward change can't race a snapshot (T-D08).
-- No DB trigger for the 2-month rule, on purpose: the window, first-set and typo-fix rules are ⚠ OPEN (Q-106/107/110), and a trigger would hard-code an unresolved rule. Revisit once the owner answers.
-- Snapshots copy the amount at T17 (`bonus_snapshot.amount_source = 'VACANCY_AMOUNT'`, `vacancy_amount_*`), so later changes never alter them (BONUS-02).
-- Clone (VAC-05): the reward is **not** copied (DG-19 default; ⚠ OPEN Q-112).
-- Rejected alternative: a `vacancy_bonus_amount_change` table. It duplicates an append-only store and needs its own PII split for the reason.
+See [ADR-032](adr/032-bonuses-phase-4-1.md) §3.1 and §7 (`bonus_change`).
 
 ### 3.4 ROUTE-06 — one active application per candidate per routing group
 
@@ -1392,10 +1233,9 @@ CREATE UNIQUE INDEX application_active_in_group_uq ON app.application (candidate
 - Routing group = position (positions are per vertical, so `vertical_id` is redundant). `position_id IS NULL` (a vacancy without a position) is outside any group and isn't constrained (NULLs are distinct).
 - Unique indexes can't be deferred, so the routing transaction updates the old application to `REJECTED` **before** inserting the new one. `23505` on this name → 409 `ACTIVE_APPLICATION_IN_GROUP`, with a body that carries no data about the other vacancy (VIS-02).
 
-### 3.5 Tranche percents = 100 % and split/total consistency
+### 3.5 Bonus part amounts
 
-- `app.bonus_tranches_valid(jsonb) RETURNS boolean LANGUAGE sql IMMUTABLE`: an array of ≥ 1 objects; `index` = 1..n without gaps; `trigger.kind` ∈ (`PROBATION_STARTED`, `PROBATION_PASSED`, `DAYS_AFTER_START`), with `days` (integer > 0) only for `DAYS_AFTER_START`; `percentBp` integer > 0; **Σ percentBp = 10000**. Used in the CHECKs on `bonus_scheme.tranches` and `bonus_snapshot.scheme_json->'tranches'`. A pure function with internal subqueries is valid in a CHECK because it depends only on its input. A violation maps by constraint name to `TRANCHE_PERCENTS_NOT_100`.
-- Deferred constraint trigger on `bonus_tranche` (`AFTER INSERT OR UPDATE OF share_bp, amount_minor, currency, superseded_at`, `DEFERRABLE INITIALLY DEFERRED`, `WHEN (NEW.kind = 'TRANCHE')`). At commit it checks the row's snapshot over its non-superseded `TRANCHE` rows: Σ `share_bp` per `tranche_index` = 10000; Σ `amount_minor` = `bonus_snapshot.total_minor`; `currency` = the snapshot currency. Otherwise it raises `P0001 TRANCHE_PERCENTS_NOT_100`. Status-only updates (approve, mark paid) don't fire it. Cost: ≤ ~6 rows per snapshot via N18.
+See [ADR-032](adr/032-bonuses-phase-4-1.md) §3.3.
 
 ### 3.6 Vertical consistency (owner 2026-10-31: one vertical per candidate)
 
@@ -1412,20 +1252,9 @@ CREATE UNIQUE INDEX application_active_in_group_uq ON app.application (candidate
 - After a transfer, closed applications stay in their vacancy's vertical (history and statistics are unchanged); every new application must be in the new vertical. Old-vertical roles see those closed applications only in their vacancy lists, not the candidate card (D144); on the card they are visible to Admin only (D146): every candidate scope arm carries `c.vertical_id = ANY(:V)`.
 - Dedupe keys are unique company-wide (IDX-18..21 without `vertical_id`), so a transfer never collides.
 
-### 3.7 Separation of duties on bonuses (owner 2026-10-31 + DG-19)
+### 3.7 Separation of duties on bonuses
 
-- Owner-confirmed 2026-10-31 (Q-130, O-07): a Head Recruiter may be sourcer or owner and receive tranches; actor ≠ beneficiary for **approve, mark paid, hold, adjust, split to self, reassign to self** → 403 `SELF_BENEFIT_FORBIDDEN`.
-
-| Action                       | DB CHECK                                                 | Service-only            |
-| ---------------------------- | -------------------------------------------------------- | ----------------------- |
-| Approve                      | `approved_by <> recipient_id`                            | +                       |
-| Mark paid                    | `paid_by <> recipient_id`                                | + (bulk skips own rows) |
-| Adjust (BONUS-12)            | `kind <> 'ADJUSTMENT' OR created_by <> recipient_id`     | +                       |
-| Hold / release               | — (no actor column on the tranche; `audit_log`)          | yes                     |
-| Split to self (T28)          | — (split rewrites rows; actor not stored on the tranche) | yes                     |
-| Reassign owner to self (T27) | — (`application.owner_id` change; `audit_log`)           | yes                     |
-
-- Bulk mark-paid skips the actor's own rows (state machine §10), so the CHECK never aborts a batch.
+See [ADR-032](adr/032-bonuses-phase-4-1.md) §3.3 and §8.
 
 ### 3.8 Purge / anonymisation (ARCH-04, T-D11, DG-20)
 
@@ -1571,15 +1400,8 @@ ACTIVE / LIVE per §0. `N..` = added here. "Merge" = one index serves several pr
 | N13           | notification                | UQ `(dedupe_key)`                                                                                                                                                                                                                                                                                                            | add                     | ADR-004                                                                                                   |
 | N14           | notification_delivery       | `(next_attempt_at) WHERE status IN ('PENDING','RETRY')`                                                                                                                                                                                                                                                                      | add                     | ADR-004; missing in perf (C19b)                                                                           |
 | N15, N16      | notification_delivery       | UQ `(dedupe_key)`, UQ `(provider_message_id)`                                                                                                                                                                                                                                                                                | add                     | idempotency, webhook                                                                                      |
-| IDX-41        | bonus_tranche               | `(recipient_id, status, due_date)`                                                                                                                                                                                                                                                                                           | keep + merge            | authz `(recipient_id, status)`; architect column names (C5)                                               |
-| N17           | bonus_tranche               | `(vertical_id, status, due_date)`                                                                                                                                                                                                                                                                                            | add                     | authz V; HREC approval queue (C18)                                                                        |
-| IDX-41b       | bonus_tranche               | `(payout_period_id, vertical_id, recipient_id) WHERE payout_period_id IS NOT NULL`                                                                                                                                                                                                                                           | keep, modified          | payout report                                                                                             |
-| IDX-41c       | bonus_tranche               | `(due_date) WHERE status IN ('PLANNED','ELIGIBLE')`                                                                                                                                                                                                                                                                          | keep                    | bonus-triggers cron; the PAID clawback path goes through failed probations + N18                          |
-| N18           | bonus_tranche               | `(application_id)`                                                                                                                                                                                                                                                                                                           | add                     | card bonus summary, cancel on reject/fail, §3.5 trigger                                                   |
-| N19           | bonus_snapshot              | partial UQ `(application_id) WHERE voided_at IS NULL`                                                                                                                                                                                                                                                                        | add                     | integrity                                                                                                 |
 | IDX-42        | stat_recruiter_daily        | grain UQ (§2.6) + `(recruiter_id, day)`                                                                                                                                                                                                                                                                                      | keep, modified          | full ADR-008 grain (C11)                                                                                  |
 | IDX-43        | stat_vacancy_daily          | grain UQ + `(team_lead_id, day)`                                                                                                                                                                                                                                                                                             | keep, modified          | C11                                                                                                       |
-| IDX-44        | stat_bonus_monthly          | PK `(vertical_id, month, recruiter_id, currency)` + `(recruiter_id, month)`                                                                                                                                                                                                                                                  | keep, modified          | status as columns, not part of the key (C8)                                                               |
 | N20           | stat_hr_daily               | grain UQ + `(hr_user_id, day)`                                                                                                                                                                                                                                                                                               | add                     | authz stat own (HR)                                                                                       |
 | N21           | stat_rejection_daily        | grain UQ + `(recruiter_id, day)` + `(team_lead_id, day)`                                                                                                                                                                                                                                                                     | add                     | STAT-01 reasons, scopes                                                                                   |
 | —             | stat_stage_time_daily       | whole table (perf §4.10)                                                                                                                                                                                                                                                                                                     | drop                    | folded into `stat_vacancy_daily` per ADR-008 (C9)                                                         |

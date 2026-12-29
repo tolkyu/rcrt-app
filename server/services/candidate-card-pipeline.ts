@@ -222,7 +222,6 @@ export function moveBackEndsAccess(
     ownerId: app.owner.id as UserId,
     sourcerId: app.sourcerId as UserId,
     teamLeadId: app.teamLeadId as UserId | null,
-    splitRecipientIds: [],
   });
 }
 
