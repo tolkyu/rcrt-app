@@ -17,6 +17,10 @@ import { vacancyBonusQuery } from '@/lib/queries/bonus';
 import type { VacancyBonus } from '@/lib/schemas/bonus';
 import type { VacancyDetail } from '@/lib/schemas/vacancy';
 import { isoDay } from './bonus-day';
+import { BonusDecisionHost } from './bonus-decision-host';
+import { BonusPending } from './bonus-pending';
+import { useBonusDecision } from './use-bonus-decision';
+import { useBonusTerms } from './use-bonus-terms';
 
 const VacancyBonusDialog = lazy(() =>
   import('./vacancy-bonus-dialog').then((module) => ({
@@ -56,6 +60,10 @@ export function VacancyBonusBlock({
   const t = useTranslations('bonus');
   const tEdit = useTranslations('settings.polygraphPlaces');
   const [open, setOpen] = useState(false);
+  const withdrawal = useBonusDecision(() =>
+    (buttonRef.current ?? headingRef.current)?.focus(),
+  );
+  const { proposed } = useBonusTerms();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const positionId = vacancy.position?.id ?? null;
@@ -65,14 +73,16 @@ export function VacancyBonusBlock({
   const lost = query.error instanceof ApiError && query.error.status === 404;
 
   if (lost) return null;
+  const proposes = !canChange && bonus?.editing !== undefined;
+  const pending = bonus?.pendingChange;
   if (!bonus && !canChange && !query.isError) return null;
-  if (bonus && !bonus.terms && !canChange) return null;
+  if (bonus && !bonus.terms && !canChange && !proposes && !pending) return null;
 
   const limit = bonus?.nextChangeFrom
     ? t('limit', { date: isoDay(bonus.nextChangeFrom) })
     : null;
   const editable =
-    canChange &&
+    (canChange || (proposes && pending === null)) &&
     bonus?.editing !== undefined &&
     (vacancy.status === 'OPEN' || vacancy.status === 'ON_HOLD');
   const blocked = bonus?.editing?.correction ? null : limit;
@@ -82,13 +92,13 @@ export function VacancyBonusBlock({
       variant="outline"
       className="h-11"
       aria-label={tEdit('actionLabel', {
-        action: tEdit('edit'),
+        action: canChange ? tEdit('edit') : t('request.propose'),
         name: t('vacancy.title'),
       })}
       onClick={() => setOpen(true)}
     >
-      <Pencil aria-hidden="true" />
-      {tEdit('edit')}
+      {canChange && <Pencil aria-hidden="true" />}
+      {canChange ? tEdit('edit') : t('request.propose')}
     </Button>
   );
 
@@ -114,6 +124,25 @@ export function VacancyBonusBlock({
       ) : (
         <Skeleton aria-hidden="true" className="h-11" />
       )}
+      {pending && (
+        <BonusPending
+          pending={pending}
+          name={t('vacancy.title')}
+          showReason
+          focusKey={`withdraw:${vacancy.id}`}
+          onWithdraw={() =>
+            withdrawal.decide({
+              action: 'withdraw',
+              request: {
+                id: pending.id,
+                summary: `${vacancy.title}: ${proposed(pending)}`,
+                needsScheme: false,
+                vacancyId: vacancy.id,
+              },
+            })
+          }
+        />
+      )}
       {editable && blocked ? (
         <DisabledReason reason={blocked} helper={false}>
           {button}
@@ -131,6 +160,7 @@ export function VacancyBonusBlock({
           <VacancyBonusDialog
             vacancy={vacancy}
             bonus={bonus}
+            request={!canChange}
             onClose={() => setOpen(false)}
             onCloseAutoFocus={(event) => {
               event.preventDefault();
@@ -139,6 +169,7 @@ export function VacancyBonusBlock({
           />
         </LazyDialog>
       )}
+      <BonusDecisionHost {...withdrawal} />
     </section>
   );
 }

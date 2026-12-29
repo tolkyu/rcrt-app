@@ -2446,7 +2446,7 @@
           "nextCursor": { "type": ["string", "null"] }
         },
         "required": ["items", "nextCursor"],
-        "description": "Newest first. A pending request on a closed or deleted vacancy is reported as SUPERSEDED."
+        "description": "Newest first."
       },
       "BonusPositionList": {
         "type": "object",

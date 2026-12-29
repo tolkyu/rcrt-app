@@ -40,6 +40,7 @@ type Banner =
   | 'rateLimited'
   | 'offline'
   | 'failed'
+  | 'requestPending'
   | 'mfa';
 interface Errors {
   readonly amount?: boolean;
@@ -60,10 +61,12 @@ const fieldsOf = (position: BonusPosition) => ({
 
 export function BonusPositionDialog({
   target,
+  request,
   onClose,
   onCloseAutoFocus,
 }: {
   target: BonusPosition;
+  request: boolean;
   onClose: () => void;
   onCloseAutoFocus: (event: Event) => void;
 }) {
@@ -100,7 +103,7 @@ export function BonusPositionDialog({
   const unchanged =
     base.amountMinor !== null &&
     parsed === base.amountMinor &&
-    scheme === base.scheme;
+    (request || scheme === base.scheme);
   const initial = fieldsOf(base);
   const dirty =
     amount !== initial.amount || scheme !== initial.scheme || reason !== '';
@@ -151,6 +154,9 @@ export function BonusPositionDialog({
       case 'NOTHING_CHANGED':
         await adoptStored();
         return setBanner('unchanged');
+      case 'BONUS_REQUEST_PENDING':
+        void queryClient.invalidateQueries({ queryKey: queryKeys.bonusAll() });
+        return setBanner('requestPending');
       case 'VALIDATION_FAILED':
         return refuseFields(error, body);
       case 'MFA_REQUIRED':
@@ -185,7 +191,16 @@ export function BonusPositionDialog({
         schema: async () =>
           (await import('@/lib/schemas/bonus')).bonusChangeSchema,
       }),
-    onSuccess: (saved: BonusChange) => {
+    onSuccess: async (saved: BonusChange) => {
+      if (saved.status === 'PENDING') {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: queryKeys.bonusAll() }),
+          queryClient.invalidateQueries({ queryKey: queryKeys.tasksMe() }),
+        ]);
+        if (!mounted.current) return;
+        toast.success(t('request.sent'));
+        return onClose();
+      }
       queryClient.setQueryData(
         bonusPositionsQuery().queryKey,
         (current) =>
@@ -202,6 +217,7 @@ export function BonusPositionDialog({
           },
       );
       void queryClient.invalidateQueries({ queryKey: queryKeys.bonusAll() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.tasksMe() });
       if (!mounted.current) return;
       toast.success(t('saved'));
       onClose();
@@ -236,14 +252,19 @@ export function BonusPositionDialog({
     const problem = reasonProblem(reason);
     setErrors({
       amount: parsed === null,
-      scheme: scheme === null,
+      scheme: !request && scheme === null,
       reason: problem,
     });
     if (parsed === null) return amountRef.current?.focus();
-    if (scheme === null) return schemeRef.current?.focus();
+    if (!request && scheme === null) return schemeRef.current?.focus();
     if (problem) return reasonRef.current?.focus();
     if (chars.focusIfInvalid()) return;
-    send({ ...shared(), mode: 'SET', amountMinor: parsed, scheme });
+    send({
+      ...shared(),
+      mode: 'SET',
+      amountMinor: parsed,
+      ...(!request && scheme && { scheme }),
+    });
   };
 
   const remove = () => {
@@ -263,6 +284,7 @@ export function BonusPositionDialog({
     rateLimited: tPositions('rateLimited'),
     offline: tNetwork('network'),
     failed: tSaving('saveFailed'),
+    requestPending: t('request.errors.pending'),
   };
   return (
     <Dialog open onOpenChange={(open) => !open && !pending && onClose()}>
@@ -292,35 +314,37 @@ export function BonusPositionDialog({
               setErrors((current) => ({ ...current, amount: false }));
             }}
           />
-          <FormField
-            id="bonus-scheme"
-            label={t('schemeLabel')}
-            layout="group"
-            required
-            error={errors.scheme ? t('errors.scheme') : undefined}
-          >
-            {(control) => (
-              <RadioGroup
-                {...control}
-                value={scheme ?? ''}
-                onValueChange={(value) => {
-                  if (pending || !isScheme(value)) return;
-                  setScheme(value);
-                  setErrors((current) => ({ ...current, scheme: false }));
-                }}
-              >
-                {BONUS_SCHEMES.map((value, index) => (
-                  <RadioGroupItem
-                    key={value}
-                    ref={index === 0 ? schemeRef : undefined}
-                    id={`bonus-scheme-${value}`}
-                    value={value}
-                    label={t(`scheme.${value}`)}
-                  />
-                ))}
-              </RadioGroup>
-            )}
-          </FormField>
+          {!request && (
+            <FormField
+              id="bonus-scheme"
+              label={t('schemeLabel')}
+              layout="group"
+              required
+              error={errors.scheme ? t('errors.scheme') : undefined}
+            >
+              {(control) => (
+                <RadioGroup
+                  {...control}
+                  value={scheme ?? ''}
+                  onValueChange={(value) => {
+                    if (pending || !isScheme(value)) return;
+                    setScheme(value);
+                    setErrors((current) => ({ ...current, scheme: false }));
+                  }}
+                >
+                  {BONUS_SCHEMES.map((value, index) => (
+                    <RadioGroupItem
+                      key={value}
+                      ref={index === 0 ? schemeRef : undefined}
+                      id={`bonus-scheme-${value}`}
+                      value={value}
+                      label={t(`scheme.${value}`)}
+                    />
+                  ))}
+                </RadioGroup>
+              )}
+            </FormField>
+          )}
           <ReasonField
             ref={reasonRef}
             value={reason}
@@ -367,7 +391,11 @@ export function BonusPositionDialog({
               {tSaving('cancel')}
             </Button>
             <Button type="submit" disabled={unchanged} aria-disabled={pending}>
-              {pendingMode === 'SET' ? tSaving('saving') : t('save')}
+              {pendingMode === 'SET'
+                ? tSaving('saving')
+                : request
+                  ? t('request.propose')
+                  : t('save')}
             </Button>
           </div>
         </form>

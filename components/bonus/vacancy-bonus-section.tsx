@@ -42,9 +42,12 @@ function Placeholder({
     enabled: false,
   });
   const canChange = mayChangeVacancyBonus(viewer);
-  if (!canChange && !data?.terms) return null;
+  const proposes = !canChange && data?.editing !== undefined;
+  const pending = data?.pendingChange;
+  if (!canChange && !proposes && !pending && !data?.terms) return null;
   const editable =
-    canChange && (vacancy.status === 'OPEN' || vacancy.status === 'ON_HOLD');
+    (canChange || (proposes && pending === null)) &&
+    (vacancy.status === 'OPEN' || vacancy.status === 'ON_HOLD');
   return (
     <div aria-hidden="true" className="flex flex-col gap-2">
       <Skeleton className="h-5 w-16" />
@@ -53,6 +56,7 @@ function Placeholder({
           data?.terms && data.source === 'VACANCY' ? 'h-6 w-48' : 'h-5 w-32'
         }
       />
+      {pending && <Skeleton className={pending.own ? 'h-24' : 'h-12'} />}
       {editable && <Skeleton className="h-11 w-32" />}
       {data?.nextChangeFrom && (
         <p className="invisible text-sm">

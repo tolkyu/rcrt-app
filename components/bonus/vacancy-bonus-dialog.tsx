@@ -42,6 +42,7 @@ type Banner =
         | 'stale'
         | 'unchanged'
         | 'closed'
+        | 'requestPending'
         | 'schemeMissing'
         | 'forbidden'
         | 'rateLimited'
@@ -69,11 +70,13 @@ const fieldsOf = ({ override, amountMinor }: Stored) => ({
 export function VacancyBonusDialog({
   vacancy,
   bonus,
+  request,
   onClose,
   onCloseAutoFocus,
 }: {
   vacancy: Pick<VacancyDetail, 'id' | 'title' | 'position'>;
   bonus: VacancyBonus;
+  request: boolean;
   onClose: () => void;
   onCloseAutoFocus: (event: Event) => void;
 }) {
@@ -171,6 +174,9 @@ export function VacancyBonusDialog({
           queryKey: queryKeys.vacancy(vacancy.id),
         });
         return setBanner({ kind: 'closed' });
+      case 'BONUS_REQUEST_PENDING':
+        void queryClient.invalidateQueries({ queryKey: queryKeys.bonusAll() });
+        return setBanner({ kind: 'requestPending' });
       case 'VALIDATION_FAILED':
         return refuseFields(error, body);
       case 'MFA_REQUIRED':
@@ -208,15 +214,18 @@ export function VacancyBonusDialog({
         schema: async () =>
           (await import('@/lib/schemas/bonus')).bonusChangeSchema,
       }),
-    onSuccess: async () => {
+    onSuccess: async (saved) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.bonusAll() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.tasksMe() }),
         queryClient.invalidateQueries({
           queryKey: queryKeys.vacancy(vacancy.id),
         }),
       ]);
       if (!mounted.current) return;
-      toast.success(t('saved'));
+      toast.success(
+        saved.status === 'PENDING' ? t('request.sent') : t('saved'),
+      );
       onClose();
     },
     onError: async (error, { body }) => {
@@ -265,6 +274,7 @@ export function VacancyBonusDialog({
       stale: t('stale'),
       unchanged: tPlaces('dialog.unchanged'),
       closed: tRouting('vacancyClosed'),
+      requestPending: t('request.errors.pending'),
       schemeMissing: t('errors.schemeMissing'),
       forbidden: tPositions('forbidden'),
       rateLimited: tPositions('rateLimited'),
@@ -272,11 +282,13 @@ export function VacancyBonusDialog({
       failed: tSaving('saveFailed'),
     }[shown.kind];
   };
-  const submitLabel = {
-    INHERIT: tVacancy('priorityOverride.save'),
-    SET: t('save'),
-    REMOVE: t('remove'),
-  }[choice];
+  const submitLabel = request
+    ? t('request.propose')
+    : {
+        INHERIT: tVacancy('priorityOverride.save'),
+        SET: t('save'),
+        REMOVE: t('remove'),
+      }[choice];
 
   return (
     <Dialog open onOpenChange={(open) => !open && !pending && onClose()}>
@@ -345,9 +357,11 @@ export function VacancyBonusDialog({
             }}
           />
           <p className="text-muted-foreground text-sm">{t('hint')}</p>
-          <p className="text-muted-foreground text-sm">
-            {t('limit', { date: isoDay(base.nextChangeIfSaved) })}
-          </p>
+          {!request && (
+            <p className="text-muted-foreground text-sm">
+              {t('limit', { date: isoDay(base.nextChangeIfSaved) })}
+            </p>
+          )}
           {banner?.kind === 'mfa' && (
             <MfaRequiredAlert
               message={tVacancy('deleteDialog.error.mfaRequired')}

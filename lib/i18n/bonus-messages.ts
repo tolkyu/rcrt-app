@@ -10,6 +10,8 @@ export const bonusClientMessages = ({
   form,
   settings,
   vacancies,
+  applications,
+  dashboard,
 }: Messages) => ({
   bonus,
   positions,
@@ -25,6 +27,10 @@ export const bonusClientMessages = ({
       dialog: { unchanged: settings.polygraphPlaces.dialog.unchanged },
     },
   },
+  applications: {
+    routing: { vacancyClosed: applications.routing.vacancyClosed },
+  },
+  dashboard: { tasks: { showMore: dashboard.tasks.showMore } },
   vacancies: {
     team: {
       assignDialog: { search: vacancies.team.assignDialog.search },

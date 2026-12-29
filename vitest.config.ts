@@ -71,6 +71,7 @@ const bonusDomTests = [
   'tests/unit/bonus/dialog-chunk.test.ts',
   'tests/unit/bonus/vacancy-bonus-view.test.ts',
   'tests/unit/bonus/vacancy-bonus-placeholder.test.ts',
+  'tests/unit/bonus/requests-view.test.ts',
 ];
 
 const vacancyDomTests = [

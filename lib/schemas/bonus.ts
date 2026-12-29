@@ -152,8 +152,7 @@ export const bonusChangeListSchema = z
   })
   .meta({
     id: 'BonusChangeList',
-    description:
-      'Newest first. A pending request on a closed or deleted vacancy is reported as SUPERSEDED.',
+    description: 'Newest first.',
   });
 export type BonusChangeList = z.infer<typeof bonusChangeListSchema>;
 
