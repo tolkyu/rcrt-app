@@ -1,0 +1,647 @@
+import { randomUUID } from 'node:crypto';
+import { and, eq } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/postgres-js';
+import postgres from 'postgres';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { buildAuthContext } from '../../server/authz/context';
+import { can } from '../../server/authz/can';
+import { bonusPartScope, scopeWhere } from '../../server/authz/scopes';
+import type { UserId, VerticalId } from '../../server/authz/types';
+import * as schema from '../../server/db/schema';
+import {
+  rejectApplication,
+  withdrawApplication,
+} from '../../server/services/application-close';
+import { moveApplicationBack } from '../../server/services/application-move-back';
+import { reassignApplicationOwners } from '../../server/services/application-reassign';
+import { undoApplicationClose } from '../../server/services/application-undo';
+import { recordFirstDayNoShow } from '../../server/services/first-day-no-show';
+import { createOfferVersion } from '../../server/services/offer-draft';
+import { acceptOfferVersion } from '../../server/services/offer-outcome';
+import {
+  failProbation,
+  passProbation,
+} from '../../server/services/probation-close';
+import { correctProbation } from '../../server/services/probation-correct';
+import { confirmFirstDay } from '../../server/services/probation-first-day';
+import { undoProbation } from '../../server/services/probation-undo';
+import { syncBonusParts } from '../../server/services/shared/sync-bonus-parts';
+import { addUser } from './comment-fixtures';
+import { firstDayWorld, type FirstDayWorld } from './first-day-world';
+import type { Actor } from './offer-write-world';
+
+const day = (date: string) => Date.parse(`${date}T09:00:00Z`);
+const START = '2026-11-02';
+const DAY_20 = '2026-11-21';
+const DAY_30 = '2026-12-01';
+const DAY_31 = '2026-12-02';
+const DAY_40 = '2026-12-11';
+const DAY_45 = '2026-12-16';
+const END = '2027-01-30';
+
+let w: FirstDayWorld;
+let pool: ReturnType<typeof postgres>;
+let other: string;
+let admin: string;
+
+beforeAll(async () => {
+  w = await firstDayWorld();
+  pool = postgres(w.db.source.DATABASE_URL, { max: 3, prepare: false });
+  other = (await addUser(w.db, 'RECRUITER', w.app.verticalId, 'Інший')).id;
+  admin = w.users.admin.id;
+}, 300_000);
+afterAll(async () => {
+  await pool.end();
+  await w.close();
+});
+
+beforeEach(async () => {
+  await w.db.admin.begin(async (tx) => {
+    await tx`set local session_replication_role = replica`;
+    await tx`delete from app.bonus_part where application_id = ${w.app.id}`;
+  });
+  await w.reset();
+  await w.db.admin`delete from app.rate_limit_bucket`;
+  await w.db.admin.begin(async (tx) => {
+    await tx`set local session_replication_role = replica`;
+    await tx`update app.application set owner_id = ${w.users.owner.id},
+      bonus_amount_minor = 100000, bonus_scheme = 'SPLIT_30_70'
+      where id = ${w.app.id}`;
+    await tx`update app.vacancy set team_lead_id = ${w.users.lead.id}
+      where id = ${w.app.vacancyId}`;
+  });
+});
+
+const run = () => drizzle(pool, { schema });
+const at = (actor: Actor, date: string) => ({
+  ...w.pooled(actor, day(date)),
+});
+
+async function accepted(startDate = START) {
+  await w.seed('ACCEPTED');
+  await w.db.admin.begin(async (tx) => {
+    await tx`set local session_replication_role = replica`;
+    await tx`update app.offer set answered_on = '2026-10-20',
+      confirmed_start_date = ${startDate} where application_id = ${w.app.id}`;
+  });
+  await run().transaction((tx) =>
+    syncBonusParts(tx, at('hr', START), w.app.id),
+  );
+}
+
+async function working(startDate = START, confirmedOn = START) {
+  await accepted(startDate);
+  await confirmFirstDay(
+    at('hr', confirmedOn),
+    w.app.id,
+    { expectedVersion: 1, startDate },
+    randomUUID(),
+  );
+}
+
+const pass = (actor: Actor, date: string, version = 2, comment?: string) =>
+  passProbation(
+    at(actor, date),
+    w.app.id,
+    { expectedVersion: version, ...(comment ? { comment } : {}) },
+    randomUUID(),
+  );
+const fail = (date: string, version = 2) =>
+  failProbation(
+    at('headHr', date),
+    w.app.id,
+    { expectedVersion: version, reasonCode: 'PROBATION_DISCIPLINE' },
+    randomUUID(),
+  );
+const undo = (date: string) =>
+  undoProbation(
+    at('admin', date),
+    w.app.id,
+    { expectedVersion: 3, comment: 'Помилка' },
+    randomUUID(),
+  );
+
+async function parts() {
+  const rows = await w.db.admin<
+    {
+      kind: string;
+      state: string;
+      amount: string;
+      expected: string;
+      earned: string | null;
+      recipient: string | null;
+    }[]
+  >`select kind, state, amount_minor::text as amount,
+    expected_on::text as expected, earned_on::text as earned,
+    recipient_id as recipient from app.bonus_part
+    where application_id = ${w.app.id} order by kind`;
+  return rows.map((row) => ({ ...row }));
+}
+
+const planned = (kind: string, amount: string, expected: string) => ({
+  kind,
+  state: 'PLANNED',
+  amount,
+  expected,
+  earned: null,
+  recipient: null,
+});
+const both = () => [
+  planned('DAY_30', '30000', DAY_31),
+  planned('PASS', '70000', END),
+];
+const states = async () => (await parts()).map((part) => part.state);
+
+async function events() {
+  const rows = await w.db.admin<
+    { type: string; sensitivity: string; to: string[] }[]
+  >`select type, sensitivity, payload->'recipientUserIds' as "to"
+    from app.entity_event where application_id = ${w.app.id}
+    and type like 'bonus.%' order by id`;
+  return rows.map((row) => ({ ...row }));
+}
+const eventTypes = async () => (await events()).map((event) => event.type);
+
+describe('offer paths [hook 3, STORY-BONUS-07-1 rows 1-5]', () => {
+  it('has no parts before the acceptance and two expected parts after it', async () => {
+    const offerId = await w.seedFormed();
+    await w.db.admin`update app.offer set status = 'SENT',
+      sent_by = ${w.users.headHr.id}, sent_at = prepared_at
+      where id = ${offerId}`;
+    expect(await parts()).toEqual([]);
+    await acceptOfferVersion(
+      w.pooled('hr'),
+      w.app.id,
+      { expectedVersion: 1, offerId, confirmedStartDate: '2026-12-03' },
+      randomUUID(),
+    );
+    expect(await parts()).toEqual([
+      planned('DAY_30', '30000', '2027-01-02'),
+      planned('PASS', '70000', '2027-03-02'),
+    ]);
+    expect(await events()).toEqual([
+      {
+        type: 'bonus.parts_created',
+        sensitivity: 'BONUS',
+        to: [w.users.owner.id],
+      },
+    ]);
+  });
+
+  it('drops the expected parts when a new offer version replaces the accepted one', async () => {
+    await accepted();
+    expect(await parts()).toEqual(both());
+    await createOfferVersion(
+      w.pooled('headHr'),
+      w.app.id,
+      {
+        expectedVersion: 1,
+        comment: 'Нові умови',
+        terms: {
+          amountMinor: '250000',
+          currency: 'USD',
+          grossNet: 'NET',
+          period: 'MONTH',
+          startDate: '2026-12-01',
+          probationDays: 90,
+          additionalTerms: null,
+        },
+      },
+      randomUUID(),
+    );
+    expect(await parts()).toEqual([]);
+  });
+});
+
+describe('probation paths [hook 3, STORY-BONUS-07-1 rows 3, 6-16]', () => {
+  it('follows the real start date on the first day', async () => {
+    await accepted('2026-11-09');
+    await confirmFirstDay(
+      at('hr', START),
+      w.app.id,
+      { expectedVersion: 1, startDate: START },
+      randomUUID(),
+    );
+    expect(await parts()).toEqual(both());
+  });
+
+  it('cancels both parts on a no-show', async () => {
+    await accepted();
+    await recordFirstDayNoShow(
+      at('hr', START),
+      w.app.id,
+      { expectedVersion: 1 },
+      randomUUID(),
+    );
+    expect(await states()).toEqual(['CANCELLED', 'CANCELLED']);
+  });
+
+  it.each([
+    ['day 20', DAY_20, ['CANCELLED', 'CANCELLED']],
+    ['day 30', DAY_30, ['CANCELLED', 'CANCELLED']],
+    ['day 31', DAY_31, ['EARNED', 'CANCELLED']],
+    ['day 45', DAY_45, ['EARNED', 'CANCELLED']],
+  ])('settles a fail on %s', async (_label, date, expected) => {
+    await working();
+    await fail(date);
+    expect(await states()).toEqual(expected);
+    if (expected[0] === 'EARNED')
+      expect((await parts())[0]).toMatchObject({
+        earned: DAY_31,
+        recipient: w.users.owner.id,
+      });
+  });
+
+  it('earns both on a pass on day 31 and writes the events once', async () => {
+    await working();
+    await pass('lead', DAY_31);
+    expect(await parts()).toMatchObject([
+      { state: 'EARNED', earned: DAY_31, recipient: w.users.owner.id },
+      { state: 'EARNED', earned: DAY_31, recipient: w.users.owner.id },
+    ]);
+    expect(await eventTypes()).toEqual([
+      'bonus.parts_created',
+      'bonus.earned',
+      'bonus.earned',
+    ]);
+    const before = await w.db.admin`select updated_at from app.bonus_part
+      where application_id = ${w.app.id} order by kind`;
+    for (let again = 0; again < 2; again++)
+      await run().transaction((tx) =>
+        syncBonusParts(tx, at('hr', DAY_45), w.app.id),
+      );
+    expect(await eventTypes()).toHaveLength(3);
+    expect(
+      await w.db.admin`select updated_at from app.bonus_part
+        where application_id = ${w.app.id} order by kind`,
+    ).toEqual(before);
+  });
+
+  it('keeps both expected on an override pass before day 31', async () => {
+    await working();
+    await pass('admin', DAY_20, 2, 'Достроково');
+    expect(await parts()).toEqual([
+      planned('DAY_30', '30000', DAY_31),
+      planned('PASS', '70000', DAY_31),
+    ]);
+  });
+
+  it('restores cancelled parts on a fail undo and keeps the earned one', async () => {
+    await working();
+    await fail(DAY_45);
+    await undo(DAY_45);
+    expect(await parts()).toMatchObject([
+      { state: 'EARNED', earned: DAY_31 },
+      { state: 'PLANNED', recipient: null, expected: END },
+    ]);
+    expect((await eventTypes()).at(-1)).toBe('bonus.restored');
+  });
+
+  it('returns the unpaid last part to expected on a pass undo', async () => {
+    await working();
+    await pass('lead', DAY_45);
+    await undo(DAY_45);
+    expect(await parts()).toMatchObject([
+      { state: 'EARNED', earned: DAY_31 },
+      { state: 'PLANNED', earned: null, recipient: null },
+    ]);
+  });
+
+  it('moves the dates on an earlier start and earns the due first part', async () => {
+    await working();
+    await correctProbation(
+      at('admin', DAY_30),
+      w.app.id,
+      { expectedVersion: 2, startDate: '2026-10-26', comment: 'Помилка' },
+      randomUUID(),
+    );
+    expect(await parts()).toMatchObject([
+      { state: 'EARNED', earned: '2026-11-25' },
+      { state: 'PLANNED', expected: '2027-01-23' },
+    ]);
+  });
+});
+
+describe('transition paths [hook 4, STORY-BONUS-07-1 rows 4, 5, 13]', () => {
+  const reject = () =>
+    rejectApplication(
+      at('head', START),
+      w.app.id,
+      { expectedVersion: 1, reasonCode: 'DUPLICATE' },
+      randomUUID(),
+    );
+
+  it('cancels on a rejection and restores on its undo', async () => {
+    await accepted();
+    await reject();
+    expect(await states()).toEqual(['CANCELLED', 'CANCELLED']);
+    await undoApplicationClose(
+      at('head', START),
+      w.app.id,
+      { expectedVersion: 2 },
+      randomUUID(),
+    );
+    expect(await parts()).toEqual(both());
+    expect(await eventTypes()).toEqual([
+      'bonus.parts_created',
+      'bonus.cancelled',
+      'bonus.cancelled',
+      'bonus.restored',
+      'bonus.restored',
+    ]);
+  });
+
+  it('cancels on a self-withdrawal', async () => {
+    await accepted();
+    await withdrawApplication(
+      at('owner', START),
+      w.app.id,
+      { expectedVersion: 1 },
+      randomUUID(),
+    );
+    expect(await states()).toEqual(['CANCELLED', 'CANCELLED']);
+  });
+
+  it('removes the expected parts on a move back to the polygraph', async () => {
+    await accepted();
+    await moveApplicationBack(
+      at('headHr', START),
+      w.app.id,
+      { expectedVersion: 1, comment: 'Повернути' },
+      randomUUID(),
+    );
+    expect(await parts()).toEqual([]);
+  });
+});
+
+const reassign = (date: string, version: number) =>
+  reassignApplicationOwners(
+    at('head', date),
+    {
+      items: [
+        {
+          applicationId: w.app.id,
+          expectedVersion: version,
+          ownerId: other,
+        },
+      ],
+      reason: 'Зміна відповідального',
+    },
+    randomUUID(),
+  );
+const ownerOf = async () => {
+  const [row] = await w.db.admin<{ owner: string }[]>`select owner_id as owner
+    from app.application where id = ${w.app.id}`;
+  return row!.owner;
+};
+
+describe('owner reassign [hook 5, BONUS-04, D305]', () => {
+  it('settles the due part for the old owner before the owner changes', async () => {
+    await working();
+    await reassign(DAY_40, 2);
+    await pass('lead', END, 3);
+    expect(await parts()).toMatchObject([
+      { state: 'EARNED', earned: DAY_31, recipient: w.users.owner.id },
+      { state: 'EARNED', recipient: other },
+    ]);
+    expect(
+      (await events()).filter((event) => event.type === 'bonus.earned'),
+    ).toMatchObject([{ to: [w.users.owner.id] }, { to: [other] }]);
+  });
+
+  it('cancels the part of an Admin owner', async () => {
+    await working();
+    await w.db.admin`update app.application set owner_id = ${admin}
+      where id = ${w.app.id}`;
+    await pass('lead', DAY_45);
+    expect(await states()).toEqual(['CANCELLED', 'CANCELLED']);
+  });
+
+  it('lets exactly one of a reassign and a pass win', async () => {
+    await working();
+    const results = await Promise.allSettled([
+      reassign(DAY_45, 2),
+      pass('lead', DAY_45),
+    ]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const passed = results[1]!.status === 'fulfilled';
+    expect(await ownerOf()).toBe(passed ? w.users.owner.id : other);
+    expect(await parts()).toMatchObject([
+      { state: 'EARNED', recipient: w.users.owner.id },
+      passed
+        ? { state: 'EARNED', recipient: w.users.owner.id }
+        : { state: 'PLANNED', recipient: null },
+    ]);
+  });
+
+  it('lets exactly one of a reassign and an offer accept win', async () => {
+    const offerId = await w.seed('SENT');
+    const results = await Promise.allSettled([
+      reassign(START, 1),
+      acceptOfferVersion(
+        w.pooled('hr'),
+        w.app.id,
+        { expectedVersion: 1, offerId, confirmedStartDate: '2026-12-03' },
+        randomUUID(),
+      ),
+    ]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(await parts()).toHaveLength(
+      results[1]!.status === 'fulfilled' ? 2 : 0,
+    );
+  });
+});
+
+async function bonusQueries(action: () => Promise<unknown>, log: string[]) {
+  log.length = 0;
+  await action();
+  return {
+    facts: log.filter(
+      (text) =>
+        text.includes('"bonus_fixed_at"') && text.includes('"former_employee"'),
+    ).length,
+    parts: log.filter((text) => text.includes('"bonus_part"')).length,
+  };
+}
+
+describe('queries per transition', () => {
+  const log: string[] = [];
+  const withdraw = () =>
+    withdrawApplication(
+      {
+        ...at('owner', START),
+        db: drizzle(pool, {
+          schema,
+          logger: { logQuery: (text) => void log.push(text) },
+        }),
+      },
+      w.app.id,
+      { expectedVersion: 1 },
+      randomUUID(),
+    );
+
+  it('costs one facts query without terms', async () => {
+    await w.db.admin.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update app.application set bonus_amount_minor = null,
+        bonus_scheme = null where id = ${w.app.id}`;
+    });
+    expect(await bonusQueries(withdraw, log)).toEqual({ facts: 1, parts: 0 });
+  });
+
+  it('adds one parts query when there is nothing to write', async () => {
+    expect(await bonusQueries(withdraw, log)).toEqual({ facts: 1, parts: 1 });
+  });
+});
+
+describe('guards against direct SQL as app_rw [ADR-032 §3.3]', () => {
+  const attack = (statement: string) => w.db.runtime.unsafe(statement);
+  const mine = () => `where application_id = '${w.app.id}'`;
+  const insert = (
+    kind: string,
+    state: string,
+    amount: number,
+    extra = '',
+    values = '',
+  ) =>
+    attack(`insert into app.bonus_part (application_id, vertical_id, kind,
+      amount_minor, state, expected_on${extra}) values ('${w.app.id}',
+      '${w.app.verticalId}', '${kind}', ${amount}, '${state}', '${DAY_31}'${values})`);
+  const refused = (message: string) => ({ message });
+
+  it('refuses wrong inserts', async () => {
+    await expect(insert('DAY_30', 'PLANNED', 30001)).rejects.toMatchObject(
+      refused('BONUS_PART_AMOUNT'),
+    );
+    await expect(insert('PASS', 'PLANNED', 100000)).rejects.toMatchObject(
+      refused('BONUS_PART_AMOUNT'),
+    );
+    await expect(insert('PASS', 'PAID', 70000)).rejects.toMatchObject(
+      refused('BONUS_PART_STATE'),
+    );
+    await expect(insert('PASS', 'EARNED', 70000)).rejects.toMatchObject({
+      constraint_name: 'bonus_part_earned_chk',
+    });
+    await expect(
+      insert(
+        'PASS',
+        'PLANNED',
+        70000,
+        ', recipient_id',
+        `, '${w.users.owner.id}'`,
+      ),
+    ).rejects.toMatchObject({ constraint_name: 'bonus_part_recipient_chk' });
+  });
+
+  it('keeps earned and paid rows frozen and the state machine closed', async () => {
+    await working();
+    await pass('lead', DAY_45);
+    for (const [statement, message] of [
+      [`delete from app.bonus_part ${mine()}`, 'BONUS_PART_IMMUTABLE'],
+      [
+        `update app.bonus_part set amount_minor = 1 ${mine()}`,
+        'BONUS_PART_IMMUTABLE',
+      ],
+      [
+        `update app.bonus_part set recipient_id = '${other}' ${mine()}`,
+        'BONUS_PART_IMMUTABLE',
+      ],
+      [
+        `update app.bonus_part set earned_on = '2026-01-01' ${mine()}`,
+        'BONUS_PART_IMMUTABLE',
+      ],
+      [
+        `update app.bonus_part set state = 'CANCELLED', earned_on = null, cancelled_at = now() ${mine()}`,
+        'BONUS_PART_STATE',
+      ],
+      [
+        `update app.bonus_part set state = 'PLANNED', earned_on = null, recipient_id = null ${mine()} and kind = 'DAY_30'`,
+        'BONUS_PART_STATE',
+      ],
+      [
+        `update app.bonus_part set state = 'PLANNED', earned_on = null, recipient_id = null ${mine()} and kind = 'PASS'`,
+        'BONUS_PART_STATE',
+      ],
+    ] as const)
+      await expect(attack(statement)).rejects.toMatchObject(refused(message));
+    const paid = (month: string, by: string) =>
+      attack(`update app.bonus_part set state = 'PAID', payout_month = '${month}',
+        paid_at = now(), paid_by = '${by}' ${mine()} and kind = 'DAY_30'`);
+    await expect(paid('2026-12-01', w.users.owner.id)).rejects.toMatchObject({
+      constraint_name: 'bonus_part_payer_chk',
+    });
+    await expect(paid('2026-12-02', admin)).rejects.toMatchObject({
+      constraint_name: 'bonus_part_payout_month_chk',
+    });
+    await paid('2026-12-01', w.users.finance.id);
+    await expect(
+      attack(`update app.bonus_part set state = 'PLANNED', earned_on = null,
+        recipient_id = null, payout_month = null, paid_at = null, paid_by = null
+        ${mine()} and kind = 'DAY_30'`),
+    ).rejects.toMatchObject(refused('BONUS_PART_STATE'));
+    await attack(`update app.bonus_part set state = 'EARNED', payout_month = null,
+      paid_at = null, paid_by = null ${mine()} and kind = 'DAY_30'`);
+    await expect(
+      attack(`update app.bonus_part set application_id = application_id`),
+    ).rejects.toMatchObject({ code: '42501' });
+  });
+});
+
+describe('bonus_part scope matches can() [BONUS-20, D309]', () => {
+  it('shows the same rows for each role', async () => {
+    await working();
+    await fail(DAY_45);
+    await undo(DAY_45);
+    const all = await run()
+      .select({
+        id: schema.bonusPart.id,
+        verticalId: schema.bonusPart.verticalId,
+        state: schema.bonusPart.state,
+        recipientId: schema.bonusPart.recipientId,
+        ownerId: schema.application.ownerId,
+      })
+      .from(schema.bonusPart)
+      .innerJoin(
+        schema.application,
+        eq(schema.application.id, schema.bonusPart.applicationId),
+      );
+    expect(all.length).toBeGreaterThan(2);
+    for (const actor of [
+      'admin',
+      'finance',
+      'head',
+      'owner',
+      'sourcer',
+      'lead',
+      'hr',
+    ] as const) {
+      const auth = buildAuthContext({
+        userId: w.users[actor].id as UserId,
+        roles: w.users[actor].roles,
+        aal: 'aal2',
+        timezone: 'Europe/Kyiv',
+      });
+      const seen = await run()
+        .select({ id: schema.bonusPart.id })
+        .from(schema.bonusPart)
+        .innerJoin(
+          schema.application,
+          eq(schema.application.id, schema.bonusPart.applicationId),
+        )
+        .where(and(scopeWhere(auth, 'bonus.read', bonusPartScope)));
+      const allowed = all.filter((part) =>
+        can(auth, 'bonus.read', {
+          type: 'bonus_part',
+          id: part.id,
+          verticalId: part.verticalId as VerticalId,
+          state: part.state,
+          ownerId: part.ownerId as UserId,
+          recipientId: part.recipientId as UserId | null,
+        }),
+      );
+      expect(seen.map((row) => row.id).sort(), actor).toEqual(
+        allowed.map((row) => row.id).sort(),
+      );
+    }
+  });
+});
