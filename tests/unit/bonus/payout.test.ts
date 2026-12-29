@@ -14,6 +14,7 @@ const part = (state: PartState, recipientId: string | null): PartRow => ({
   expectedOn: '2026-12-02',
   earnedOn: null,
   recipientId,
+  recipientIsAdmin: false,
   cancelledAt: null,
 });
 

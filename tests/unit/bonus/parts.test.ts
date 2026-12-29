@@ -403,8 +403,13 @@ describe('planPartWrites: ADR-032 §4.2 state machine', () => {
 
   it.each(cases.filter(([name]) => !['probation', 'passed'].includes(name)))(
     '%s keeps cancelled rows',
-    (_name, facts) => {
-      expect(sync(facts, cancelled(), '2026-10-23').writes).toEqual([]);
+    (name, facts) => {
+      const { writes } = sync(facts, cancelled(), '2026-10-23');
+      expect(writes).toMatchObject(
+        name === 'failed'
+          ? [{ type: 'update', part: { kind: 'DAY_30', state: 'EARNED' } }]
+          : [],
+      );
     },
   );
 
@@ -616,4 +621,90 @@ describe('planPartWrites: dates and amounts [BONUS-18, D303]', () => {
       );
     },
   );
+});
+
+describe('planPartWrites: Admin owner on the due day [BONUS-04, D51]', () => {
+  const lost = () =>
+    sync(running({ ownerIsAdmin: true }), planned(), '2026-12-02').rows;
+  const day30 = (rows: readonly PartRow[]) =>
+    rows.find((row) => row.kind === 'DAY_30');
+
+  it('marks who lost the part', () => {
+    expect(day30(lost())).toMatchObject({
+      state: 'CANCELLED',
+      recipientIsAdmin: true,
+    });
+  });
+
+  it.each<[string, BonusFacts]>([
+    ['reassigned to B', running({ ownerId: 'recruiter-b' })],
+    [
+      'reassigned to B, then passed',
+      { ...passed('2027-01-30', '2027-01-30'), ownerId: 'recruiter-b' },
+    ],
+    ['the same owner lost the Admin role', running()],
+    [
+      'reassigned to B, then failed',
+      failed('2026-12-16', { ownerId: 'recruiter-b' }),
+    ],
+  ])('never revives part 1: %s', (_name, facts) => {
+    const writes = sync(facts, lost(), '2027-01-30').writes;
+    expect(
+      writes.filter(
+        (write) => write.type !== 'delete' && write.part.kind === 'DAY_30',
+      ),
+    ).toEqual([]);
+  });
+
+  it('lets B earn when reassigned before day 31', () => {
+    const before = sync(
+      running({ ownerIsAdmin: true }),
+      planned(),
+      '2026-11-20',
+    ).rows;
+    const after = sync(
+      running({ ownerId: 'recruiter-b' }),
+      before,
+      '2026-12-02',
+    ).rows;
+    expect(day30(after)).toMatchObject({
+      state: 'EARNED',
+      recipientId: 'recruiter-b',
+      recipientIsAdmin: false,
+    });
+  });
+
+  it('revives a part an Admin owner lost before day 31', () => {
+    const early = sync(
+      { ...base, stage: 'REJECTED', ownerIsAdmin: true },
+      planned(),
+      '2026-10-22',
+    ).rows;
+    expect(view(sync(running(), early, '2026-12-02').rows)).toEqual(
+      FIRST_EARNED,
+    );
+  });
+});
+
+describe('planPartWrites: mark cleared after a fail [BONUS-11, D316]', () => {
+  it('earns part 1 that was due before the fail', () => {
+    const marked = sync(
+      running({ formerEmployee: true }),
+      planned(),
+      '2026-11-11',
+    ).rows;
+    const gone = sync(
+      failed('2026-12-16', { formerEmployee: true }),
+      marked,
+      '2026-12-16',
+    );
+    expect(gone.writes).toEqual([]);
+    const cleared = sync(failed('2026-12-16'), gone.rows, '2026-12-20');
+    expect(view(cleared.rows)).toEqual(FIRST_EARNED_REST_CANCELLED);
+  });
+
+  it('keeps a fail on day 20 cancelled for ever', () => {
+    const gone = sync(failed('2026-11-21'), planned(), '2026-11-21').rows;
+    expect(sync(failed('2026-11-21'), gone, '2027-06-01').writes).toEqual([]);
+  });
 });

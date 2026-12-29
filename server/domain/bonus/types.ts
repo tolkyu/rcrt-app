@@ -74,6 +74,7 @@ export interface PartRow {
   readonly expectedOn: KyivDate;
   readonly earnedOn: KyivDate | null;
   readonly recipientId: string | null;
+  readonly recipientIsAdmin: boolean;
   readonly cancelledAt: Date | null;
 }
 

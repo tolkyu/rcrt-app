@@ -73,13 +73,14 @@ function duePart(
     expectedOn,
     earnedOn: null,
     recipientId: null,
+    recipientIsAdmin: false,
     cancelledAt: null,
   };
   if (!probation || (share.kind === 'PASS' && !passed)) return planned;
   const closedOn = kyivDate(probation.closedAt ?? clock.now());
   const reachedOn = passed ? kyivDate(clock.now()) : closedOn;
   if (reachedOn < dueOn) return planned;
-  if (facts.ownerIsAdmin) return cancelled(planned, ownerId, clock);
+  if (facts.ownerIsAdmin) return cancelled(planned, facts, clock);
   const earnedOn =
     share.kind === 'DAY_30'
       ? dueOn
@@ -94,15 +95,27 @@ function duePart(
   };
 }
 
-function cancelled(part: PartRow, ownerId: string, clock: Clock): PartRow {
+function cancelled(
+  part: PartRow,
+  { ownerId, ownerIsAdmin }: BonusFacts,
+  clock: Clock,
+): PartRow {
   return {
     ...part,
     state: 'CANCELLED',
     earnedOn: null,
     recipientId: ownerId,
+    recipientIsAdmin: ownerIsAdmin,
     cancelledAt: clock.now(),
   };
 }
+
+const lostByAdmin = (row: PartRow, period: Period) =>
+  row.kind === 'DAY_30' &&
+  row.state === 'CANCELLED' &&
+  row.recipientIsAdmin &&
+  row.cancelledAt !== null &&
+  kyivDate(row.cancelledAt) >= ownPassFrom(period);
 
 const samePlan = (a: PartRow, b: PartRow) =>
   a.state === b.state &&
@@ -120,7 +133,7 @@ function partWrite(
   if (!facts.terms) return drop;
   const cancel: PartWrite | null =
     row?.state === 'PLANNED'
-      ? { type: 'update', part: cancelled(row, facts.ownerId, clock) }
+      ? { type: 'update', part: cancelled(row, facts, clock) }
       : null;
   if (
     isRehireBlocked(
@@ -137,10 +150,14 @@ function partWrite(
   if (!share || !period) return closed ? cancel : drop;
   if (row?.state === 'EARNED' || row?.state === 'PAID') return null;
   const next = duePart(share, facts, period, clock);
+  if (row && next.state === 'EARNED' && lostByAdmin(row, period)) return null;
   if (closed) {
     const settled = next.state !== 'PLANNED' && kind === 'DAY_30';
     if (!row) return settled ? { type: 'insert', part: next } : null;
-    if (row.state !== 'PLANNED') return null;
+    if (row.state === 'CANCELLED')
+      return settled && next.state === 'EARNED'
+        ? { type: 'update', part: next }
+        : null;
     return settled ? { type: 'update', part: next } : cancel;
   }
   if (!row) return { type: 'insert', part: next };
@@ -168,6 +185,7 @@ export function planPartWrites(
       state: 'PLANNED',
       earnedOn: null,
       recipientId: null,
+      recipientIsAdmin: false,
     };
     const next = partWrite(kind, reopened, facts, clock);
     if (next?.type === 'update' && next.part.state === 'PLANNED') return [next];
