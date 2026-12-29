@@ -4,6 +4,7 @@ import messages from '../../messages/uk.json' with { type: 'json' };
 import { checkAccessibility } from '../support/accessibility';
 import { MUTATION_HEADERS, sessionFile } from '../support/e2e-session';
 import { openHydrated } from '../support/hydration';
+import { toastWith, topmostAt } from '../support/toast';
 import { captureScreen, forEachTheme, viewportOf } from './screens';
 
 test.describe.configure({ mode: 'default' });
@@ -104,9 +105,17 @@ test.describe('Admin [BONUS-01, BONUS-18, D303]', () => {
 
     await editButton(page, DESIGNER).click();
     await field(page, t.reasonLabel).fill('Більше не платимо');
-    await dialog(page)
-      .getByRole('button', { name: t.remove, exact: true })
-      .click();
+    const remove = dialog(page).getByRole('button', {
+      name: t.remove,
+      exact: true,
+    });
+    await expect(toastWith(page, t.saved).first()).toBeAttached();
+    await expect(
+      toastWith(page, t.saved).filter({ visible: true }),
+    ).toHaveCount(0);
+    await remove.scrollIntoViewIfNeeded();
+    await expect.poll(() => topmostAt(remove)).toBe(true);
+    await remove.click();
     await expect(dialog(page)).toHaveCount(0);
     await expect(row(page, DESIGNER)).toContainText(t.none);
     expect((await stored(page, DESIGNER)).amountMinor).toBeNull();
