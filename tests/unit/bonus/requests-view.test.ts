@@ -372,6 +372,44 @@ describe('Head Recruiter on «Бонуси» [BONUS-17, D302]', () => {
     );
   });
 
+  it('shows five rows of a long history with the open requests first', async () => {
+    const history = Array.from({ length: 7 }, (_, index) =>
+      request({
+        id: `00000000-0000-4000-8000-0000000001${index}0`,
+        targetName: `Історія ${index}`,
+        status: 'APPROVED',
+      }),
+    );
+    pages = [
+      {
+        items: [...history, request({ targetName: 'Відкритий' })],
+        nextCursor: 'next',
+      },
+      {
+        items: [
+          request({ id: VACANCY, targetName: 'Стара', status: 'DECLINED' }),
+        ],
+        nextCursor: null,
+      },
+    ];
+    showPage('request', false);
+    await screen.findByText('Відкритий');
+    const rows = () => screen.getAllByRole('listitem');
+    expect(rows()).toHaveLength(5);
+    expect(rows()[0]!.textContent).toContain('Відкритий');
+    const more = () =>
+      screen.getByRole('button', { name: messages.dashboard.tasks.showMore });
+    await userEvent.click(more());
+    expect(rows()).toHaveLength(8);
+    await waitFor(() => expect(document.activeElement).toBe(rows()[5]));
+    expect(
+      api.request.mock.calls.filter(([path]) => path.includes('cursor=')),
+    ).toHaveLength(0);
+    await userEvent.click(more());
+    expect(await screen.findByText('Стара')).toBeTruthy();
+    expect(rows()).toHaveLength(9);
+  });
+
   it('proposes an amount without a scheme and keeps the current one', async () => {
     pages = [{ items: [], nextCursor: null }];
     positions = [position()];

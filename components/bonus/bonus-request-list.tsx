@@ -2,7 +2,8 @@
 
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
+import { focusByKey } from '@/components/positions/focus-key';
 import { PositionsSkeleton } from '@/components/positions/positions-skeleton';
 import { SectionError } from '@/components/states/section-error';
 import { Badge } from '@/components/ui/badge';
@@ -26,6 +27,7 @@ const TONES = {
 } as const;
 
 const HEADING_ID = 'bonus-requests';
+const HISTORY_PREVIEW = 5;
 
 function useChangeText() {
   const t = useTranslations('bonus');
@@ -68,7 +70,11 @@ function RequestItem({
           ? ['withdraw']
           : [];
   return (
-    <li className="flex flex-col gap-2 p-4">
+    <li
+      tabIndex={-1}
+      data-focus-key={`request:${item.id}`}
+      className="flex flex-col gap-2 p-4"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-foreground font-semibold [overflow-wrap:anywhere]">
           {item.targetName}
@@ -128,7 +134,21 @@ export function BonusRequestList({
   const dialog = useBonusDecision(() =>
     (headingRef.current ?? document.getElementById(fallbackFocusId))?.focus(),
   );
-  const items = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const [expanded, setExpanded] = useState(false);
+  const loaded = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const items = [
+    ...loaded.filter((item) => item.status === 'PENDING'),
+    ...loaded.filter((item) => item.status !== 'PENDING'),
+  ];
+  const shown =
+    mode === 'request' && !expanded ? items.slice(0, HISTORY_PREVIEW) : items;
+  const folded = items[shown.length];
+
+  const showMore = () => {
+    setExpanded(true);
+    if (folded) focusByKey(`request:${folded.id}`);
+    else if (!query.isFetchingNextPage) void query.fetchNextPage();
+  };
 
   if (query.data && items.length === 0 && !dialog.decision) return null;
 
@@ -159,7 +179,7 @@ export function BonusRequestList({
       </h2>
       {query.data ? (
         <ul className="border-border bg-surface divide-border divide-y rounded-xl border">
-          {items.map((item) => (
+          {shown.map((item) => (
             <RequestItem
               key={item.id}
               item={item}
@@ -178,14 +198,12 @@ export function BonusRequestList({
           retrying={query.isFetching}
         />
       )}
-      {query.hasNextPage && (
+      {(folded || query.hasNextPage) && (
         <Button
           variant="outline"
           className="mt-3 h-11 w-full sm:w-auto"
           aria-disabled={query.isFetchingNextPage || undefined}
-          onClick={() => {
-            if (!query.isFetchingNextPage) void query.fetchNextPage();
-          }}
+          onClick={showMore}
         >
           {tTasks('showMore')}
         </Button>

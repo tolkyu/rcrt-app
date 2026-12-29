@@ -155,6 +155,7 @@ export function BonusDecisionDialog({
         );
       }}
     >
+      <span hidden data-replaces-stage-toast="" />
       {needsScheme && (
         <FormField
           id="bonus-decision-scheme"
