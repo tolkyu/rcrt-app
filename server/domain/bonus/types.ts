@@ -3,11 +3,11 @@ import type {
   BONUS_PART_KINDS,
   BONUS_SCHEMES,
 } from '../../../lib/bonus-options';
-import type { Stage, VacancyStatus } from '../../authz/types';
+import type { PartState, Stage, VacancyStatus } from '../../authz/types';
 import type { KyivDate } from '../pipeline/working-days';
 import type { ProbationStatus } from '../probation/period';
 
-export type { PartState } from '../../authz/types';
+export type { PartState };
 
 export type BonusScheme = (typeof BONUS_SCHEMES)[number];
 export type PartKind = (typeof BONUS_PART_KINDS)[number];
