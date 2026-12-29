@@ -259,7 +259,7 @@ Example: Vasyl (priority 0) and Taras (priority 1) both need "Media Buyer — Fa
 
 ### 9.4 Payout
 
-- **BONUS-13 (D308):** Finance and Admin mark earned parts as paid, many at once, with a payout month (default: current month). A wrong mark can be undone with a reason, kept in history. The app only keeps records; it moves no money. Export: one CSV that opens in Excel with Ukrainian letters; columns: recruiter, candidate and application number, position, vacancy, part, amount USD, earned date, state, payout month.
+- **BONUS-13 (D308):** Finance and Admin mark earned parts as paid, many at once, with a payout month (default: current month). A wrong mark can be undone with a reason, kept in history. The app only keeps records; it moves no money. Export: one CSV that opens in Excel with Ukrainian letters; columns: recruiter, candidate and number, position, vacancy with number, part, amount USD, earned date, state, payout month.
 - **BONUS-14:** a recruiter sees the own bonuses: state, amount, expected or earned date, link to the application.
 - **BONUS-15:** the bonus engine is pure functions with full branch coverage; a daily job earns parts idempotently.
 - **BONUS-20 Who sees amounts (D309):** Recruiter: own bonuses and the bonus of own vacancies; Head Recruiter: own vertical; Admin and Finance: all; Team Lead, HR, Head HR: nothing.
@@ -683,6 +683,12 @@ Four tabs: «Огляд», «Рекрутери», «Тімліди», «Бон�
 | D310 | Statistics tabs | **Approved by owner 2026-12-29.** Four tabs, STAT-01 to STAT-09; funnel by candidates added in the period; simple averages. Look: the owner's FinSet dashboard picture (`docs/ux/reference/statistics/08-owner-inspiration.png`): number cards with a difference chip, paired month bars, ring chart, table, progress bars. Closes Q-91. |
 | D311 | Who has statistics | **Approved by owner 2026-12-29.** Recruiter own numbers, Head Recruiter own vertical, Admin and Finance all. Team Lead, HR and Head HR have none. The KPI row leaves the Team Lead's «Головна». |
 | D312 | Phase 4 order | **Approved by owner 2026-12-29.** Bonuses first, then statistics. |
+| D313 | Bonus launch (Q-285) | **Approved by owner 2026-12-29 («Все так»).** The Admin enters the amounts, then once presses «Додати бонуси чинним кандидатам» and sees how many people it affects. A part already due becomes «Зароблено» at once (BONUS-21). |
+| D314 | Nothing before day 31 (Q-286) | **Approved by owner 2026-12-29 («Все так»).** No part is earned before day 31, also when a probation is passed earlier by an override; without a pass the last part is not earned. |
+| D315 | Undo of a wrong «Пройдено» (Q-287) | **Approved by owner 2026-12-29 («Все так»).** An unpaid part returns to «Очікується»; a paid one stays. The only exception to D307. |
+| D316 | Former employee: 12 months (Q-289) | **Approved by owner 2026-12-29 («Все так»).** Counted from the leave date to the day of adding to the vacancy. Without a leave date there is no bonus until it is entered; clearing the mark returns the unearned parts. |
+| D317 | Typo in a vacancy amount | **Approved by owner 2026-12-29 («Все так»).** The Admin may correct an own change within 24 hours, with a reason in the history; the 2-month limit does not restart. |
+| D318 | Phase 4.1 texts and small rules (Q-288, Q-290 to Q-295) | **Approved by owner 2026-12-29 («Все так»).** Texts: `docs/stories/phase-4-1.md` §13. CSV identifies by candidate number and vacancy number. One open request per position or vacancy, the author may withdraw it. A vacancy amount needs a scheme on its position; the vacancy may return to the position amount and the change counts. A deactivated owner who was not replaced keeps the bonus. Parts of a cancelled accepted offer leave the list and return at the next acceptance. |
 
 ---
 
