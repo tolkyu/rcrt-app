@@ -43,6 +43,7 @@ import { stageRank } from '../application-transition';
 import { toApplicationDto } from './application-dto';
 import { consumeCandidateWriteLimit } from './candidate-write';
 import { lockAuthors } from './lock-authors';
+import { syncBonusParts } from './sync-bonus-parts';
 
 export interface ApplicationRecordStep {
   readonly tx: DbExecutor;
@@ -181,6 +182,7 @@ export async function writeApplicationRecord(
     await moveStageCount(tx, locked.vacancyId, locked.stage, to);
     await touchCandidateActivity(tx, locked.candidateId, now);
     await change.record(applied);
+    await syncBonusParts(tx, at, locked.id);
     await emitChange(tx, at, {
       entityType: 'application',
       entityId: locked.id,

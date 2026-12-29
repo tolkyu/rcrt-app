@@ -1,7 +1,9 @@
-import { inArray, or, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
 import {
+  application,
   appUser,
   bonusChange,
+  bonusPart,
   position,
   userRole,
   vertical,
@@ -114,6 +116,20 @@ export const bonusChangeScope: ScopeAdapter<'vertical'> = {
   VERTICAL: ({ verticalIds }) =>
     inArray(bonusChange.verticalId, [...verticalIds]),
   ASSIGNED: () => sql`false`,
+};
+
+export const bonusPartScope: ScopeAdapter<'bonus_part'> = {
+  resource: 'bonus_part',
+  VERTICAL: ({ verticalIds }) =>
+    inArray(bonusPart.verticalId, [...verticalIds]),
+  OWN: ({ me, verticalIds }) =>
+    and(
+      inArray(bonusPart.verticalId, [...verticalIds]),
+      or(
+        eq(bonusPart.recipientId, me),
+        and(eq(bonusPart.state, 'PLANNED'), eq(application.ownerId, me)),
+      ),
+    )!,
 };
 
 export const userDirectoryScope: ScopeAdapter<'user'> = {

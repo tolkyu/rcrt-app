@@ -85,11 +85,18 @@ export type PartWrite =
   | { readonly type: 'insert' | 'update'; readonly part: PartRow }
   | { readonly type: 'delete'; readonly kind: PartKind };
 
+export interface Reassignment {
+  readonly on: KyivDate;
+  readonly from: string;
+  readonly fromIsAdmin: boolean;
+}
+
 export interface BonusFacts {
   readonly stage: Stage;
   readonly terms: BonusTerms | null;
   readonly ownerId: string;
   readonly ownerIsAdmin: boolean;
+  readonly reassignments: readonly Reassignment[];
   readonly addedOn: KyivDate;
   readonly fixedOn: KyivDate;
   readonly acceptedOffer: {
@@ -105,6 +112,7 @@ export interface BonusFacts {
   } | null;
   readonly formerEmployee: boolean;
   readonly formerEmployeeLeftOn: KyivDate | null;
+  readonly priorProbationEndedOn: KyivDate | null;
 }
 
 export type PayoutCommand = 'markPaid' | 'undoPaid';

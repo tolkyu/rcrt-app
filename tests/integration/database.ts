@@ -6,6 +6,7 @@ export const phaseOneTables = [
   'application',
   'audit_log',
   'bonus_change',
+  'bonus_part',
   'candidate',
   'candidate_file',
   'candidate_vertical_transfer',

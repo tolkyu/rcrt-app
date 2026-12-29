@@ -1,4 +1,7 @@
 export const BONUS_ROLLBACK = [
+  'DROP TABLE app.bonus_part',
+  'DROP FUNCTION app.bonus_part_guard()',
+  'DROP INDEX app.application_bonus_hiring_idx',
   'DROP TRIGGER application_bonus_guard ON app.application',
   'DROP FUNCTION app.application_bonus_guard()',
   'DROP TRIGGER app_setting_bonus_launch_guard ON app.app_setting',
