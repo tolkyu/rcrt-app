@@ -167,6 +167,21 @@ Example application: 1000 USD 30/70, start 02.11.2026, 90 days.
 - A Head Recruiter owner gets parts as a recruiter does.
 - (denied) No user can create, edit, earn or cancel a part by hand. A role that may close probation (Team Lead, Head HR) gets no amount in the answer of that action.
 
+**Own candidate (D326):**
+
+- Given I hold the Head HR or Team Lead role and also own the application, When I mark «Пройдено» (early or after the end date), Then 403, nothing changes, no part is earned and the button is disabled with the text of §13 row 41.
+- Given the same application, When another user with the right or an Admin marks «Пройдено», Then it is saved and the parts follow rows 10 to 12.
+- Given the application was reassigned away from me before the click, Then I may mark it, if my role allows. The owner at the moment of saving counts.
+- «Не пройдено» of an own candidate is not restricted by this rule.
+
+**Earlier probation in the app (BONUS-11, D327):**
+
+- Given a probation of Олена in the app ended (passed or failed) on 02.11.2025 or later, When Олена is added to a vacancy before 02.11.2026, Then no parts, without any manual mark.
+- Given the same end date 02.11.2025, When Олена is added on 02.11.2026 or later, Then parts appear.
+- Given no earlier probation but the manual mark, Then the rules of the mark apply as before.
+- The date is the end date of the probation (`actual_end_date`). A probation that is still active or was reopened has not ended. A candidate who did not come has no probation and does not count.
+- (denied) Nobody can switch the automatic rule off for one person, also not by clearing the manual mark.
+
 **Data:** application, part, share, amount, state, expected date, earned date, recipient. **Events:** `bonus.parts_created`, `bonus.earned`, `bonus.cancelled`, `bonus.restored`, in the same operation as the process action. **Statistics:** STAT-06 totals.
 **Edges:**
 
@@ -288,48 +303,49 @@ As a **Фінансист**, I want a file that opens in Excel, so that I can pa
 
 ## 13. New Ukrainian texts
 
-| #   | Key purpose               | Text                                                                                                                                                                                           |
-| --- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Menu, tab                 | Бонуси                                                                                                                                                                                         |
-| 2   | Menu (statistics section) | Статистика                                                                                                                                                                                     |
-| 3   | Recruiter tab heading     | Мої бонуси                                                                                                                                                                                     |
-| 4   | Sub-tab of amounts        | Посади                                                                                                                                                                                         |
-| 5   | Field, amount             | Сума бонусу, USD                                                                                                                                                                               |
-| 6   | Field, scheme             | Схема виплати                                                                                                                                                                                  |
-| 7   | Scheme 30/70              | 30/70: 30% після 30 днів роботи, 70% після випробування                                                                                                                                        |
-| 8   | Scheme 100%               | 100% після випробування                                                                                                                                                                        |
-| 9   | Row without bonus         | Без бонусу                                                                                                                                                                                     |
-| 10  | Vacancy choice            | Як у посади                                                                                                                                                                                    |
-| 11  | Vacancy mark              | Сума вакансії                                                                                                                                                                                  |
-| 12  | Card block                | Бонус                                                                                                                                                                                          |
-| 13  | Buttons                   | Зберегти суму · Прибрати бонус                                                                                                                                                                 |
-| 14  | Field, reason             | Причина зміни                                                                                                                                                                                  |
-| 15  | Hint on save              | Нова сума діятиме лише для кандидатів, доданих після зміни.                                                                                                                                    |
-| 16  | Limit hint                | Наступна зміна можлива з {date}.                                                                                                                                                               |
-| 17  | Errors                    | Вкажіть цілу суму від 1 USD · Оберіть схему · Спочатку задайте схему для посади                                                                                                                |
-| 18  | Request buttons           | Запропонувати суму · Затвердити · Відхилити · Відкликати запит                                                                                                                                 |
-| 19  | Request states            | Очікує рішення адміністратора · Затверджено · Відхилено · Відкликано · Неактуальний                                                                                                            |
-| 20  | Requests block            | Запити на зміну бонусу                                                                                                                                                                         |
-| 21  | Task row                  | Розгляньте запит на бонус                                                                                                                                                                      |
-| 22  | Errors, request           | Для цього об’єкта вже є відкритий запит. · Запит уже опрацьовано.                                                                                                                              |
-| 23  | Decline field             | Коментар до рішення                                                                                                                                                                            |
-| 24  | Launch button             | Додати бонуси чинним кандидатам                                                                                                                                                                |
-| 25  | Launch confirm            | Бонус отримають {count} кандидатів у роботі та на випробуванні. Дію можна виконати один раз.                                                                                                   |
-| 26  | States                    | Очікується · Зароблено · Виплачено · Скасовано                                                                                                                                                 |
-| 27  | Part label                | Частина 30% · Частина 70% · Уся сума 100%                                                                                                                                                      |
-| 28  | Columns                   | Кандидат · Вакансія · Частина · Сума · Стан · Очікувана дата · Дата нарахування · Місяць виплати · Рекрутер · Посада · Номер кандидата                                                         |
-| 29  | Filters                   | Стан · Місяць виплати · Рекрутер · Посада · Вертикаль                                                                                                                                          |
-| 30  | Empty state               | Бонусів поки немає.                                                                                                                                                                            |
-| 31  | Load error                | Не вдалося завантажити бонуси.                                                                                                                                                                 |
-| 32  | Pay buttons               | Позначити виплаченими · Скасувати позначку                                                                                                                                                     |
-| 33  | Pay confirm               | Позначити {count} на суму {sum} USD як виплачені за {month}?                                                                                                                                   |
-| 34  | Undo field                | Причина скасування позначки                                                                                                                                                                    |
-| 35  | Toasts                    | Бонус збережено · Запит надіслано · Позначено виплаченими · Позначку скасовано                                                                                                                 |
-| 36  | Stale list                | Список змінився. Ми його оновили.                                                                                                                                                              |
-| 37  | Export                    | Експортувати CSV                                                                                                                                                                               |
-| 38  | Export limit              | Забагато рядків. Уточніть фільтри.                                                                                                                                                             |
-| 39  | History rows              | Змінено бонус посади · Змінено бонус вакансії · Запит на зміну бонусу · Бонус очікується · Бонус зароблено · Бонус скасовано · Бонус відновлено · Бонус виплачено · Позначку виплати скасовано |
-| 40  | Audit labels              | Бонуси чинним кандидатам додано · Експорт бонусів                                                                                                                                              |
+| #   | Key purpose                                  | Text                                                                                                                                                                                           |
+| --- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Menu, tab                                    | Бонуси                                                                                                                                                                                         |
+| 2   | Menu (statistics section)                    | Статистика                                                                                                                                                                                     |
+| 3   | Recruiter tab heading                        | Мої бонуси                                                                                                                                                                                     |
+| 4   | Sub-tab of amounts                           | Посади                                                                                                                                                                                         |
+| 5   | Field, amount                                | Сума бонусу, USD                                                                                                                                                                               |
+| 6   | Field, scheme                                | Схема виплати                                                                                                                                                                                  |
+| 7   | Scheme 30/70                                 | 30/70: 30% після 30 днів роботи, 70% після випробування                                                                                                                                        |
+| 8   | Scheme 100%                                  | 100% після випробування                                                                                                                                                                        |
+| 9   | Row without bonus                            | Без бонусу                                                                                                                                                                                     |
+| 10  | Vacancy choice                               | Як у посади                                                                                                                                                                                    |
+| 11  | Vacancy mark                                 | Сума вакансії                                                                                                                                                                                  |
+| 12  | Card block                                   | Бонус                                                                                                                                                                                          |
+| 13  | Buttons                                      | Зберегти суму · Прибрати бонус                                                                                                                                                                 |
+| 14  | Field, reason                                | Причина зміни                                                                                                                                                                                  |
+| 15  | Hint on save                                 | Нова сума діятиме лише для кандидатів, доданих після зміни.                                                                                                                                    |
+| 16  | Limit hint                                   | Наступна зміна можлива з {date}.                                                                                                                                                               |
+| 17  | Errors                                       | Вкажіть цілу суму від 1 USD · Оберіть схему · Спочатку задайте схему для посади                                                                                                                |
+| 18  | Request buttons                              | Запропонувати суму · Затвердити · Відхилити · Відкликати запит                                                                                                                                 |
+| 19  | Request states                               | Очікує рішення адміністратора · Затверджено · Відхилено · Відкликано · Неактуальний                                                                                                            |
+| 20  | Requests block                               | Запити на зміну бонусу                                                                                                                                                                         |
+| 21  | Task row                                     | Розгляньте запит на бонус                                                                                                                                                                      |
+| 22  | Errors, request                              | Для цього об’єкта вже є відкритий запит. · Запит уже опрацьовано.                                                                                                                              |
+| 23  | Decline field                                | Коментар до рішення                                                                                                                                                                            |
+| 24  | Launch button                                | Додати бонуси чинним кандидатам                                                                                                                                                                |
+| 25  | Launch confirm                               | Бонус отримають {count} кандидатів у роботі та на випробуванні. Дію можна виконати один раз.                                                                                                   |
+| 26  | States                                       | Очікується · Зароблено · Виплачено · Скасовано                                                                                                                                                 |
+| 27  | Part label                                   | Частина 30% · Частина 70% · Уся сума 100%                                                                                                                                                      |
+| 28  | Columns                                      | Кандидат · Вакансія · Частина · Сума · Стан · Очікувана дата · Дата нарахування · Місяць виплати · Рекрутер · Посада · Номер кандидата                                                         |
+| 29  | Filters                                      | Стан · Місяць виплати · Рекрутер · Посада · Вертикаль                                                                                                                                          |
+| 30  | Empty state                                  | Бонусів поки немає.                                                                                                                                                                            |
+| 31  | Load error                                   | Не вдалося завантажити бонуси.                                                                                                                                                                 |
+| 32  | Pay buttons                                  | Позначити виплаченими · Скасувати позначку                                                                                                                                                     |
+| 33  | Pay confirm                                  | Позначити {count} на суму {sum} USD як виплачені за {month}?                                                                                                                                   |
+| 34  | Undo field                                   | Причина скасування позначки                                                                                                                                                                    |
+| 35  | Toasts                                       | Бонус збережено · Запит надіслано · Позначено виплаченими · Позначку скасовано                                                                                                                 |
+| 36  | Stale list                                   | Список змінився. Ми його оновили.                                                                                                                                                              |
+| 37  | Export                                       | Експортувати CSV                                                                                                                                                                               |
+| 38  | Export limit                                 | Забагато рядків. Уточніть фільтри.                                                                                                                                                             |
+| 39  | History rows                                 | Змінено бонус посади · Змінено бонус вакансії · Запит на зміну бонусу · Бонус очікується · Бонус зароблено · Бонус скасовано · Бонус відновлено · Бонус виплачено · Позначку виплати скасовано |
+| 40  | Audit labels                                 | Бонуси чинним кандидатам додано · Експорт бонусів                                                                                                                                              |
+| 41  | Own candidate, pass (D326, not yet approved) | Не можна позначити «Пройдено» власному кандидату. Це робить інша людина або адміністратор.                                                                                                     |
 
 Reused from `uk.json`: «Зберегти», «Скасувати», «Повторити», the stale-data message (on «Бонуси»: «Дані вже змінилися»).
 
