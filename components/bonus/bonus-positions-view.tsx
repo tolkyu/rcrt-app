@@ -127,18 +127,24 @@ export function BonusPositionsView({
     setTarget(position);
   };
 
-  const withdraw = ({ id, name, pendingChange }: BonusPosition) => {
+  const withdraw = (
+    { id, name, pendingChange }: BonusPosition,
+    trigger: HTMLElement,
+  ) => {
     if (!pendingChange) return;
     focusAfterClose.current = `propose:${id}`;
-    withdrawal.decide({
-      action: 'withdraw',
-      request: {
-        id: pendingChange.id,
-        summary: `${name}: ${proposed(pendingChange)}`,
-        needsScheme: false,
-        vacancyId: null,
+    withdrawal.decide(
+      {
+        action: 'withdraw',
+        request: {
+          id: pendingChange.id,
+          summary: `${name}: ${proposed(pendingChange)}`,
+          needsScheme: false,
+          vacancyId: null,
+        },
       },
-    });
+      trigger,
+    );
   };
 
   let body: ReactNode;

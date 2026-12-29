@@ -55,6 +55,8 @@ function vacancyFilters({ entityId, kind }: ChangeEvent) {
       queryKeys.vacancy(entityId),
       queryKeys.vacanciesAll(),
       queryKeys.vacancyBonusAll(entityId),
+      queryKeys.bonusRequestsAll(),
+      queryKeys.bonusPositions(),
     ),
     routingGroupQueries,
   ];

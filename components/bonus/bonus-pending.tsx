@@ -17,7 +17,7 @@ export function BonusPending({
   name: string;
   showReason?: boolean;
   focusKey: string;
-  onWithdraw: () => void;
+  onWithdraw: (trigger: HTMLElement) => void;
 }) {
   const t = useTranslations('bonus.request');
   const tActions = useTranslations('settings.polygraphPlaces');
@@ -43,7 +43,7 @@ export function BonusPending({
             name,
           })}
           data-focus-key={focusKey}
-          onClick={onWithdraw}
+          onClick={(event) => onWithdraw(event.currentTarget)}
         >
           {t('withdraw')}
         </Button>

@@ -130,16 +130,19 @@ export function VacancyBonusBlock({
           name={t('vacancy.title')}
           showReason
           focusKey={`withdraw:${vacancy.id}`}
-          onWithdraw={() =>
-            withdrawal.decide({
-              action: 'withdraw',
-              request: {
-                id: pending.id,
-                summary: `${vacancy.title}: ${proposed(pending)}`,
-                needsScheme: false,
-                vacancyId: vacancy.id,
+          onWithdraw={(trigger) =>
+            withdrawal.decide(
+              {
+                action: 'withdraw',
+                request: {
+                  id: pending.id,
+                  summary: `${vacancy.title}: ${proposed(pending)}`,
+                  needsScheme: false,
+                  vacancyId: vacancy.id,
+                },
               },
-            })
+              trigger,
+            )
           }
         />
       )}

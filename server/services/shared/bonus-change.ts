@@ -79,11 +79,8 @@ export function toChange(row: BonusChangeRow): BonusChange {
 
 export function requireBonusAccess(auth: AuthContext): void {
   requirePermission(auth, 'bonus.amount.read');
-  if (
-    !hasAnyGrant(auth, 'bonus.amount.decide') &&
-    !hasAnyGrant(auth, 'bonus.amount.request')
-  )
-    throw new ForbiddenError();
+  if (hasAnyGrant(auth, 'bonus.amount.request')) return;
+  assertBonusWriteRight(auth, 'bonus.amount.decide');
 }
 
 export function proposesBonus(auth: AuthContext, verticalId: string): boolean {

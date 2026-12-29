@@ -400,6 +400,8 @@ Dev and perf seeds set `bonus_launched_at` and fixed terms.
 | Vacancy history rows     | composed from the approved texts: «Запит на зміну бонусу» alone or with «: затверджено», «: відхилено», «: відкликано»                                                               |
 | Decisions                | only on «Бонуси»; the vacancy block shows the status and, for the author, the withdrawal                                                                                             |
 | Request dialog of a Head | no scheme field and no «next change» line; every choice submits with «Запропонувати суму»                                                                                            |
+| Live updates             | vacancy requests refresh through the vacancy change row; position requests emit none and are not live                                                                                |
+| `GET /bonus/changes`     | without the request right, a `decide` right withheld for lack of aal2 answers 401 `MFA_REQUIRED`                                                                                     |
 | Audit field `changeId`   | no Ukrainian label                                                                                                                                                                   |
 
 ## 11. UI and performance

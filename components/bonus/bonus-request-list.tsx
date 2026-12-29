@@ -48,7 +48,11 @@ function RequestItem({
 }: {
   item: Request;
   mode: BonusRequestMode;
-  onDecide: (action: BonusDecision['action'], item: Request) => void;
+  onDecide: (
+    action: BonusDecision['action'],
+    item: Request,
+    trigger: HTMLElement,
+  ) => void;
 }) {
   const t = useTranslations('bonus');
   const tActions = useTranslations('settings.polygraphPlaces');
@@ -106,7 +110,7 @@ function RequestItem({
                 name: item.targetName,
               })}
               data-focus-key={`${action}:${item.id}`}
-              onClick={() => onDecide(action, item)}
+              onClick={(event) => onDecide(action, item, event.currentTarget)}
             >
               {t(`request.${action}`)}
             </Button>
@@ -152,19 +156,26 @@ export function BonusRequestList({
 
   if (query.data && items.length === 0 && !dialog.decision) return null;
 
-  const decide = (action: BonusDecision['action'], item: Request) => {
-    dialog.decide({
-      action,
-      request: {
-        id: item.id,
-        summary: `${item.targetName}: ${changeOf(item)}`,
-        needsScheme:
-          item.target.type === 'POSITION' &&
-          item.mode === 'SET' &&
-          item.base.scheme === null,
-        vacancyId: item.target.type === 'VACANCY' ? item.target.id : null,
+  const decide = (
+    action: BonusDecision['action'],
+    item: Request,
+    trigger: HTMLElement,
+  ) => {
+    dialog.decide(
+      {
+        action,
+        request: {
+          id: item.id,
+          summary: `${item.targetName}: ${changeOf(item)}`,
+          needsScheme:
+            item.target.type === 'POSITION' &&
+            item.mode === 'SET' &&
+            item.base.scheme === null,
+          vacancyId: item.target.type === 'VACANCY' ? item.target.id : null,
+        },
       },
-    });
+      trigger,
+    );
   };
 
   return (

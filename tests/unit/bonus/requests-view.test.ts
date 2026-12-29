@@ -19,6 +19,7 @@ import type * as ApiClient from '@/lib/api-client';
 import { appClientMessages } from '@/lib/app-client-messages';
 import { bonusClientMessages } from '@/lib/i18n/bonus-messages';
 import type { BonusViewer } from '@/lib/bonus-access';
+import { refreshVacancy } from '@/lib/vacancy-refresh';
 import type { BonusRequestMode } from '@/lib/queries/bonus';
 import type {
   BonusChangeList,
@@ -99,6 +100,7 @@ const position = (
   ...overrides,
 });
 
+let queryClient: QueryClient;
 let pages: BonusChangeList[];
 let positions: BonusPositionList['items'];
 let vacancyBonus: VacancyBonus;
@@ -126,6 +128,7 @@ function mount(
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
+  queryClient = client;
   return render(
     createElement(NextIntlClientProvider, {
       locale: 'uk',
@@ -502,6 +505,23 @@ describe('Head Recruiter on a vacancy [BONUS-17, D302]', () => {
       expect(writes()).toEqual([
         { path: `/bonus/changes/${pending.id}/withdraw`, body: {} },
       ]),
+    );
+  });
+
+  it('drops the open request after the actor cancels the vacancy', async () => {
+    vacancyBonus = {
+      terms: null,
+      source: 'NONE',
+      pendingChange: pending,
+      nextChangeFrom: null,
+      editing,
+    };
+    showVacancy();
+    await action(r.withdraw, t.vacancy.title);
+    vacancyBonus = { ...vacancyBonus, pendingChange: null };
+    await refreshVacancy(queryClient, VACANCY);
+    await waitFor(() =>
+      expect(screen.queryByText(r.status.PENDING)).toBeNull(),
     );
   });
 });

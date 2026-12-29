@@ -12,6 +12,9 @@ export const refreshVacancy = (queryClient: QueryClient, id: string) =>
     queryClient.invalidateQueries({ queryKey: queryKeys.positionsAll() }),
     queryClient.invalidateQueries({ queryKey: queryKeys.vacancy(id) }),
     queryClient.invalidateQueries(routingGroupQueries),
+    queryClient.invalidateQueries({ queryKey: queryKeys.vacancyBonusAll(id) }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.bonusRequestsAll() }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.tasksMe() }),
   ]).then(
     () => undefined,
     () => undefined,
