@@ -18,6 +18,7 @@ import {
 import { appendEvent, emitVacancyChange } from '../events';
 import { ConflictError, ForbiddenError, NotFoundError } from '../http/errors';
 import { uuidOf } from '../http/params';
+import { supersedePendingChange } from '../repositories/bonus';
 import { lockVacancy, updateVacancy } from '../repositories/vacancy';
 import { readStageCounters } from '../repositories/vacancy-stage-count';
 import { consumeVacancyWriteLimit, lockAuthors, readVacancy } from './vacancy';
@@ -89,6 +90,8 @@ export async function changeVacancyStatus(
       now,
     );
     if (!applied) throw new ConflictError('STALE_STATE');
+    if (closing)
+      await supersedePendingChange(tx, { vacancyId: id }, ctx.auth.userId, now);
     const reason = body.action === 'CANCEL' ? body.reason : null;
     const subject = {
       subjectType: 'vacancy',

@@ -25,12 +25,7 @@ import type { DbExecutor } from '../db';
 import { changeRefusal } from '../domain/bonus/changes';
 import type { BonusSnapshot, ChangeFacts } from '../domain/bonus/types';
 import { appendEvent, emitVacancyChange } from '../events';
-import {
-  ConflictError,
-  ForbiddenError,
-  NotFoundError,
-  ValidationError,
-} from '../http/errors';
+import { ConflictError, ForbiddenError, NotFoundError } from '../http/errors';
 import { uuidOf } from '../http/params';
 import {
   decideBonusChange,
@@ -45,8 +40,7 @@ import {
   lockBonusChange,
   lockBonusPosition,
   lockVacancyBonusRow,
-  setPositionBonus,
-  setVacancyBonus,
+  isDirectChange,
   type BonusChangeRow,
 } from '../repositories/bonus';
 import {
@@ -59,6 +53,7 @@ import {
   toChange,
   type ChangeAttempt,
 } from './shared/bonus-change';
+import { applyPositionTerms, applyVacancyTerms } from './shared/bonus-apply';
 
 type Target = ParsedBonusChange['target'];
 
@@ -155,6 +150,14 @@ async function recordRequestEvent(
     },
     ...(pii && { pii }),
   });
+  if (target.type === 'VACANCY' && type !== 'bonus.change_approved')
+    await emitVacancyChange(
+      tx,
+      ctx,
+      target.id,
+      { verticalId: row.verticalId },
+      'updated',
+    );
 }
 
 const auditTarget = (row: BonusChangeRow) => {
@@ -188,7 +191,7 @@ export async function requestBonusChange(
     });
     if (claim.replayed) {
       const made = (await findBonusChange(tx, claim.resourceId))!;
-      if (made.status === 'APPROVED' && made.requestedBy === made.decidedBy)
+      if (made.status === 'APPROVED' && isDirectChange(made))
         throw new ForbiddenError();
       return toChange(made);
     }
@@ -293,11 +296,6 @@ async function applyApproval(
   pickedScheme: BonusChangeRow['scheme'],
   now: Date,
 ): Promise<BonusChangeRow> {
-  if (pickedScheme && (change.vacancyId || change.mode !== 'SET'))
-    throw new ValidationError(
-      [{ path: 'body.scheme', code: 'scheme_not_allowed' }],
-      'SCHEME_NOT_ALLOWED',
-    );
   const { current } = state.facts;
   const refusal = changeRefusal(
     { ...state.facts, pendingRequest: true },
@@ -315,6 +313,11 @@ async function applyApproval(
     ctx.clock,
   );
   if (refusal) throw bonusRefusal(refusal);
+  if (
+    pickedScheme &&
+    (change.vacancyId || change.mode !== 'SET' || current.scheme !== null)
+  )
+    throw bonusRefusal({ code: 'SCHEME_NOT_ALLOWED' });
 
   const scheme = pickedScheme ?? current.scheme;
   const row = await decideBonusChange(tx, change.id, {
@@ -323,87 +326,34 @@ async function applyApproval(
     decidedAt: now,
     scheme: change.positionId && change.mode === 'SET' ? scheme : null,
   });
-  const reason = change.reason;
-  if (change.positionId) {
-    await setPositionBonus(
-      tx,
-      change.positionId,
-      { bonusAmountMinor: change.amountMinor, bonusScheme: scheme },
+  const audit = {
+    action: 'bonus.change_approved',
+    after: { changeId: change.id, reason: change.reason },
+  };
+  if (change.positionId)
+    await applyPositionTerms(tx, ctx, {
+      positionId: change.positionId,
+      verticalId: change.verticalId,
+      changeId: change.id,
+      from: { amountMinor: current.amountMinor, scheme: current.scheme },
+      to: { amountMinor: change.amountMinor, scheme },
+      reason: change.reason,
+      audit,
       now,
-    );
-    const before = {
-      amountMinor: money(current.amountMinor),
-      scheme: current.scheme,
-    };
-    await appendEvent(tx, ctx, {
-      type: 'position.bonus_changed',
-      subjectType: 'position',
-      subjectId: change.positionId,
+    });
+  else
+    await applyVacancyTerms(tx, ctx, {
+      vacancyId: change.vacancyId!,
       verticalId: change.verticalId,
-      sensitivity: 'BONUS',
-      payload: {
-        changeId: change.id,
-        from: before,
-        to: { amountMinor: money(change.amountMinor), scheme },
+      changeId: change.id,
+      from: { override: current.override, amountMinor: current.amountMinor },
+      to: {
+        override: change.mode !== 'INHERIT',
+        amountMinor: change.amountMinor,
       },
-      pii: { reason },
+      eventReason: null,
+      audit,
     });
-    await writeAudit(tx, ctx, {
-      action: 'bonus.change_approved',
-      ...auditTarget(change),
-      before: {
-        bonusAmountUsd: dollars(current.amountMinor),
-        bonusScheme: current.scheme,
-      },
-      after: {
-        bonusAmountUsd: dollars(change.amountMinor),
-        bonusScheme: scheme,
-      },
-    });
-  } else {
-    const vacancyId = change.vacancyId!;
-    const override = change.mode !== 'INHERIT';
-    await setVacancyBonus(tx, vacancyId, {
-      bonusOverride: override,
-      bonusAmountMinor: change.amountMinor,
-    });
-    await appendEvent(tx, ctx, {
-      type: 'vacancy.bonus_changed',
-      subjectType: 'vacancy',
-      subjectId: vacancyId,
-      verticalId: change.verticalId,
-      vacancyId,
-      sensitivity: 'BONUS',
-      payload: {
-        changeId: change.id,
-        from: {
-          override: current.override,
-          amountMinor: money(current.amountMinor),
-        },
-        to: { override, amountMinor: money(change.amountMinor) },
-      },
-      pii: { reason },
-    });
-    await writeAudit(tx, ctx, {
-      action: 'bonus.change_approved',
-      ...auditTarget(change),
-      before: {
-        bonusOverride: current.override,
-        bonusAmountUsd: dollars(current.amountMinor),
-      },
-      after: {
-        bonusOverride: override,
-        bonusAmountUsd: dollars(change.amountMinor),
-      },
-    });
-    await emitVacancyChange(
-      tx,
-      ctx,
-      vacancyId,
-      { verticalId: change.verticalId },
-      'updated',
-    );
-  }
   await recordRequestEvent(tx, ctx, row, { type: 'bonus.change_approved' }, [
     row.requestedBy,
   ]);

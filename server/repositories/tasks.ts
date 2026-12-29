@@ -13,7 +13,6 @@ import type { ApplicationTaskScopes } from '../authz/task-scope';
 import type { DbExecutor } from '../db';
 import { SCREENING_DATA_EVENT_TYPES } from '../events';
 import { groupTakenSql } from './application-routing';
-import { staleBonusRequest } from './bonus';
 import { openPolygraphStatusList } from './polygraph';
 import { hasEligibleSourcerSql } from './sourcer-eligibility';
 import {
@@ -581,7 +580,7 @@ function bonusRequestArm(scope: SQL): SQL {
     from ${bonusChange}
     left join ${position} on ${position.id} = ${bonusChange.positionId}
     left join ${vacancy} on ${vacancy.id} = ${bonusChange.vacancyId}
-    where ${scope} and ${bonusChange.status} = 'PENDING' and not coalesce(${staleBonusRequest}, false)
+    where ${scope} and ${bonusChange.status} = 'PENDING'
     order by ${bonusChange.requestedAt}, ${bonusChange.id}
     limit ${TASK_ARM_LIMIT})`;
 }

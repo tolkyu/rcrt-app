@@ -11,21 +11,18 @@ import {
   type ParsedBonusChange,
 } from '../../lib/schemas/bonus';
 import { POSITION_LIST_LIMIT } from '../../lib/schemas/position';
-import { writeAudit } from '../audit';
 import { assertCan, hasAnyGrant, requirePermission } from '../authz/can';
 import { findVisibleOrThrow, positionScope, scopeWhere } from '../authz/scopes';
 import type { AuthContext } from '../authz/context';
 import type { RequestContext } from '../context/request-context';
 import { changeRefusal } from '../domain/bonus/changes';
 import type { BonusSnapshot } from '../domain/bonus/types';
-import { appendEvent } from '../events';
 import { requestBonusChange } from './bonus-requests';
 import {
   findBonusChange,
   insertBonusChange,
   listBonusPositions,
   lockBonusPosition,
-  setPositionBonus,
   supersedePendingChange,
 } from '../repositories/bonus';
 import { requestHash } from '../security/idempotency';
@@ -35,7 +32,6 @@ import {
   assertStepUpNotNeeded,
   bonusRefusal,
   claimChange,
-  dollars,
   money,
   proposesBonus,
   requireBonusAccess,
@@ -43,6 +39,7 @@ import {
   toPending,
   type ChangeAttempt,
 } from './shared/bonus-change';
+import { applyPositionTerms } from './shared/bonus-apply';
 import { changeVacancyBonus } from './vacancy-bonus';
 
 export async function listPositionBonuses(
@@ -187,42 +184,19 @@ async function changePositionBonus(
       ctx.auth.userId,
       now,
     );
-    await setPositionBonus(
-      tx,
+    await applyPositionTerms(tx, ctx, {
       positionId,
-      { bonusAmountMinor: amountMinor, bonusScheme: scheme },
-      now,
-    );
-    await appendEvent(tx, ctx, {
-      type: 'position.bonus_changed',
-      subjectType: 'position',
-      subjectId: positionId,
       verticalId: current.verticalId,
-      sensitivity: 'BONUS',
-      payload: {
-        changeId,
-        from: {
-          amountMinor: money(current.amountMinor),
-          scheme: current.scheme,
-        },
-        to: { amountMinor: money(amountMinor), scheme },
-        ...(supersededChangeId && { supersededChangeId }),
+      changeId,
+      from: { amountMinor: current.amountMinor, scheme: current.scheme },
+      to: { amountMinor, scheme },
+      reason: body.reason,
+      audit: {
+        action: 'position.bonus_changed',
+        after: { reason: body.reason },
       },
-      pii: { reason: body.reason },
-    });
-    await writeAudit(tx, ctx, {
-      action: 'position.bonus_changed',
-      entityType: 'position',
-      entityId: positionId,
-      before: {
-        bonusAmountUsd: dollars(current.amountMinor),
-        bonusScheme: current.scheme,
-      },
-      after: {
-        bonusAmountUsd: dollars(amountMinor),
-        bonusScheme: scheme,
-        reason: body.reason,
-      },
+      supersededChangeId,
+      now,
     });
     return toChange(row);
   });

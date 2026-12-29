@@ -4,7 +4,6 @@ import type {
   ParsedBonusChange,
   VacancyBonus,
 } from '../../lib/schemas/bonus';
-import { writeAudit } from '../audit';
 import { hasAnyGrant, requirePermission } from '../authz/can';
 import { vacancyBonusWhere } from '../authz/vacancy-scope';
 import type { RequestContext } from '../context/request-context';
@@ -14,7 +13,6 @@ import {
   nextVacancyChangeOn,
 } from '../domain/bonus/changes';
 import { resolveVacancyBonus } from '../domain/bonus/terms';
-import { appendEvent, emitVacancyChange } from '../events';
 import { NotFoundError } from '../http/errors';
 import { uuidOf } from '../http/params';
 import {
@@ -25,7 +23,6 @@ import {
   findVacancyBonusRow,
   insertBonusChange,
   lockVacancyBonusRow,
-  setVacancyBonus,
   supersedePendingChange,
 } from '../repositories/bonus';
 import {
@@ -33,13 +30,13 @@ import {
   assertStepUpNotNeeded,
   bonusRefusal,
   claimChange,
-  dollars,
   money,
   proposesBonus,
   toChange,
   toPending,
   type ChangeAttempt,
 } from './shared/bonus-change';
+import { applyVacancyTerms } from './shared/bonus-apply';
 
 export async function getVacancyBonus(
   ctx: RequestContext,
@@ -55,11 +52,10 @@ export async function getVacancyBonus(
   );
   if (!row || row.deletedAt) throw new NotFoundError();
   const proposes = proposesBonus(ctx.auth, row.verticalId);
-  const open = row.status === 'OPEN' || row.status === 'ON_HOLD';
   const [position, latest, pending] = await Promise.all([
     findPositionTerms(ctx.db, row.positionId),
     proposes ? findLatestVacancyChange(ctx.db, id) : null,
-    proposes && open ? findPendingChange(ctx.db, { vacancyId: id }) : null,
+    proposes ? findPendingChange(ctx.db, { vacancyId: id }) : null,
   ]);
   const terms = resolveVacancyBonus(position, row);
   const base = {
@@ -182,49 +178,19 @@ export async function changeVacancyBonus(
       ctx.auth.userId,
       now,
     );
-    await setVacancyBonus(tx, vacancyId, {
-      bonusOverride: override,
-      bonusAmountMinor: amountMinor,
-    });
-    await appendEvent(tx, ctx, {
-      type: 'vacancy.bonus_changed',
-      subjectType: 'vacancy',
-      subjectId: vacancyId,
+    await applyVacancyTerms(tx, ctx, {
+      vacancyId,
       verticalId: current.verticalId,
-      vacancyId,
-      sensitivity: 'BONUS',
-      payload: {
-        changeId,
-        from: {
-          override: current.override,
-          amountMinor: money(current.amountMinor),
-        },
-        to: { override, amountMinor: money(amountMinor) },
-        ...(supersededChangeId && { supersededChangeId }),
+      changeId,
+      from: { override: current.override, amountMinor: current.amountMinor },
+      to: { override, amountMinor },
+      eventReason: body.reason,
+      audit: {
+        action: 'vacancy.bonus_changed',
+        after: { reason: body.reason },
       },
-      pii: { reason: body.reason },
+      supersededChangeId,
     });
-    await writeAudit(tx, ctx, {
-      action: 'vacancy.bonus_changed',
-      entityType: 'vacancy',
-      entityId: vacancyId,
-      before: {
-        bonusOverride: current.override,
-        bonusAmountUsd: dollars(current.amountMinor),
-      },
-      after: {
-        bonusOverride: override,
-        bonusAmountUsd: dollars(amountMinor),
-        reason: body.reason,
-      },
-    });
-    await emitVacancyChange(
-      tx,
-      ctx,
-      vacancyId,
-      { verticalId: current.verticalId },
-      'updated',
-    );
     return toChange(row);
   });
 }

@@ -56,6 +56,7 @@ import {
   touchCandidateActivity,
 } from '../repositories/application';
 import { claimIdempotencyKey } from '../repositories/idempotency';
+import { supersedePendingChange } from '../repositories/bonus';
 import { updateVacancy } from '../repositories/vacancy';
 import {
   findMaxStageRank,
@@ -524,6 +525,7 @@ export async function deleteVacancy(
       now,
     );
     if (!applied) throw new ConflictError('STALE_STATE');
+    await supersedePendingChange(tx, { vacancyId: id }, auth.userId, now);
     await appendEvent(tx, writeContext, {
       type: 'vacancy.deleted',
       subjectType: 'vacancy',

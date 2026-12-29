@@ -184,6 +184,15 @@ export async function setVacancyBonus(
   await db.update(vacancy).set(terms).where(eq(vacancy.id, vacancyId));
 }
 
+export const isDirectChange = (row: {
+  readonly requestedBy: string;
+  readonly decidedBy: string | null;
+  readonly requestedAt: Date;
+  readonly decidedAt: Date | null;
+}): boolean =>
+  row.requestedBy === row.decidedBy &&
+  row.requestedAt.getTime() === row.decidedAt?.getTime();
+
 export async function findLatestVacancyChange(
   db: DbExecutor,
   vacancyId: string,
@@ -194,6 +203,7 @@ export async function findLatestVacancyChange(
       correctsId: bonusChange.correctsId,
       requestedBy: bonusChange.requestedBy,
       decidedBy: bonusChange.decidedBy,
+      requestedAt: bonusChange.requestedAt,
       decidedAt: bonusChange.decidedAt,
     })
     .from(bonusChange)
@@ -212,7 +222,7 @@ export async function findLatestVacancyChange(
   while (root.correctsId) root = byId.get(root.correctsId)!;
   return {
     id: latest.id,
-    direct: latest.requestedBy === latest.decidedBy,
+    direct: isDirectChange(latest),
     anchorAt: root.decidedAt!,
   };
 }
@@ -295,12 +305,6 @@ export async function decideBonusChange(
   return row!;
 }
 
-export const staleBonusRequest = and(
-  eq(bonusChange.status, 'PENDING'),
-  isNotNull(bonusChange.vacancyId),
-  sql`(${vacancy.deletedAt} is not null or ${vacancy.status} not in ('OPEN', 'ON_HOLD'))`,
-)!;
-
 export async function listBonusChanges(
   db: DbExecutor,
   scope: SQL,
@@ -308,21 +312,9 @@ export async function listBonusChanges(
   cursor: TimeUuidCursor | null,
   requestsOnly = false,
 ) {
-  const stale = staleBonusRequest;
-  const byStatus =
-    status === undefined
-      ? undefined
-      : status === 'PENDING'
-        ? sql`${bonusChange.status} = 'PENDING' and not (${stale})`
-        : status === 'SUPERSEDED'
-          ? or(eq(bonusChange.status, 'SUPERSEDED'), stale)
-          : eq(bonusChange.status, status);
   return db
     .select({
       ...getTableColumns(bonusChange),
-      status: sql<
-        (typeof BONUS_CHANGE_STATUSES)[number]
-      >`case when ${stale} then 'SUPERSEDED' else ${bonusChange.status} end`,
       targetName: sql<string>`coalesce(${position.name}, ${vacancy.title})`,
       requestedByName: appUser.fullName,
     })
@@ -333,9 +325,9 @@ export async function listBonusChanges(
     .where(
       and(
         scope,
-        byStatus,
+        status && eq(bonusChange.status, status),
         requestsOnly
-          ? sql`not (${bonusChange.status} = 'APPROVED' and ${bonusChange.requestedBy} = ${bonusChange.decidedBy})`
+          ? sql`not (${bonusChange.status} = 'APPROVED' and ${bonusChange.requestedBy} = ${bonusChange.decidedBy} and ${bonusChange.requestedAt} = ${bonusChange.decidedAt})`
           : undefined,
         cursor
           ? or(
@@ -348,7 +340,7 @@ export async function listBonusChanges(
           : undefined,
       ),
     )
-    .orderBy(desc(bonusChange.requestedAt), bonusChange.id)
+    .orderBy(sql`${bonusChange.requestedAt} desc nulls last`, bonusChange.id)
     .limit(BONUS_CHANGE_PAGE + 1);
 }
 

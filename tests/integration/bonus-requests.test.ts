@@ -15,7 +15,14 @@ import {
   listBonusChangeRequests,
   withdrawBonusChange,
 } from '../../server/services/bonus-requests';
+import { fillIfFull } from '../../server/services/shared/vacancy-fill';
 import { getVacancyBonus } from '../../server/services/vacancy-bonus';
+import {
+  deleteVacancy,
+  previewVacancyDelete,
+} from '../../server/services/vacancy-delete';
+import { listVacancyHistoryPage } from '../../server/services/vacancy-history';
+import { changeVacancyStatus } from '../../server/services/vacancy-status';
 import { allowAnyDecisionTime } from '../support/bonus-decided-at';
 import {
   createVacancyWorld,
@@ -33,7 +40,10 @@ const NOW = new Date('2026-12-29T10:00:00Z');
 const AMOUNT = '100000';
 
 beforeAll(async () => {
-  database = await createTemporaryDatabase();
+  database = await createTemporaryDatabase(async (admin) => {
+    await admin`create schema auth`;
+    await admin`create table auth.sessions (id uuid primary key, user_id uuid not null, not_after timestamptz, created_at timestamptz not null default now())`;
+  });
   await allowAnyDecisionTime(database.admin);
   client = postgres(database.source.DATABASE_URL, { max: 4, prepare: false });
   db = drizzle(client, { schema });
@@ -64,7 +74,11 @@ type Kind = 'POSITION' | 'VACANCY';
 
 function context(
   name: Name = 'head',
-  { aal = 'aal2', roles }: { aal?: Aal; roles?: Roles } = {},
+  {
+    aal = 'aal2',
+    roles,
+    now = NOW,
+  }: { aal?: Aal; roles?: Roles; now?: Date } = {},
 ): RequestContext {
   return {
     identity: { authUserId: randomUUID(), sessionId: randomUUID(), aal },
@@ -75,7 +89,7 @@ function context(
       timezone: 'Europe/Kyiv',
     }),
     db,
-    clock: fixedClock(NOW),
+    clock: fixedClock(now),
     requestId: randomUUID(),
     ip: null,
     userAgent: null,
@@ -417,18 +431,6 @@ describe('the Admin decides [BONUS-17, BONUS-18]', () => {
     ).rejects.toMatchObject({ code: 'BONUS_CHANGE_TOO_SOON' });
   });
 
-  it('cannot approve on a closed vacancy, only decline', async () => {
-    const made = await file(input('VACANCY'));
-    await database.admin`update app.vacancy set status = 'FILLED',
-      closed_at = ${NOW.toISOString()} where id = ${vacancyId}`;
-    await expect(
-      approveBonusChange(admin(), made.id, {}),
-    ).rejects.toMatchObject({ code: 'VACANCY_NOT_OPEN' });
-    expect(
-      await declineBonusChange(admin(), made.id, { reason: 'Закрита' }),
-    ).toMatchObject({ status: 'DECLINED' });
-  });
-
   it('keeps a deactivated author’s request decidable', async () => {
     const made = await file(input('VACANCY'));
     await database.admin`update app.app_user set is_active = false,
@@ -634,26 +636,19 @@ describe('the queue and pendingChange [BONUS-17, D302]', () => {
     });
   });
 
-  it('reports a request on a closed vacancy as superseded', async () => {
-    const made = await file(input('VACANCY'));
-    await database.admin`update app.vacancy set status = 'FILLED',
-      closed_at = ${NOW.toISOString()} where id = ${vacancyId}`;
-    expect((await list(admin(), { status: 'PENDING' })).items).toEqual([]);
-    expect(
-      (await list(admin(), { status: 'SUPERSEDED' })).items.find(
-        ({ id }) => id === made.id,
-      ),
-    ).toMatchObject({ status: 'SUPERSEDED' });
-  });
-
-  it('pages newest first without gaps or repeats', async () => {
+  it('pages newest first in a fixed order, ties by id', async () => {
     await database.admin`insert into app.bonus_change (vertical_id, position_id,
       mode, base_override, reason, status, requested_by, requested_at,
       decided_by, decided_at)
       select ${world.verticals.v1}, ${world.positions.p1}, 'REMOVE', false,
-        'Сторінка', 'WITHDRAWN', ${world.users.head}, ${NOW.toISOString()},
+        'Сторінка', 'WITHDRAWN', ${world.users.head},
+        ${NOW.toISOString()}::timestamptz - make_interval(mins => n % 7),
         ${world.users.head}, ${NOW.toISOString()}
-      from generate_series(1, 55)`;
+      from generate_series(1, 60) n`;
+    const expected = (
+      await database.admin`select id from app.bonus_change
+        where status = 'WITHDRAWN' order by requested_at desc, id`
+    ).map(({ id }) => id);
     const first = await list(admin(), { status: 'WITHDRAWN' });
     expect(first.items).toHaveLength(50);
     const ids = first.items.map(({ id }) => id);
@@ -663,10 +658,34 @@ describe('the queue and pendingChange [BONUS-17, D302]', () => {
       ids.push(...page.items.map(({ id }) => id));
       cursor = page.nextCursor;
     }
-    expect(new Set(ids).size).toBe(ids.length);
-    const [count] = await database.admin`select count(*)::int as total
-      from app.bonus_change where status = 'WITHDRAWN'`;
-    expect(ids).toHaveLength(count!.total);
+    expect(ids).toEqual(expected);
+  });
+
+  it('keeps a cursor of another vertical inside the own one', async () => {
+    const foreign = `2030-01-01T00:00:00.000Z_${randomUUID()}`;
+    const mine = await file(input('VACANCY'));
+    const page = await list(otherHead(), { cursor: foreign });
+    expect(page.items.map(({ id }) => id)).not.toContain(mine.id);
+    expect(
+      page.items.every((item) => item.verticalId === world.verticals.v2),
+    ).toBe(true);
+  });
+
+  it.each(['x', '2030-01-01T00:00:00.000Z_1', '2030-99-01T00:00:00.000Z_'])(
+    'refuses the malformed cursor %s',
+    async (cursor) => {
+      await expect(list(admin(), { cursor })).rejects.toThrow();
+    },
+  );
+
+  it('leaves the direct changes out on demand', async () => {
+    const direct = await file(input('VACANCY'), admin());
+    const ids = async (query: object) =>
+      (await list(admin(), query)).items.map(({ id }) => id);
+    expect(await ids({ status: 'APPROVED' })).toContain(direct.id);
+    expect(
+      await ids({ status: 'APPROVED', requestsOnly: 'true' }),
+    ).not.toContain(direct.id);
   });
 
   it.each([
@@ -696,5 +715,268 @@ describe('the queue and pendingChange [BONUS-17, D302]', () => {
     expect(
       await getVacancyBonus(context('recA'), vacancyId),
     ).not.toHaveProperty('pendingChange');
+  });
+});
+
+describe('closing a vacancy closes its open request [BONUS-17]', () => {
+  const version = async () => {
+    const [found] = await database.admin`
+      select version from app.vacancy where id = ${vacancyId}`;
+    return found!.version as number;
+  };
+  const status = async (action: 'HOLD' | 'CANCEL' | 'RESUME') =>
+    changeVacancyStatus(admin(), vacancyId, {
+      action,
+      expectedVersion: await version(),
+      ...(action === 'CANCEL' && { reason: 'Закрили' }),
+    } as never);
+
+  const signedInHead = async (): Promise<RequestContext> => {
+    const authUserId = randomUUID();
+    const sessionId = randomUUID();
+    await database.admin`update app.app_user set auth_user_id = ${authUserId}
+      where id = ${world.users.head}`;
+    await database.admin`insert into auth.sessions (id, user_id)
+      values (${sessionId}, ${authUserId})`;
+    await database.admin`insert into app.user_session
+      (session_id, user_id, method, started_at, last_seen_at)
+      values (${sessionId}, ${world.users.head}, 'MAGIC_LINK',
+        ${NOW.toISOString()}, ${NOW.toISOString()})`;
+    await database.admin`insert into app.user_role (user_id, role, vertical_id)
+      values (${world.users.head}, 'HEAD_RECRUITER', ${world.verticals.v1})
+      on conflict do nothing`;
+    await database.admin`update app.app_user set activated_at = ${NOW.toISOString()}
+      where id = ${world.users.head}`;
+    return {
+      ...context(),
+      identity: { authUserId, sessionId, aal: 'aal1' },
+    };
+  };
+
+  const expectClosed = async (
+    changeId: string,
+    actor: string = world.users.admin,
+  ) => {
+    expect(await row(changeId)).toMatchObject({
+      status: 'SUPERSEDED',
+      decided_by: actor,
+    });
+    await expect(
+      approveBonusChange(admin(), changeId, {}),
+    ).rejects.toMatchObject({ status: 409, code: 'BONUS_REQUEST_DECIDED' });
+  };
+
+  it('closes it on cancel', async () => {
+    const made = await file(input('VACANCY'));
+    await status('CANCEL');
+    await expectClosed(made.id);
+  });
+
+  it('closes it when the vacancy fills and not on reopen', async () => {
+    const made = await file(input('VACANCY'));
+    await database.admin`insert into app.vacancy_stage_count
+      (vacancy_id, stage, count) values (${vacancyId}, 'PROBATION', 1)`;
+    await db.transaction((tx) => fillIfFull(tx, admin(), vacancyId));
+    await expectClosed(made.id);
+    await changeVacancyStatus(admin(), vacancyId, {
+      action: 'REOPEN',
+      headcount: 2,
+      expectedVersion: await version(),
+    });
+    await expectClosed(made.id);
+    expect((await file(input('VACANCY'))).status).toBe('PENDING');
+  });
+
+  it('closes it on delete', async () => {
+    const made = await file(input('VACANCY'));
+    const head = await signedInHead();
+    const preview = await previewVacancyDelete(head, vacancyId);
+    await deleteVacancy(
+      head,
+      vacancyId,
+      {
+        expectedVersion: preview.vacancyVersion,
+        baseline: preview.baseline,
+        applications: [],
+        readOnlyApplications: [],
+      },
+      randomUUID(),
+    );
+    await expectClosed(made.id, world.users.head);
+  });
+
+  it('keeps it through a hold', async () => {
+    const made = await file(input('VACANCY'));
+    await status('HOLD');
+    expect(await row(made.id)).toMatchObject({ status: 'PENDING' });
+    await status('RESUME');
+    expect(await approveBonusChange(admin(), made.id, {})).toMatchObject({
+      status: 'APPROVED',
+    });
+  });
+});
+
+describe('review guards [BONUS-17, D302]', () => {
+  const later = new Date('2026-12-29T11:00:00Z');
+
+  it('refuses a scheme for a position that has one', async () => {
+    const made = await file(input('POSITION'));
+    await expect(
+      approveBonusChange(admin(), made.id, { scheme: 'FULL' }),
+    ).rejects.toMatchObject({ status: 400, code: 'SCHEME_NOT_ALLOWED' });
+    expect(await row(made.id)).toMatchObject({ status: 'PENDING' });
+  });
+
+  it('gives no correction window to an author who approves the own request', async () => {
+    const made = await file(input('VACANCY'));
+    await approveBonusChange(
+      context('head', {
+        roles: [{ role: 'ADMIN', verticalId: null }],
+        now: later,
+      }),
+      made.id,
+      {},
+    );
+    expect(await getVacancyBonus(admin(), vacancyId)).toMatchObject({
+      editing: { correction: false },
+    });
+    await expect(
+      file(
+        input('VACANCY', '170000', {
+          expected: { override: true, amountMinor: '150000', scheme: null },
+        }),
+        admin(),
+      ),
+    ).rejects.toMatchObject({ code: 'BONUS_CHANGE_TOO_SOON' });
+  });
+
+  it('shows the request and its reason to deciders and requesters only', async () => {
+    const made = await file(input('VACANCY'));
+    await approveBonusChange(admin(), made.id, {});
+    const history = async (ctx: RequestContext) =>
+      (await listVacancyHistoryPage(ctx, vacancyId, {})).items.filter((item) =>
+        item.type.includes('bonus'),
+      );
+    for (const ctx of [context(), admin()]) {
+      const items = await history(ctx);
+      expect(items.map((item) => item.type).sort()).toEqual([
+        'bonus.change_approved',
+        'bonus.change_requested',
+        'vacancy.bonus_changed',
+      ]);
+      expect(
+        items.find((item) => item.type === 'bonus.change_requested'),
+      ).toMatchObject({
+        data: { amountMinor: '150000', reason: 'Термінова вакансія' },
+      });
+    }
+    const seen = await history(context('recA'));
+    expect(seen.map((item) => item.type)).toEqual(['vacancy.bonus_changed']);
+    expect(JSON.stringify(seen)).not.toContain('Термінова вакансія');
+    for (const outsider of [context('tlA'), context('hr')])
+      expect(await history(outsider).catch(() => [])).toEqual([]);
+    const [audit] = await database.admin`select after from app.audit_log
+      where action = 'bonus.change_approved' and entity_id = ${vacancyId}`;
+    expect(audit!.after).toMatchObject({
+      changeId: made.id,
+      reason: 'Термінова вакансія',
+    });
+  });
+
+  it('signals the vacancy on request, decline and withdraw', async () => {
+    const signals = async () => {
+      const [found] = await database.admin`select count(*)::int as total
+        from app.change_feed where entity_id = ${vacancyId}`;
+      return found!.total as number;
+    };
+    const first = await file(input('VACANCY'));
+    expect(await signals()).toBe(1);
+    await declineBonusChange(admin(), first.id, { reason: 'Ні' });
+    expect(await signals()).toBe(2);
+    const second = await file(input('VACANCY'));
+    await withdrawBonusChange(context(), second.id);
+    expect(await signals()).toBe(4);
+  });
+
+  it('cuts off an author who now leads another vertical', async () => {
+    const key = randomUUID();
+    const made = await file(input('VACANCY'), context(), key);
+    const moved = () =>
+      context('head', {
+        roles: [{ role: 'HEAD_RECRUITER', verticalId: world.verticals.v2 }],
+      });
+    await expect(withdrawBonusChange(moved(), made.id)).rejects.toMatchObject({
+      status: 404,
+    });
+    expect(
+      (await listBonusChangeRequests(moved(), {})).items.map(({ id }) => id),
+    ).not.toContain(made.id);
+    await expect(file(input('VACANCY'), moved(), key)).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+
+  it.each([
+    ['no role', [], 404],
+    ['only the Recruiter role', ['RECRUITER'], 403],
+  ] as const)(
+    'refuses the replay of a position request with %s',
+    async (_name, kept, expected) => {
+      const key = randomUUID();
+      await file(input('POSITION'), context(), key);
+      const roles = kept.map((role) => ({
+        role,
+        verticalId: world.verticals.v1,
+      }));
+      await expect(
+        file(input('POSITION'), context('head', { roles }), key),
+      ).rejects.toMatchObject({ status: expected });
+    },
+  );
+
+  it.each(KINDS)(
+    'leaves no open request behind a racing direct %s change',
+    async (kind) => {
+      const [request, direct] = await Promise.allSettled([
+        file(input(kind)),
+        file(input(kind, '170000'), admin()),
+      ]);
+      expect(direct.status).toBe('fulfilled');
+      if (request.status === 'fulfilled')
+        expect(await row(request.value.id)).toMatchObject({
+          status: 'SUPERSEDED',
+        });
+      else expect(request.reason).toMatchObject({ code: 'STALE_STATE' });
+    },
+  );
+
+  it('does not widen a Head by a Recruiter role in another vertical', async () => {
+    const mixed = () =>
+      context('head', {
+        roles: [
+          { role: 'HEAD_RECRUITER', verticalId: world.verticals.v1 },
+          { role: 'RECRUITER', verticalId: world.verticals.v2 },
+        ],
+      });
+    await expect(
+      file(
+        input('POSITION', '150000', {
+          target: { type: 'POSITION', id: world.positions.p2 },
+        }),
+        mixed(),
+      ),
+    ).rejects.toMatchObject({ status: 404 });
+    const other = await file(
+      input('POSITION', '150000', {
+        target: { type: 'POSITION', id: world.positions.p2 },
+      }),
+      otherHead(),
+    );
+    expect(
+      (await listBonusChangeRequests(mixed(), {})).items.map(({ id }) => id),
+    ).not.toContain(other.id);
+    await expect(withdrawBonusChange(mixed(), other.id)).rejects.toMatchObject({
+      status: 404,
+    });
   });
 });
