@@ -1,6 +1,5 @@
-import type { BONUS_PART_STATES } from '../../lib/bonus-options';
+import type { PartState } from '../domain/bonus/types';
 
-export type BonusPartState = (typeof BONUS_PART_STATES)[number];
 export type UserId = string & { readonly __brand: 'UserId' };
 export type VerticalId = string & { readonly __brand: 'VerticalId' };
 
@@ -116,7 +115,7 @@ export interface BonusPartRef {
   readonly type: 'bonus_part';
   readonly id: string;
   readonly verticalId: VerticalId;
-  readonly state: BonusPartState;
+  readonly state: PartState;
   readonly ownerId: UserId;
   readonly recipientId: UserId | null;
 }

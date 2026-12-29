@@ -469,7 +469,7 @@ export interface BonusPartRef {
   readonly type: 'bonus_part';
   readonly id: string;
   readonly verticalId: VerticalId;
-  readonly state: BonusPartState;
+  readonly state: PartState;
   readonly ownerId: UserId;
   readonly recipientId: UserId | null;
 }
