@@ -30,11 +30,13 @@ const NON_ADMIN_ROLES: readonly {
   verticalSwitcher: boolean;
   vacancies: boolean;
   home?: true;
+  settings?: true;
 }[] = [
   {
     email: 'head.recruiter.gambling@demo',
     verticalSwitcher: false,
     vacancies: true,
+    settings: true,
   },
   {
     email: 'recruiter1.gambling@demo',
@@ -100,6 +102,7 @@ for (const role of NON_ADMIN_ROLES) {
             t.nav.candidates,
             t.nav.calendar,
             t.nav.profile,
+            ...(role.settings ? [t.nav.settings] : []),
           ]
         : [t.nav.profile];
       if (isMobile) {
@@ -126,7 +129,9 @@ for (const role of NON_ADMIN_ROLES) {
           }),
         ).toHaveCount(role.verticalSwitcher ? 1 : 0);
       }
-      for (const path of SETTINGS_PATHS) {
+      for (const path of SETTINGS_PATHS.filter(
+        (entry) => !role.settings || entry !== '/settings',
+      )) {
         const response = await page.goto(path);
         expect(response?.status(), path).toBe(404);
         await expect(notFound(page), path).toBeVisible();

@@ -7,15 +7,9 @@ import {
   safeNetworkError,
 } from '../support/safe-network-error';
 
-/** Phone projects end in `mobile` (`e2e-mobile`, `e2e-admin-mobile`); the file name's viewport token follows it. */
 export const viewportOf = (testInfo: TestInfo) =>
   testInfo.project.name.endsWith('mobile') ? 'mobile' : 'desktop';
 
-/**
- * Prefetched queries stay fresh for 30 s by the browser clock, and the fixed clock is earlier than the server's real
- * time once the suite runs after it, so the mocked API would never be asked and the live rows would be shown. Marking
- * the hydrated queries invalidated makes the browser refetch them on mount whatever day the suite runs.
- */
 export async function installFixedClock(
   page: Page,
   masks: readonly (readonly [real: string, fixed: string])[] = [],
@@ -35,7 +29,6 @@ export async function installFixedClock(
       }
       try {
         const response = await route.fetch().catch((error: unknown) => {
-          // A kept-alive socket the server closes as it is reused resets once; a GET is safe to send again, a second reset is real.
           if (request.method() !== 'GET' || !/ECONNRESET/.test(String(error)))
             throw error;
           return route.fetch();
@@ -48,13 +41,11 @@ export async function installFixedClock(
         );
         await route.fulfill({ response, body });
       } catch (error) {
-        // A reload, a navigation or the end of the test that supersedes the request cancels it mid-flight.
         if (!isRouteTeardownError(error))
           throw safeNetworkError('fixed-clock document/RSC', error);
       }
     },
   );
-  /** A row a spec inserts gets the next identity number, which differs per database; the capture shows a fixed one. */
   if (!masks.length && !wallClock) return;
   const rewrite = async (route: Route) => {
     if (route.request().method() !== 'GET') {
@@ -137,7 +128,6 @@ export async function expectCvSettled(page: Page) {
   ).toHaveCount(0);
 }
 
-/** Runs `step` once per theme with the server-rendered theme cookie set (SHOT-01..03). */
 export async function forEachTheme(
   page: Page,
   step: (theme: 'light' | 'dark') => Promise<void>,
@@ -150,7 +140,6 @@ export async function forEachTheme(
   }
 }
 
-/** Captures taken while a state-change colour transition is still running differ from run to run (SHOT-DET-01). */
 export async function settleRendering(page: Page) {
   await page.evaluate(async () => {
     await document.fonts.ready;
@@ -170,16 +159,11 @@ export async function settleRendering(page: Page) {
   });
 }
 
-/**
- * A page-tall viewport places fixed bars at the image edge instead of halfway through a full-page capture.
- * `deviceViewport` keeps the real screen for states where a fixed layer must be shown against pinned sticky bars (toasts).
- * `keepFocus` leaves the pointer and focus where the test put them, for a tooltip that exists only while its trigger is hovered or focused.
- */
 export async function captureScreen(
   page: Page,
   testInfo: TestInfo,
   file: string,
-  phase: 'phase-1' | 'phase-2' | 'phase-3' = 'phase-1',
+  phase: 'phase-1' | 'phase-2' | 'phase-3' | 'phase-4' = 'phase-1',
   {
     deviceViewport = false,
     keepFocus = false,
@@ -189,7 +173,6 @@ export async function captureScreen(
   if (assertionsOnly && process.env.CI)
     throw new Error('Assertion-only screenshots are restricted to local QA');
   if (!keepFocus) await page.mouse.move(0, 0);
-  // The ring left by the last click or Escape is not part of the screen (UX-G-11); text fields keep focus, blurring them would validate.
   const blurred = keepFocus
     ? null
     : await page.evaluateHandle(() => {

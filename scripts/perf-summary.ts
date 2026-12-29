@@ -12,6 +12,7 @@ const pages = [
   '/(app)/settings/verticals/page',
   '/(app)/settings/priorities/page',
   '/(app)/settings/audit/page',
+  '/(app)/settings/bonuses/page',
   '/(app)/vacancies/page',
   '/(app)/vacancies/new/page',
   '/(app)/vacancies/request/page',
