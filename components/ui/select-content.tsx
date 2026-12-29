@@ -48,12 +48,9 @@ function OptionItem({ option }: { option: SelectOption }) {
 }
 
 interface SelectContentProps extends Omit<SelectFieldProps, 'name'> {
-  /** The press or key that asked for the chunk opens the list at once. */
   open: boolean;
   openedBy: SelectOpenedBy;
-  /** The static trigger had keyboard focus when it was replaced. */
   refocus: boolean;
-  /** Set by the static trigger when it held focus as it was removed. */
   focusHeld: RefObject<boolean>;
 }
 
@@ -75,16 +72,24 @@ export default function SelectContent({
   const t = useTranslations('common');
   const [instant, setInstant] = useState(open && openedBy === 'keyboard');
   const via = useRef<SelectOpenedBy>(openedBy);
+  const [shown, setShown] = useState(open);
+  const [requested, setRequested] = useState(open);
+  if (open !== requested) {
+    setRequested(open);
+    setShown(open);
+    setInstant(open && openedBy === 'keyboard');
+  }
   const selected = findOption(options, value);
 
   const attach = useRestoreFocus(refocus, focusHeld);
 
   return (
     <SelectPrimitive.Root
-      defaultOpen={open}
+      open={shown}
       value={selected ? toInternalValue(selected.value) : ''}
       onValueChange={(next) => onValueChange(fromInternalValue(next))}
       onOpenChange={(next) => {
+        setShown(next);
         if (next) setInstant(via.current === 'keyboard');
       }}
       disabled={disabled}

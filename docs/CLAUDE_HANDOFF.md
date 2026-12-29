@@ -5,7 +5,7 @@
 ## Checkpoint - 2026-12-29 (phase 3 built)
 
 - Claude coordinates; Codex is on pause. Agents: Sonnet, effort medium. Only Claude edits this file.
-- Merged: PR 90 to 177. Part 3.7 is complete: closed stage guard (PR 175), clone suggestions (PR 176), Admin force move (PR 177).
+- Merged: PR 90 to 178. Part 3.7 is complete: closed stage guard (PR 175), clone suggestions (PR 176), Admin force move (PR 177).
 - Next: the owner reads the phase 3 report. Phase 4 starts only after the owner's «go».
 - Next free: decision D301, question Q-285, capture 492, migration 0051.
 - Demo clicks and deployment notes: closing entries of 3.6 and 3.7 in [PROGRESS](PROGRESS.md). Design: [ADR-030](adr/030-probation-phase-3-6.md), [ADR-031](adr/031-admin-force-move.md); stories: [phase-3-7](stories/phase-3-7.md).
@@ -40,16 +40,16 @@
 
 ## Other open items
 
-| #   | Item                                                                                                                                                    | Source                  |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| 1   | Vacancy history filters; `vacancy.cloned` outside the D137 allowlist                                                                                    | VAC-04-5 gaps           |
-| 2   | Hydration gating for table rows and other non-form targets                                                                                              | PERF-04                 |
-| 3   | Candidate card has a 185 kB limit (D193), other routes 180 kB: new card UI must load lazily                                                             | PERF-04                 |
-| 4   | Not checked on real Android and iOS devices                                                                                                             | PR 74 gap               |
-| 5   | CI cause of the select keyboard flake is not proven                                                                                                     | PR 77                   |
-| 6   | Confirm that candidate purge scrubs audit `after` free text (transfer/delete/merge reason)                                                              | security note, Phase 5  |
-| 7   | `SUPABASE_URL` in every Vercel env (CSP for files)                                                                                                      | release checklist       |
-| 8   | A removed attachment object stays in storage until the purge job                                                                                        | security note, Phase 5  |
-| 9   | The local Auth server sometimes answers 500 to a TOTP challenge; the app repeats it once (PR 109). The cause is unknown; CI now prints the server error | CI                      |
-| 10  | Phone candidate card LCP is 2.45-2.47 s of 2.5 s: the name appears only after the client read-access check; needs a design and a security review        | Phase 7                 |
-| 12  | `verifyMagicLink`, `exchangeCode`, `currentAccessToken` still collapse Auth errors                                                                      | `server/auth/client.ts` |
+| #   | Item                                                                                                                                                                                                  | Source                      |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| 1   | Vacancy history filters; `vacancy.cloned` outside the D137 allowlist                                                                                                                                  | VAC-04-5 gaps               |
+| 2   | Hydration gating for table rows and other non-form targets                                                                                                                                            | PERF-04                     |
+| 3   | Candidate card has a 185 kB limit (D193), other routes 180 kB: new card UI must load lazily                                                                                                           | PERF-04                     |
+| 4   | Not checked on real Android and iOS devices                                                                                                                                                           | PR 74 gap                   |
+| 5   | Enter pressed while a select replaces its static trigger was lost; fixed 2026-12-29. A second case, focus on a wrong option in the phone force move spec (`main` run 52410999318), was not reproduced | PR 77, `select-content.tsx` |
+| 6   | Confirm that candidate purge scrubs audit `after` free text (transfer/delete/merge reason)                                                                                                            | security note, Phase 5      |
+| 7   | `SUPABASE_URL` in every Vercel env (CSP for files)                                                                                                                                                    | release checklist           |
+| 8   | A removed attachment object stays in storage until the purge job                                                                                                                                      | security note, Phase 5      |
+| 9   | The local Auth server sometimes answers 500 to a TOTP challenge; the app repeats it once (PR 109). The cause is unknown; CI now prints the server error                                               | CI                          |
+| 10  | Phone candidate card LCP is 2.45-2.47 s of 2.5 s: the name appears only after the client read-access check; needs a design and a security review                                                      | Phase 7                     |
+| 12  | `verifyMagicLink`, `exchangeCode`, `currentAccessToken` still collapse Auth errors                                                                                                                    | `server/auth/client.ts`     |
