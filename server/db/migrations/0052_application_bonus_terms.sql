@@ -43,7 +43,7 @@ BEGIN
     moved := NEW.vacancy_id IS DISTINCT FROM OLD.vacancy_id;
   END IF;
   SELECT bonus_launched_at, bonus_launch_xid INTO setting
-  FROM app.app_setting WHERE id = 1 FOR SHARE;
+  FROM app.app_setting WHERE id = 1 FOR KEY SHARE;
   IF TG_OP = 'INSERT' AND setting.bonus_launched_at IS NULL AND NEW.bonus_fixed_at IS NULL THEN
     RETURN NEW;
   END IF;

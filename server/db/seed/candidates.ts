@@ -1134,7 +1134,7 @@ export async function insertSeedCandidates(
 }
 
 const SEED_LOCK = 742918607;
-const BONUS_LAUNCHED_AT = kyiv('2026-10-31T12:00:00');
+const BONUS_LAUNCHED_AT = new Date('2026-07-01T06:00:00.000Z');
 
 export async function seedDemoCandidates(
   source: Record<string, string | undefined>,
@@ -1150,8 +1150,8 @@ export async function seedDemoCandidates(
     await assertDisposableLocalData(client);
     await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(${SEED_LOCK})`);
-      await launchSeedBonuses(tx, BONUS_LAUNCHED_AT);
       const { need } = await insertSeedCandidates(tx, DEMO_CANDIDATES, 1);
+      await launchSeedBonuses(tx, BONUS_LAUNCHED_AT);
       await recountStageCounts(tx);
       await seedOpenAttempts(tx);
       await seedDemoComments(tx, {

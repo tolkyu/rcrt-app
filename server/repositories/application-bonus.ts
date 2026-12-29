@@ -7,7 +7,7 @@ export async function isBonusLaunched(db: DbExecutor): Promise<boolean> {
     .select({ launchedAt: appSetting.bonusLaunchedAt })
     .from(appSetting)
     .where(eq(appSetting.id, 1))
-    .for('share');
+    .for('key share');
   return Boolean(row?.launchedAt);
 }
 

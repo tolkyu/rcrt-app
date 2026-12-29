@@ -163,10 +163,12 @@ export async function moveApplicationRows(
     readonly vacancyId: string;
     readonly teamLeadId: string | null;
     readonly now: Date;
-    readonly bonus?: Pick<
-      typeof application.$inferInsert,
-      'bonusAmountMinor' | 'bonusScheme' | 'bonusFixedAt'
-    >;
+    readonly bonus: Required<
+      Pick<
+        typeof application.$inferInsert,
+        'bonusAmountMinor' | 'bonusScheme' | 'bonusFixedAt'
+      >
+    > | null;
   },
 ) {
   try {
