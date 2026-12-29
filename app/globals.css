@@ -577,7 +577,8 @@
   pointer-events: auto;
 }
 
-body:has([data-replaces-stage-toast]) [data-slot='toast'][data-tone='success'] {
+body:has([data-replaces-stage-toast])
+  [data-sonner-toast]:has([data-slot='toast'][data-tone='success']) {
   display: none;
 }
 

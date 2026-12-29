@@ -24,15 +24,15 @@ Menu: «Налаштування → Бонуси». For a Head Recruiter it is 
 
 ## Dialog (Admin)
 
-| Element            | Rule                                                                                               |
-| ------------------ | -------------------------------------------------------------------------------------------------- |
-| Title              | Position name; below it the stored value                                                           |
-| «Сума бонусу, USD» | Whole dollars 1 – 1 000 000; hint «Нова сума діятиме лише для кандидатів, доданих після зміни.»    |
-| «Схема виплати»    | Two radios; nothing selected while the position has no bonus, the stored scheme otherwise          |
-| «Причина зміни»    | Required, up to 500 characters                                                                     |
-| Buttons            | «Прибрати бонус» (only with a bonus) · «Скасувати» · «Зберегти суму» (disabled with «Змін немає.») |
-| Pending            | Only the pressed button reads «Зберігаємо…»; one request per press                                 |
-| Success            | Toast «Бонус збережено», dialog closes, focus returns to the row action                            |
+| Element            | Rule                                                                                                                         |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| Title              | Position name; below it the stored value                                                                                     |
+| «Сума бонусу, USD» | Whole dollars 1 – 1 000 000; hint «Нова сума діятиме лише для кандидатів, доданих після зміни.»                              |
+| «Схема виплати»    | Two radios; nothing selected while the position has no bonus, the stored scheme otherwise                                    |
+| «Причина зміни»    | Required, up to 500 characters                                                                                               |
+| Buttons            | «Прибрати бонус» (only with a bonus) · «Скасувати» · «Зберегти суму» (disabled with «Змін немає.»)                           |
+| Pending            | Only the pressed button reads «Зберігаємо…»; one request per press                                                           |
+| Success            | Toast «Бонус збережено», dialog closes, focus returns to the row action; a success toast is hidden while this dialog is open |
 
 | Failure                    | Shown                                                                    |
 | -------------------------- | ------------------------------------------------------------------------ |

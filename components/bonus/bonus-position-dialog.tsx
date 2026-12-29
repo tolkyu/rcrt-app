@@ -277,6 +277,7 @@ export function BonusPositionDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && !pending && onClose()}>
       <DialogContent
+        data-replaces-stage-toast=""
         size="md"
         closeLabel={tCommon('close')}
         onCloseAutoFocus={onCloseAutoFocus}

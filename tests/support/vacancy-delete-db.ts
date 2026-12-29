@@ -54,12 +54,11 @@ export function addDeleteCandidate(
         id, candidate_id, vacancy_id, vertical_id, position_id, stage, max_stage_reached,
         owner_id, sourcer_id, source_type, stage_entered_at, last_activity_at, created_by,
         bonus_amount_minor, bonus_scheme, bonus_fixed_at
-      ) select
-        ${applicationId}, ${candidateId}, v.id, ${verticalId}, ${positionId}, ${stage}, ${rank},
+      )
+      select ${applicationId}, ${candidateId}, v.id, ${verticalId}, v.position_id, ${stage}, ${rank},
         ${ownerId}, ${sourcerId}, 'DIRECT', now(), now(), ${ownerId},
         terms.amount, case when terms.amount is not null then p.bonus_scheme end, now()
-      from app.vacancy v
-      join app.position p on p.id = v.position_id
+      from app.vacancy v join app.position p on p.id = v.position_id
       cross join lateral (select case when p.bonus_scheme is null then null
         when v.bonus_override then v.bonus_amount_minor
         else p.bonus_amount_minor end as amount) terms
