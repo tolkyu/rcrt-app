@@ -36,7 +36,7 @@ Out of scope: other statistics tabs, sent notifications (Phase 5), «Outstaffed�
 | CSV                          | all   | vertical                      | own                | all          | —                      |
 
 - Admin and Finance actions need the second factor.
-- An object outside the scope → 404. A visible object with a forbidden action → 403.
+- An object outside the scope → 404. A visible object with a forbidden action → 403; a user without any grant for the route gets the answer of `requirePermission` (404).
 - A role without access gets no amount anywhere: card, list, history, timeline, API answer, live update.
 - Several roles give the union (Admin and Finance are single roles, D105, D107).
 
@@ -90,7 +90,7 @@ As an **Admin**, I want one vacancy to have a higher, lower or no bonus, so that
 - (denied) Head Recruiter direct change → 403; Крипто vacancy → 404. Recruiter → 403. Team Lead of the vacancy, HR, Head HR see no bonus block and no bonus row in the vacancy history.
 
 **Data:** vacancy, choice, amount, reason. **Events:** `vacancy.bonus_changed` in the vacancy history, audit. **Statistics:** none.
-**Edges:** `ON_HOLD` and `OPEN`, `DRAFT` allow a change; `FILLED`, `CANCELLED` and deleted vacancies do not. A clone does not copy the vacancy amount. A change of the position of the vacancy keeps the own amount; applications already added keep theirs. Two changes at once → one wins.
+**Edges:** `ON_HOLD` and `OPEN` allow a change; `DRAFT`, `FILLED`, `CANCELLED` and deleted vacancies do not. A clone does not copy the vacancy amount. A change of the position of the vacancy keeps the own amount; applications already added keep theirs. Two changes at once → one wins.
 
 ## 5. Slice 4.1c
 

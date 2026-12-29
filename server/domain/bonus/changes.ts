@@ -27,6 +27,27 @@ const sameSnapshot = (a: BonusSnapshot, b: BonusSnapshot) =>
   a.amountMinor === b.amountMinor &&
   a.scheme === b.scheme;
 
+function changesNothing(
+  { target, current }: ChangeFacts,
+  change: ProposedChange,
+): boolean {
+  switch (change.mode) {
+    case 'SET':
+      return (
+        (target === 'POSITION' || current.override) &&
+        current.amountMinor === change.amountMinor &&
+        (change.scheme ?? current.scheme) === current.scheme
+      );
+    case 'REMOVE':
+      return (
+        (target === 'POSITION' || current.override) &&
+        current.amountMinor === null
+      );
+    case 'INHERIT':
+      return !current.override;
+  }
+}
+
 export function changeRefusal(
   facts: ChangeFacts,
   change: ProposedChange,
@@ -34,23 +55,32 @@ export function changeRefusal(
 ): ChangeRefusal | null {
   if (
     facts.target === 'VACANCY' &&
-    (facts.deleted || facts.status === 'FILLED' || facts.status === 'CANCELLED')
+    (facts.deleted || (facts.status !== 'OPEN' && facts.status !== 'ON_HOLD'))
   )
     return { code: 'VACANCY_NOT_OPEN' };
+  if (change.intent === 'REQUEST' && change.scheme !== null)
+    return { code: 'SCHEME_NOT_ALLOWED' };
   if (change.intent === 'REQUEST' && facts.pendingRequest)
     return { code: 'BONUS_REQUEST_PENDING' };
   if (!sameSnapshot(facts.current, change.expected))
     return {
       code: change.intent === 'APPROVE' ? 'BONUS_REQUEST_STALE' : 'STALE_STATE',
     };
-  if (facts.target === 'POSITION')
-    return change.mode === 'SET' &&
-      change.intent !== 'REQUEST' &&
-      (change.scheme ?? facts.current.scheme) === null
-      ? { code: 'SCHEME_REQUIRED' }
-      : null;
-  if (change.mode !== 'INHERIT' && facts.positionScheme === null)
+  if (
+    facts.target === 'POSITION' &&
+    change.mode === 'SET' &&
+    change.intent !== 'REQUEST' &&
+    (change.scheme ?? facts.current.scheme) === null
+  )
+    return { code: 'SCHEME_REQUIRED' };
+  if (
+    facts.target === 'VACANCY' &&
+    change.mode !== 'INHERIT' &&
+    facts.positionScheme === null
+  )
     return { code: 'POSITION_SCHEME_MISSING' };
+  if (changesNothing(facts, change)) return { code: 'NOTHING_CHANGED' };
+  if (facts.target === 'POSITION') return null;
   const nextChangeOn = nextVacancyChangeOn(facts.lastApprovedAt);
   return nextChangeOn !== null && kyivDate(clock.now()) < nextChangeOn
     ? { code: 'BONUS_CHANGE_TOO_SOON', nextChangeOn }

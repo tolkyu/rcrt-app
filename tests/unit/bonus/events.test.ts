@@ -128,7 +128,13 @@ describe('bonus events [BONUS-13..21, ADR-032 §8.3]', () => {
 
   it.each(types)('%s holds only the reason it needs', async (type) => {
     const refused: EventDraft['pii'][] = reasoned.has(type)
-      ? [null, { reason: '' }, { reason: 'x', fullName: 'x' }]
+      ? [
+          null,
+          { reason: '' },
+          { reason: ' \n\t ' },
+          { reason: 'x'.repeat(501) },
+          { reason: 'x', fullName: 'x' },
+        ]
       : [{ reason: 'x' }];
     for (const pii of refused)
       await expect(
