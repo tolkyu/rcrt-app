@@ -173,6 +173,7 @@ export function BonusPositionDialog({
   };
 
   const save = useMutation({
+    networkMode: 'always',
     mutationFn: ({
       body,
       key,
@@ -214,6 +215,7 @@ export function BonusPositionDialog({
     },
   });
   const pending = save.isPending;
+  const pendingMode = pending ? save.variables.body.mode : null;
 
   const send = (body: CreateBonusChangeInput) => {
     lock.current = true;
@@ -392,7 +394,7 @@ export function BonusPositionDialog({
                 onClick={remove}
                 aria-disabled={pending}
               >
-                {t('remove')}
+                {pendingMode === 'REMOVE' ? tSaving('saving') : t('remove')}
               </Button>
             )}
             <Button
@@ -404,7 +406,7 @@ export function BonusPositionDialog({
               {tSaving('cancel')}
             </Button>
             <Button type="submit" disabled={unchanged} aria-disabled={pending}>
-              {pending ? tSaving('saving') : t('save')}
+              {pendingMode === 'SET' ? tSaving('saving') : t('save')}
             </Button>
           </div>
         </form>

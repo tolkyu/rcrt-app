@@ -1,7 +1,6 @@
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 import type { Metadata } from 'next';
 import { cookies, headers } from 'next/headers';
-import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { BonusPositionsView } from '@/components/bonus/bonus-positions-view';
 import { PREFERENCE_COOKIES } from '@/lib/preference-cookie';
@@ -13,7 +12,7 @@ import type { VerticalId } from '@/server/authz/types';
 import { describeError, logger } from '@/server/observability/logger';
 import { getQueryClient } from '@/server/query/query-client';
 import { listPositionBonuses } from '@/server/services/bonus';
-import { requirePrivilegedSession } from '../../_lib/session';
+import { requireSettingsSection } from '../../_lib/settings-section';
 import { getVisibleVerticals } from '../../_lib/verticals';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -22,12 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function SettingsBonusesPage() {
-  const ctx = await requirePrivilegedSession();
-  if (
-    !hasAnyGrant(ctx.auth, 'bonus.amount.decide') &&
-    !hasAnyGrant(ctx.auth, 'bonus.amount.request')
-  )
-    notFound();
+  const ctx = await requireSettingsSection('bonuses');
   const queryClient = getQueryClient();
   const [cookieStore, headerStore, visible] = await Promise.all([
     cookies(),

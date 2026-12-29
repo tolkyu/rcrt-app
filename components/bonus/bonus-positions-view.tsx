@@ -2,10 +2,9 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { ListChecks } from 'lucide-react';
-import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useRef, useState, type ReactNode } from 'react';
 import { focusByKey } from '@/components/positions/focus-key';
 import { PositionsSkeleton } from '@/components/positions/positions-skeleton';
 import { PageHeader } from '@/components/shell/page-header';
@@ -16,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { FilterSelectField } from '@/components/ui/filter-select-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { LoadBoundary } from '@/components/ui/load-boundary';
 import { ApiError } from '@/lib/api-client';
 import {
   groupPositions,
@@ -26,6 +26,7 @@ import {
 } from '@/lib/position-list';
 import { positionNameKey } from '@/lib/position-name';
 import { bonusPositionsQuery } from '@/lib/queries/bonus';
+import { toast } from '@/lib/toast';
 import { useListLayout, type ListLayout } from '@/lib/use-list-layout';
 import { ALL_VERTICALS } from '@/lib/vertical-filter';
 import {
@@ -34,10 +35,10 @@ import {
   type BonusPosition,
 } from './bonus-position-rows';
 
-const BonusPositionDialog = dynamic(() =>
-  import('./bonus-position-dialog').then(
-    (module) => module.BonusPositionDialog,
-  ),
+const BonusPositionDialog = lazy(() =>
+  import('./bonus-position-dialog').then((module) => ({
+    default: module.BonusPositionDialog,
+  })),
 );
 
 export function BonusPositionsView({
@@ -56,6 +57,7 @@ export function BonusPositionsView({
   const tSettings = useTranslations('settings');
   const tSearch = useTranslations('vacancies.team.assignDialog');
   const tCommon = useTranslations('common');
+  const tStates = useTranslations('states');
   const layout = useListLayout(initialLayout);
   const params = useSearchParams();
   const url = parsePositionsSearch(new URLSearchParams(params.toString()));
@@ -238,15 +240,25 @@ export function BonusPositionsView({
         </>
       )}
       {target && (
-        <BonusPositionDialog
+        <LoadBoundary
           key={target.id}
-          target={target}
-          onClose={() => setTarget(null)}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            focusByKey(focusAfterClose.current);
+          fallback={null}
+          onError={() => {
+            toast.error(tStates('errorTitle'));
+            setTarget(null);
           }}
-        />
+        >
+          <Suspense fallback={null}>
+            <BonusPositionDialog
+              target={target}
+              onClose={() => setTarget(null)}
+              onCloseAutoFocus={(event) => {
+                event.preventDefault();
+                focusByKey(focusAfterClose.current);
+              }}
+            />
+          </Suspense>
+        </LoadBoundary>
       )}
     </div>
   );

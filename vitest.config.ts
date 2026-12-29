@@ -65,7 +65,10 @@ const inviteDomTests = [
   'tests/unit/invitations/invitations-view.test.ts',
 ];
 
-const bonusDomTests = ['tests/unit/bonus/positions-view.test.ts'];
+const bonusDomTests = [
+  'tests/unit/bonus/positions-view.test.ts',
+  'tests/unit/bonus/dialog-chunk.test.ts',
+];
 
 const vacancyDomTests = [
   'tests/unit/vacancies/applications-list.test.ts',

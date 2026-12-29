@@ -1,4 +1,5 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { SETTINGS_SECTIONS } from '../../lib/nav';
 import messages from '../../messages/uk.json' with { type: 'json' };
 import { sessionFile, type E2EUser } from '../support/e2e-session';
 import {
@@ -19,10 +20,7 @@ const t = {
 };
 const SETTINGS_PATHS = [
   '/settings',
-  '/settings/users',
-  '/settings/verticals',
-  '/settings/priorities',
-  '/settings/audit',
+  ...SETTINGS_SECTIONS.map((section) => section.href),
 ];
 
 const NON_ADMIN_ROLES: readonly {
@@ -84,7 +82,7 @@ for (const role of NON_ADMIN_ROLES) {
         ? ['«Вакансії»', /\/vacancies$/]
         : ['«Профіль»', /\/profile$/];
 
-    test(`${role.email} lands on ${landingName}, has no other section, and «Налаштування» is a 404 inside the shell [UI-04-1, VIS-02, ROLE-05-6]`, async ({
+    test(`${role.email} lands on ${landingName} and gets a 404 inside the shell for ${role.settings ? 'every settings page but «Бонуси»' : '«Налаштування»'} [UI-04-1, VIS-02, ROLE-05-6, D302]`, async ({
       page,
       isMobile,
     }) => {
@@ -130,7 +128,9 @@ for (const role of NON_ADMIN_ROLES) {
         ).toHaveCount(role.verticalSwitcher ? 1 : 0);
       }
       for (const path of SETTINGS_PATHS.filter(
-        (entry) => !role.settings || entry !== '/settings',
+        (entry) =>
+          !role.settings ||
+          (entry !== '/settings' && entry !== '/settings/bonuses'),
       )) {
         const response = await page.goto(path);
         expect(response?.status(), path).toBe(404);
@@ -234,7 +234,7 @@ for (const { user, name, check } of PROFILE_SHOT_ROLES) {
 test.describe('head.recruiter.gambling@demo', () => {
   test.use({ storageState: sessionFile('head.recruiter.gambling@demo') });
 
-  test('captures the in-shell 404 a Head Recruiter gets for «Налаштування» [SHOT-01..03, VIS-02]', async ({
+  test('captures the in-shell 404 a Head Recruiter gets for «Користувачі та ролі» [SHOT-01..03, VIS-02]', async ({
     page,
   }, testInfo) => {
     await installFixedClock(page);

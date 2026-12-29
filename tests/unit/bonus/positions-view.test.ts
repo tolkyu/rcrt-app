@@ -7,6 +7,7 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { onlineManager } from '@tanstack/react-query';
 import { NextIntlClientProvider } from 'next-intl';
 import { createElement } from 'react';
 import {
@@ -68,6 +69,8 @@ const DESIGNER = item({
   name: 'Дизайнер',
 });
 
+let view: ReturnType<typeof render>;
+let desktop: boolean;
 let stored: Item[];
 const writes: { body: unknown; key: string }[] = [];
 let write: (body: never) => Promise<unknown>;
@@ -89,14 +92,18 @@ const changed = (body: {
   decidedAt: '2026-11-16T08:00:00.000Z',
 });
 
-function mount(canEdit = true, managed = verticals) {
+function mount(
+  canEdit = true,
+  managed = verticals,
+  initialLayout: 'table' | 'cards' = 'table',
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { staleTime: Infinity, retry: false } },
   });
   client.setQueryData<BonusPositionList>(bonusPositionsQuery().queryKey, {
     items: stored,
   });
-  render(
+  view = render(
     createElement(NextIntlClientProvider, {
       locale: 'uk',
       timeZone: 'Europe/Kyiv',
@@ -109,7 +116,7 @@ function mount(canEdit = true, managed = verticals) {
         children: createElement(BonusPositionsView, {
           managedVerticals: managed,
           defaultVertical: 'all',
-          initialLayout: 'table',
+          initialLayout,
           canEdit,
         }),
       }),
@@ -119,6 +126,7 @@ function mount(canEdit = true, managed = verticals) {
 }
 
 beforeEach(() => {
+  desktop = true;
   stored = [BUYER, DESIGNER];
   writes.length = 0;
   write = (body) => Promise.resolve(changed(body));
@@ -136,7 +144,9 @@ beforeEach(() => {
   );
   vi.stubGlobal('matchMedia', (media: string) => ({
     media,
-    matches: true,
+    get matches() {
+      return desktop;
+    },
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
   }));
@@ -155,6 +165,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  onlineManager.setOnline(true);
   vi.clearAllMocks();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -389,5 +400,100 @@ describe('bonus dialog [BONUS-01, BONUS-18, D303]', () => {
     expect(toast.error).toHaveBeenCalledWith(
       messages.positions.errors.notFound,
     );
+  });
+
+  const fillChange = async () => {
+    const opened = await open(BUYER.name);
+    await opened.user.clear(amountField());
+    await opened.user.type(amountField(), '2000');
+    await opened.user.type(reasonField(), 'Причина');
+    return opened;
+  };
+
+  it('offline: shows the network banner, keeps the text, closes and reuses the key', async () => {
+    write = () => Promise.reject(new TypeError('Failed to fetch'));
+    mount();
+    onlineManager.setOnline(false);
+    const { user, dialog } = await fillChange();
+    await user.click(saveButton());
+    expect(
+      await within(dialog).findByText(
+        messages.vacancies.draft.close.error.network,
+      ),
+    ).toBeTruthy();
+    expect((amountField() as HTMLInputElement).value).toBe('2000');
+    expect((reasonField() as HTMLTextAreaElement).value).toBe('Причина');
+    await user.click(saveButton());
+    await waitFor(() => expect(writes).toHaveLength(2));
+    expect(writes[1]!.key).toBe(writes[0]!.key);
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: messages.settings.common.cancel,
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+  });
+
+  it.each([
+    ['save', t.save],
+    ['remove', t.remove],
+  ])('labels only the %s button as saving', async (_case, name) => {
+    write = () => new Promise(() => undefined);
+    mount();
+    const { user, dialog } = await fillChange();
+    await user.click(within(dialog).getByRole('button', { name }));
+    const saving = await within(dialog).findAllByRole('button', {
+      name: messages.settings.common.saving,
+    });
+    expect(saving).toHaveLength(1);
+    expect(
+      within(dialog).queryByRole('button', {
+        name: name === t.save ? t.remove : t.save,
+      }),
+    ).toBeTruthy();
+  });
+
+  it('invalidates the bonus queries after a change', async () => {
+    const client = mount();
+    client.setQueryData(['bonus', 'other'], 1);
+    const { user } = await fillChange();
+    await user.click(saveButton());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+    expect(client.getQueryState(['bonus', 'other'])?.isInvalidated).toBe(true);
+  });
+
+  it('updates the cache but stays silent when it succeeds after unmount', async () => {
+    let resolve: () => void = () => undefined;
+    write = (body) =>
+      new Promise((done) => {
+        resolve = () => done(changed(body));
+      });
+    const client = mount();
+    const { user } = await fillChange();
+    await user.click(saveButton());
+    await waitFor(() => expect(writes).toHaveLength(1));
+    view.unmount();
+    resolve();
+    await waitFor(() =>
+      expect(
+        client.getQueryData(bonusPositionsQuery().queryKey)?.items[0]
+          ?.amountMinor,
+      ).toBe('200000'),
+    );
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it('shows cards on a phone and opens the dialog from one', async () => {
+    desktop = false;
+    mount(true, verticals, 'cards');
+    expect(screen.queryByRole('table')).toBe(null);
+    const card = screen
+      .getAllByRole('listitem')
+      .find((entry) => entry.textContent!.includes(BUYER.name))!;
+    expect(card.textContent!.replace(/\s/g, ' ')).toContain(
+      value(1000, '30/70'),
+    );
+    const { dialog } = await open(BUYER.name);
+    expect(dialog).toBeTruthy();
   });
 });

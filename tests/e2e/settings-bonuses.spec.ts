@@ -181,7 +181,13 @@ test.describe('Head Recruiter reads the own vertical [D302]', () => {
   });
 });
 
-for (const user of ['recruiter1.gambling@demo', 'finance@demo'] as const) {
+for (const user of [
+  'recruiter1.gambling@demo',
+  'vasyl.tl@demo',
+  'hr@demo',
+  'head.hr@demo',
+  'finance@demo',
+] as const) {
   test.describe(`${user} has no «Бонуси»`, () => {
     test.use({ storageState: sessionFile(user) });
 
