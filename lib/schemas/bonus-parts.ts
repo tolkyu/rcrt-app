@@ -2,10 +2,11 @@ import { z } from 'zod';
 import {
   BONUS_PART_KINDS,
   BONUS_PART_PAGE,
+  BONUS_PART_SHARES,
+  BONUS_PART_SORTS,
   BONUS_PART_STATES,
   BONUS_SCHEMES,
 } from '../bonus-options';
-import { timeUuidCursorSchema } from './cursor';
 import { uuid } from './uuid';
 
 const day = z.iso.date();
@@ -14,9 +15,17 @@ const month = z
   .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
   .meta({ description: 'Calendar month `YYYY-MM`.' });
 
+const ID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+export const RECIPIENT_CURSOR = new RegExp(
+  `^(\\d{4}-\\d{2}-\\d{2})_(${ID})_(${ID})$`,
+);
+
 const partFields = {
   id: z.uuid(),
   kind: z.enum(BONUS_PART_KINDS),
+  share: z.literal(BONUS_PART_SHARES).meta({
+    description: 'Percent of the amount that this part pays.',
+  }),
   state: z.enum(BONUS_PART_STATES),
   amountMinor: z.string(),
   expectedOn: day,
@@ -45,7 +54,14 @@ export const bonusPartListQuerySchema = z.object({
     .min(1)
     .max(BONUS_PART_PAGE)
     .default(BONUS_PART_PAGE),
-  cursor: timeUuidCursorSchema.optional(),
+  sort: z.enum(BONUS_PART_SORTS).default('date').meta({
+    description:
+      '`date`: nearest date first. `recipient`: by the name of the recipient, then date.',
+  }),
+  cursor: z.string().max(90).optional().meta({
+    description:
+      'Opaque `nextCursor` of the previous page with the same `sort`.',
+  }),
 });
 export type BonusPartListQuery = z.input<typeof bonusPartListQuerySchema>;
 
@@ -89,9 +105,25 @@ export const bonusPartListSchema = z
   })
   .meta({
     id: 'BonusPartList',
-    description: 'Nearest date first: `earnedOn`, else `expectedOn`.',
+    description: 'The date of a row is `earnedOn`, else `expectedOn`.',
   });
 export type BonusPartList = z.infer<typeof bonusPartListSchema>;
+
+const named = z.object({ id: z.uuid(), name: z.string() });
+
+export const bonusPartOptionsSchema = z
+  .object({
+    positions: z.array(named),
+    recruiters: z.array(
+      z.object({ id: z.uuid(), fullName: z.string(), isActive: z.boolean() }),
+    ),
+    verticals: z.array(named),
+  })
+  .meta({
+    id: 'BonusPartOptions',
+    description: 'Filter values that occur in the readable parts.',
+  });
+export type BonusPartOptions = z.infer<typeof bonusPartOptionsSchema>;
 
 export const applicationBonusSchema = z
   .object({

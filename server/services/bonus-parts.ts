@@ -2,9 +2,11 @@ import { sql } from 'drizzle-orm';
 import { BONUS_PART_STATES } from '../../lib/bonus-options';
 import {
   bonusPartListQuerySchema,
+  RECIPIENT_CURSOR,
   type ApplicationBonus,
   type BonusPartList,
   type BonusPartListQuery,
+  type BonusPartOptions,
 } from '../../lib/schemas/bonus-parts';
 import {
   decodeTimeUuidCursor,
@@ -19,13 +21,15 @@ import { bonusPartScope, scopeWhere } from '../authz/scopes';
 import { vacancyReadWhere } from '../authz/vacancy-scope';
 import type { RequestContext } from '../context/request-context';
 import type { PartState } from '../domain/bonus/types';
-import { NotFoundError } from '../http/errors';
+import { NotFoundError, ValidationError } from '../http/errors';
 import { uuidOf } from '../http/params';
 import {
   findBonusApplication,
   listApplicationBonusParts,
   listBonusParts,
+  listBonusPartValues,
   sumBonusParts,
+  type BonusPartCursor,
 } from '../repositories/bonus-part-list';
 import { money, proposesBonus } from './shared/bonus-change';
 
@@ -36,6 +40,7 @@ const UNPAID: readonly PartState[] = ['PLANNED', 'EARNED'];
 const toPart = (row: PartRow) => ({
   id: row.id,
   kind: row.kind,
+  share: row.share,
   state: row.state,
   amountMinor: row.amountMinor.toString(),
   expectedOn: row.expectedOn,
@@ -44,13 +49,80 @@ const toPart = (row: PartRow) => ({
   recruiter: row.recruiter,
 });
 
+function parseCursor(
+  value: string,
+  sort: BonusPartCursor['sort'],
+): BonusPartCursor {
+  if (sort === 'date') {
+    const found = decodeTimeUuidCursor(value);
+    if (found)
+      return { sort, day: found.at.toISOString().slice(0, 10), id: found.id };
+  } else {
+    const match = RECIPIENT_CURSOR.exec(value);
+    if (match && !Number.isNaN(Date.parse(match[1]!)))
+      return { sort, day: match[1]!, holderId: match[2]!, id: match[3]! };
+  }
+  throw new ValidationError([{ path: 'query.cursor', code: 'invalid_cursor' }]);
+}
+
+const nextCursorOf = (
+  last: { sortDay: string; id: string; recruiter: { id: string } },
+  sort: BonusPartCursor['sort'],
+) =>
+  sort === 'date'
+    ? encodeTimeUuidCursor({
+        at: new Date(`${last.sortDay}T00:00:00.000Z`),
+        id: last.id,
+      })
+    : `${last.sortDay}_${last.recruiter.id}_${last.id}`;
+
+export async function listBonusPartOptions(
+  ctx: RequestContext,
+): Promise<BonusPartOptions> {
+  requirePermission(ctx.auth, 'bonus.read');
+  const rows = await listBonusPartValues(
+    ctx.db,
+    scopeWhere(ctx.auth, 'bonus.read', bonusPartScope),
+  );
+  const collator = new Intl.Collator('uk');
+  const unique = <T extends { id: string }>(
+    items: readonly T[],
+    label: (item: T) => string,
+  ) =>
+    [...new Map(items.map((item) => [item.id, item])).values()].sort((a, b) =>
+      collator.compare(label(a), label(b)),
+    );
+  return {
+    positions: unique(
+      rows.flatMap((row) =>
+        row.positionId && row.positionName
+          ? [{ id: row.positionId, name: row.positionName }]
+          : [],
+      ),
+      (item) => item.name,
+    ),
+    recruiters: unique(
+      rows.map((row) => ({
+        id: row.recruiterId,
+        fullName: row.recruiterName,
+        isActive: row.recruiterActive,
+      })),
+      (item) => item.fullName,
+    ),
+    verticals: unique(
+      rows.map((row) => ({ id: row.verticalId, name: row.verticalName })),
+      (item) => item.name,
+    ),
+  };
+}
+
 export async function listBonusPartsFor(
   ctx: RequestContext,
   input: BonusPartListQuery,
 ): Promise<BonusPartList> {
   const { auth } = ctx;
   requirePermission(auth, 'bonus.read');
-  const { state, cursor, limit, ...filters } =
+  const { state, cursor, limit, sort, ...filters } =
     bonusPartListQuerySchema.parse(input);
   const ownOnly = auth.grants
     .get('bonus.read')!
@@ -69,7 +141,8 @@ export async function listBonusPartsFor(
         : sql`false`,
       filters,
       states: state ? [state] : filters.payoutMonth ? null : UNPAID,
-      cursor: cursor ? decodeTimeUuidCursor(cursor) : null,
+      sort,
+      cursor: cursor ? parseCursor(cursor, sort) : null,
       limit: limit + 1,
     }),
     sumBonusParts(ctx.db, scope, filters),
@@ -103,13 +176,7 @@ export async function listBonusPartsFor(
         ];
       }),
     ) as BonusPartList['totals'],
-    nextCursor:
-      rows.length > limit && last
-        ? encodeTimeUuidCursor({
-            at: new Date(`${last.sortDay}T00:00:00.000Z`),
-            id: last.id,
-          })
-        : null,
+    nextCursor: rows.length > limit && last ? nextCursorOf(last, sort) : null,
   };
 }
 

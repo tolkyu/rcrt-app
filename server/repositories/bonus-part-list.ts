@@ -8,8 +8,8 @@ import {
   candidate,
   position,
   vacancy,
+  vertical,
 } from '../db/schema';
-import type { TimeUuidCursor } from '../../lib/schemas/cursor';
 
 export interface BonusPartFilters {
   readonly recipientId?: string | undefined;
@@ -21,9 +21,30 @@ export interface BonusPartFilters {
 const holder = sql<string>`coalesce(${bonusPart.recipientId}, ${application.ownerId})`;
 const sortDay = sql<string>`coalesce(${bonusPart.earnedOn}, ${bonusPart.expectedOn})`;
 
+export type BonusPartCursor =
+  | { readonly sort: 'date'; readonly day: string; readonly id: string }
+  | {
+      readonly sort: 'recipient';
+      readonly day: string;
+      readonly holderId: string;
+      readonly id: string;
+    };
+
+const share = sql<30 | 70 | 100>`case
+  when ${bonusPart.kind} = 'DAY_30' then 30
+  when exists (select 1 from app.bonus_part sibling
+    where sibling.application_id = ${bonusPart.applicationId} and sibling.kind = 'DAY_30') then 70
+  else 100 end`;
+
+const after = (cursor: BonusPartCursor) =>
+  cursor.sort === 'date'
+    ? sql`(${sortDay}, ${bonusPart.id}) > (${cursor.day}::date, ${cursor.id}::uuid)`
+    : sql`(${appUser.fullName}, ${holder}, ${sortDay}, ${bonusPart.id}) > ((select cursor_user.full_name from app.app_user cursor_user where cursor_user.id = ${cursor.holderId}::uuid), ${cursor.holderId}::uuid, ${cursor.day}::date, ${cursor.id}::uuid)`;
+
 const partColumns = {
   id: bonusPart.id,
   kind: bonusPart.kind,
+  share,
   state: bonusPart.state,
   amountMinor: bonusPart.amountMinor,
   expectedOn: bonusPart.expectedOn,
@@ -57,11 +78,12 @@ export async function listBonusParts(
     readonly vacancyReadable: SQL;
     readonly filters: BonusPartFilters;
     readonly states: readonly PartState[] | null;
-    readonly cursor: TimeUuidCursor | null;
+    readonly sort: BonusPartCursor['sort'];
+    readonly cursor: BonusPartCursor | null;
     readonly limit: number;
   },
 ) {
-  const { scope, filters, states, cursor, limit } = args;
+  const { scope, filters, states, sort, cursor, limit } = args;
   const hidden = sql`${candidate.deletedAt} is not null or ${candidate.purgedAt} is not null or ${candidate.mergedIntoId} is not null`;
   return db
     .select({
@@ -90,12 +112,14 @@ export async function listBonusParts(
       and(
         filtered(scope, filters),
         states ? inArray(bonusPart.state, [...states]) : undefined,
-        cursor
-          ? sql`(${sortDay}, ${bonusPart.id}) > (${cursor.at.toISOString().slice(0, 10)}::date, ${cursor.id}::uuid)`
-          : undefined,
+        cursor ? after(cursor) : undefined,
       ),
     )
-    .orderBy(sortDay, bonusPart.id)
+    .orderBy(
+      ...(sort === 'recipient' ? [appUser.fullName, holder] : []),
+      sortDay,
+      bonusPart.id,
+    )
     .limit(limit);
 }
 
@@ -115,6 +139,26 @@ export async function sumBonusParts(
     .innerJoin(vacancy, eq(vacancy.id, application.vacancyId))
     .where(filtered(scope, filters))
     .groupBy(bonusPart.state);
+}
+
+export async function listBonusPartValues(db: DbExecutor, scope: SQL) {
+  return db
+    .selectDistinct({
+      positionId: position.id,
+      positionName: position.name,
+      recruiterId: appUser.id,
+      recruiterName: appUser.fullName,
+      recruiterActive: appUser.isActive,
+      verticalId: vertical.id,
+      verticalName: vertical.name,
+    })
+    .from(bonusPart)
+    .innerJoin(application, eq(application.id, bonusPart.applicationId))
+    .innerJoin(vacancy, eq(vacancy.id, application.vacancyId))
+    .innerJoin(vertical, eq(vertical.id, bonusPart.verticalId))
+    .leftJoin(position, eq(position.id, vacancy.positionId))
+    .innerJoin(appUser, eq(appUser.id, holder))
+    .where(scope);
 }
 
 export async function findBonusApplication(
