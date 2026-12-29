@@ -55,6 +55,7 @@ import {
   moveApplicationRows,
   touchCandidateActivity,
 } from '../repositories/application';
+import { listPartStates } from '../repositories/bonus-part';
 import { claimIdempotencyKey } from '../repositories/idempotency';
 import { supersedePendingChange } from '../repositories/bonus';
 import { updateVacancy } from '../repositories/vacancy';
@@ -79,6 +80,7 @@ import { preloadedLookup } from './shared/addressees';
 import { writeApplicationClose } from './shared/application-close-write';
 import { fixedBonusFor } from './shared/fixed-bonus';
 import { lockAuthors } from './shared/lock-authors';
+import { syncBonusParts } from './shared/sync-bonus-parts';
 import { mayAddToVacancy, vacancyRef } from './shared/vacancy-add-access';
 import { consumeVacancyWriteLimit } from './vacancy';
 
@@ -264,20 +266,48 @@ async function writeMoves(
       ...(byTarget.get(move.targetVacancyId) ?? []),
       move,
     ]);
+  const parts = await listPartStates(
+    tx,
+    input.moves.map(({ applicationId }) => applicationId),
+  );
+  const withParts = new Set(parts.map(({ applicationId }) => applicationId));
+  const keepingTerms = new Set(
+    parts
+      .filter(({ state }) => state === 'EARNED' || state === 'PAID')
+      .map(({ applicationId }) => applicationId),
+  );
   for (const [targetVacancyId, moves] of byTarget) {
     const { teamLeadId } = input.targets.get(targetVacancyId)!;
-    const moved = await moveApplicationRows(tx, {
-      ids: moves.map(({ applicationId }) => applicationId),
-      vacancyId: targetVacancyId,
-      teamLeadId,
-      now: input.now,
-      bonus: await fixedBonusFor(tx, targetVacancyId, input.now),
-    }).catch((error: unknown) => {
-      if (error instanceof ActiveApplicationInGroupError)
-        throw new ConflictError('ACTIVE_APPLICATION_IN_GROUP');
-      throw error;
-    });
+    const ids = moves.map(({ applicationId }) => applicationId);
+    const moveRows = (
+      chosen: readonly string[],
+      bonus: Parameters<typeof moveApplicationRows>[1]['bonus'],
+    ) =>
+      moveApplicationRows(tx, {
+        ids: chosen,
+        vacancyId: targetVacancyId,
+        teamLeadId,
+        now: input.now,
+        bonus,
+      }).catch((error: unknown) => {
+        if (error instanceof ActiveApplicationInGroupError)
+          throw new ConflictError('ACTIVE_APPLICATION_IN_GROUP');
+        throw error;
+      });
+    const kept = ids.filter((id) => keepingTerms.has(id));
+    const retermed = ids.filter((id) => !keepingTerms.has(id));
+    const moved = [
+      ...(kept.length ? await moveRows(kept, null) : []),
+      ...(retermed.length
+        ? await moveRows(
+            retermed,
+            await fixedBonusFor(tx, targetVacancyId, input.now),
+          )
+        : []),
+    ];
     if (moved.length !== moves.length) throw new ConflictError('STALE_STATE');
+    for (const id of ids.filter((item) => withParts.has(item)))
+      await syncBonusParts(tx, ctx, id);
     await touchCandidateActivity(
       tx,
       moved.map(({ candidateId }) => candidateId),

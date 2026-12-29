@@ -233,6 +233,8 @@ describe('candidate demo seed [STORY-SEED-3, D138]', () => {
     expect(types.map((r) => r.type)).toEqual([
       'application.created',
       'application.stage_changed',
+      'bonus.earned',
+      'bonus.parts_created',
       'candidate.deleted',
       'candidate.vertical_transferred',
       'comment.added',
@@ -248,6 +250,7 @@ describe('candidate demo seed [STORY-SEED-3, D138]', () => {
           a.stage, a.closed_reason_code
         from app.application a join app.entity_event e on e.application_id = a.id
           and e.type <> 'comment.added' and e.type not like 'probation.%'
+          and e.type not like 'bonus.%'
         window w as (partition by e.application_id order by e.id)
       )
       select id from chain c
