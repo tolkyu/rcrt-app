@@ -902,5 +902,135 @@
       "vacancyId": "{{bonus_vacancy_id}}"
     },
     "status": 200
+  },
+  {
+    "operation": "listBonusParts",
+    "name": "no token",
+    "as": null,
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "listBonusParts",
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "listBonusParts",
+    "name": "HR has no parts",
+    "as": "hr",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listBonusParts",
+    "name": "Team Lead has no parts",
+    "as": "tl_vasyl",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listBonusParts",
+    "name": "Head HR has no parts",
+    "as": "head_hr",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listBonusParts",
+    "name": "Admin reads every part",
+    "as": "admin",
+    "status": 200,
+    "script": "bonus-parts-admin"
+  },
+  {
+    "operation": "listBonusParts",
+    "name": "Head Recruiter reads the vertical",
+    "as": "head_recruiter_gambling",
+    "status": 200
+  },
+  {
+    "operation": "listBonusParts",
+    "name": "Recruiter reads the own parts",
+    "as": "recruiter_gambling",
+    "status": 200
+  },
+  {
+    "operation": "listBonusParts",
+    "name": "Finance reads without links",
+    "as": "finance",
+    "status": 200,
+    "script": "bonus-parts-finance"
+  },
+  {
+    "operation": "getApplicationBonus",
+    "name": "no token",
+    "as": null,
+    "status": 401,
+    "params": {
+      "applicationId": "{{bonus_application_id}}"
+    },
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "getApplicationBonus",
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "status": 401,
+    "params": {
+      "applicationId": "{{bonus_application_id}}"
+    },
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "getApplicationBonus",
+    "name": "Finance has no application bonus",
+    "as": "finance",
+    "status": 404,
+    "params": {
+      "applicationId": "{{bonus_application_id}}"
+    },
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getApplicationBonus",
+    "name": "HR has no application bonus",
+    "as": "hr",
+    "status": 404,
+    "params": {
+      "applicationId": "{{bonus_application_id}}"
+    },
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getApplicationBonus",
+    "name": "Team Lead has no application bonus",
+    "as": "tl_vasyl",
+    "status": 404,
+    "params": {
+      "applicationId": "{{bonus_application_id}}"
+    },
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getApplicationBonus",
+    "name": "a Recruiter of another vertical",
+    "as": "recruiter_crypto",
+    "status": 404,
+    "params": {
+      "applicationId": "{{bonus_application_id}}"
+    },
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getApplicationBonus",
+    "name": "Admin reads the terms and the parts",
+    "as": "admin",
+    "status": 200,
+    "params": {
+      "applicationId": "{{bonus_application_id}}"
+    }
   }
 ]

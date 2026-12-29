@@ -1,0 +1,147 @@
+import { sql } from 'drizzle-orm';
+import { BONUS_PART_STATES } from '../../lib/bonus-options';
+import {
+  bonusPartListQuerySchema,
+  type ApplicationBonus,
+  type BonusPartList,
+  type BonusPartListQuery,
+} from '../../lib/schemas/bonus-parts';
+import {
+  decodeTimeUuidCursor,
+  encodeTimeUuidCursor,
+} from '../../lib/schemas/cursor';
+import { hasAnyGrant, requirePermission } from '../authz/can';
+import {
+  applicationReadWhere,
+  candidateRowReadWhere,
+} from '../authz/candidate-scope';
+import { bonusPartScope, scopeWhere } from '../authz/scopes';
+import { vacancyReadWhere } from '../authz/vacancy-scope';
+import type { RequestContext } from '../context/request-context';
+import type { PartState } from '../domain/bonus/types';
+import { NotFoundError } from '../http/errors';
+import { uuidOf } from '../http/params';
+import {
+  findBonusApplication,
+  listApplicationBonusParts,
+  listBonusParts,
+  sumBonusParts,
+} from '../repositories/bonus-part-list';
+import { money, proposesBonus } from './shared/bonus-change';
+
+type PartRow = Awaited<ReturnType<typeof listApplicationBonusParts>>[number];
+
+const UNPAID: readonly PartState[] = ['PLANNED', 'EARNED'];
+
+const toPart = (row: PartRow) => ({
+  id: row.id,
+  kind: row.kind,
+  state: row.state,
+  amountMinor: row.amountMinor.toString(),
+  expectedOn: row.expectedOn,
+  earnedOn: row.earnedOn,
+  payoutMonth: row.payoutMonth?.slice(0, 7) ?? null,
+  recruiter: row.recruiter,
+});
+
+export async function listBonusPartsFor(
+  ctx: RequestContext,
+  input: BonusPartListQuery,
+): Promise<BonusPartList> {
+  const { auth } = ctx;
+  requirePermission(auth, 'bonus.read');
+  const { state, cursor, limit, ...filters } =
+    bonusPartListQuerySchema.parse(input);
+  const ownOnly = auth.grants
+    .get('bonus.read')!
+    .every(({ scope }) => scope.kind === 'OWN');
+  if (ownOnly && filters.recipientId && filters.recipientId !== auth.userId)
+    throw new NotFoundError();
+
+  const scope = scopeWhere(auth, 'bonus.read', bonusPartScope);
+  const linksAny = hasAnyGrant(auth, 'application.read');
+  const [rows, sums] = await Promise.all([
+    listBonusParts(ctx.db, {
+      scope,
+      applicationReadable: linksAny ? applicationReadWhere(auth) : sql`false`,
+      vacancyReadable: hasAnyGrant(auth, 'vacancy.read')
+        ? vacancyReadWhere(auth)
+        : sql`false`,
+      filters,
+      states: state ? [state] : filters.payoutMonth ? null : UNPAID,
+      cursor: cursor ? decodeTimeUuidCursor(cursor) : null,
+      limit: limit + 1,
+    }),
+    sumBonusParts(ctx.db, scope, filters),
+  ]);
+  const page = rows.slice(0, limit);
+  const last = page.at(-1);
+  return {
+    items: page.map((row) => ({
+      ...toPart(row),
+      verticalId: row.verticalId,
+      candidate: {
+        number: row.candidateNumber,
+        fullName: row.candidateName,
+      },
+      vacancyTitle: row.vacancyTitle,
+      positionName: row.positionName,
+      ...(row.linked && {
+        link: {
+          candidateId: row.candidateId,
+          applicationId: row.applicationId,
+          vacancyId: row.vacancyLinked ? row.vacancyId : null,
+        },
+      }),
+    })),
+    totals: Object.fromEntries(
+      BONUS_PART_STATES.map((partState) => {
+        const sum = sums.find((entry) => entry.state === partState);
+        return [
+          partState,
+          { count: sum?.count ?? 0, amountMinor: sum?.amountMinor ?? '0' },
+        ];
+      }),
+    ) as BonusPartList['totals'],
+    nextCursor:
+      rows.length > limit && last
+        ? encodeTimeUuidCursor({
+            at: new Date(`${last.sortDay}T00:00:00.000Z`),
+            id: last.id,
+          })
+        : null,
+  };
+}
+
+export async function getApplicationBonus(
+  ctx: RequestContext,
+  rawId: string,
+): Promise<ApplicationBonus> {
+  const { auth } = ctx;
+  requirePermission(auth, 'application.read');
+  requirePermission(auth, 'bonus.read');
+  const id = uuidOf(rawId);
+  if (!id) throw new NotFoundError();
+  const found = await findBonusApplication(
+    ctx.db,
+    id,
+    applicationReadWhere(auth),
+    candidateRowReadWhere(auth),
+  );
+  if (!found) throw new NotFoundError();
+  const parts = await listApplicationBonusParts(
+    ctx.db,
+    id,
+    scopeWhere(auth, 'bonus.read', bonusPartScope),
+  );
+  const seesTerms =
+    found.ownerId === auth.userId || proposesBonus(auth, found.verticalId);
+  if (!seesTerms && parts.length === 0) throw new NotFoundError();
+  return {
+    terms:
+      seesTerms && found.amountMinor !== null && found.scheme !== null
+        ? { amountMinor: money(found.amountMinor)!, scheme: found.scheme }
+        : null,
+    parts: parts.map(toPart),
+  };
+}

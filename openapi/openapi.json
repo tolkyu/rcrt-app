@@ -22,11 +22,62 @@
       }
     },
     "schemas": {
-      "CancellationText": {
+      "ApplicationBonus": {
         "type": "object",
-        "properties": { "text": { "type": ["string", "null"] } },
-        "required": ["text"],
-        "additionalProperties": false
+        "properties": {
+          "terms": {
+            "type": ["object", "null"],
+            "properties": {
+              "amountMinor": { "type": "string" },
+              "scheme": { "type": "string", "enum": ["SPLIT_30_70", "FULL"] }
+            },
+            "required": ["amountMinor", "scheme"],
+            "description": "The fixed terms; only for an Admin, the Head Recruiter of the vertical and the current owner."
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "kind": { "type": "string", "enum": ["DAY_30", "PASS"] },
+                "state": {
+                  "type": "string",
+                  "enum": ["PLANNED", "EARNED", "PAID", "CANCELLED"]
+                },
+                "amountMinor": { "type": "string" },
+                "expectedOn": { "type": "string", "format": "date" },
+                "earnedOn": { "type": ["string", "null"], "format": "date" },
+                "payoutMonth": {
+                  "type": ["string", "null"],
+                  "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+                  "description": "Calendar month `YYYY-MM`."
+                },
+                "recruiter": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "fullName": { "type": "string" },
+                    "isActive": { "type": "boolean" }
+                  },
+                  "required": ["id", "fullName", "isActive"],
+                  "description": "The recipient; while `PLANNED` the current owner of the application."
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "state",
+                "amountMinor",
+                "expectedOn",
+                "earnedOn",
+                "payoutMonth",
+                "recruiter"
+              ]
+            }
+          }
+        },
+        "required": ["terms", "parts"]
       },
       "Problem": {
         "type": "object",
@@ -54,6 +105,12 @@
         },
         "required": ["type", "status", "code", "requestId"],
         "description": "RFC 9457 problem details; `code` is a stable error code."
+      },
+      "CancellationText": {
+        "type": "object",
+        "properties": { "text": { "type": ["string", "null"] } },
+        "required": ["text"],
+        "additionalProperties": false
       },
       "FirstDayNoShow": {
         "type": "object",
@@ -2447,6 +2504,125 @@
         },
         "required": ["items", "nextCursor"],
         "description": "Newest first."
+      },
+      "BonusPartList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "kind": { "type": "string", "enum": ["DAY_30", "PASS"] },
+                "state": {
+                  "type": "string",
+                  "enum": ["PLANNED", "EARNED", "PAID", "CANCELLED"]
+                },
+                "amountMinor": { "type": "string" },
+                "expectedOn": { "type": "string", "format": "date" },
+                "earnedOn": { "type": ["string", "null"], "format": "date" },
+                "payoutMonth": {
+                  "type": ["string", "null"],
+                  "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+                  "description": "Calendar month `YYYY-MM`."
+                },
+                "recruiter": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "fullName": { "type": "string" },
+                    "isActive": { "type": "boolean" }
+                  },
+                  "required": ["id", "fullName", "isActive"],
+                  "description": "The recipient; while `PLANNED` the current owner of the application."
+                },
+                "verticalId": { "type": "string", "format": "uuid" },
+                "candidate": {
+                  "type": "object",
+                  "properties": {
+                    "number": { "type": "string" },
+                    "fullName": {
+                      "type": ["string", "null"],
+                      "description": "`null` for a deleted or purged candidate."
+                    }
+                  },
+                  "required": ["number", "fullName"]
+                },
+                "vacancyTitle": { "type": "string" },
+                "positionName": { "type": ["string", "null"] },
+                "link": {
+                  "type": "object",
+                  "properties": {
+                    "candidateId": { "type": "string", "format": "uuid" },
+                    "applicationId": { "type": "string", "format": "uuid" },
+                    "vacancyId": {
+                      "type": ["string", "null"],
+                      "format": "uuid"
+                    }
+                  },
+                  "required": ["candidateId", "applicationId", "vacancyId"],
+                  "description": "Only for a viewer who can open the application; absent for Finance."
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "state",
+                "amountMinor",
+                "expectedOn",
+                "earnedOn",
+                "payoutMonth",
+                "recruiter",
+                "verticalId",
+                "candidate",
+                "vacancyTitle",
+                "positionName"
+              ]
+            }
+          },
+          "totals": {
+            "type": "object",
+            "properties": {
+              "PLANNED": {
+                "type": "object",
+                "properties": {
+                  "count": { "type": "integer", "minimum": 0 },
+                  "amountMinor": { "type": "string" }
+                },
+                "required": ["count", "amountMinor"]
+              },
+              "EARNED": {
+                "type": "object",
+                "properties": {
+                  "count": { "type": "integer", "minimum": 0 },
+                  "amountMinor": { "type": "string" }
+                },
+                "required": ["count", "amountMinor"]
+              },
+              "PAID": {
+                "type": "object",
+                "properties": {
+                  "count": { "type": "integer", "minimum": 0 },
+                  "amountMinor": { "type": "string" }
+                },
+                "required": ["count", "amountMinor"]
+              },
+              "CANCELLED": {
+                "type": "object",
+                "properties": {
+                  "count": { "type": "integer", "minimum": 0 },
+                  "amountMinor": { "type": "string" }
+                },
+                "required": ["count", "amountMinor"]
+              }
+            },
+            "description": "Every filter except `state` applies; one entry for each state."
+          },
+          "nextCursor": { "type": ["string", "null"] }
+        },
+        "required": ["items", "totals", "nextCursor"],
+        "description": "Nearest date first: `earnedOn`, else `expectedOn`."
       },
       "BonusPositionList": {
         "type": "object",
@@ -9430,6 +9606,63 @@
     "parameters": {}
   },
   "paths": {
+    "/applications/{applicationId}/bonus": {
+      "get": {
+        "operationId": "getApplicationBonus",
+        "summary": "The fixed bonus and the parts of one application (BONUS-02, BONUS-14, D28). `terms` only for an Admin, the Head Recruiter of the vertical and the current owner; `parts` by the bonus read scope. 404 for Finance, for a caller without a bonus grant and for a readable application without a bonus right",
+        "tags": ["Bonuses"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "applicationId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApplicationBonus" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/applications/{applicationId}/cancellation-text": {
       "get": {
         "operationId": "getCancellationText",
@@ -21632,6 +21865,120 @@
           },
           "403": {
             "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bonus/parts": {
+      "get": {
+        "operationId": "listBonusParts",
+        "summary": "Bonus parts with totals per state (BONUS-14, BONUS-20, STAT-06): a Recruiter the own parts, a Head Recruiter the vertical, Admin and Finance (2FA) all. 404 without the grant, and for another `recipientId` when only own parts are readable",
+        "tags": ["Bonuses"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["PLANNED", "EARNED", "PAID", "CANCELLED"],
+              "description": "Omitted: `PLANNED` and `EARNED`, or every state when `payoutMonth` is given."
+            },
+            "required": false,
+            "description": "Omitted: `PLANNED` and `EARNED`, or every state when `payoutMonth` is given.",
+            "name": "state",
+            "in": "query"
+          },
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": false,
+            "name": "recipientId",
+            "in": "query"
+          },
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": false,
+            "name": "verticalId",
+            "in": "query"
+          },
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": false,
+            "name": "positionId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "description": "Calendar month `YYYY-MM`."
+            },
+            "required": false,
+            "description": "Calendar month `YYYY-MM`.",
+            "name": "payoutMonth",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 50
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z)_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$",
+              "description": "Opaque `nextCursor` from the previous page."
+            },
+            "required": false,
+            "description": "Opaque `nextCursor` from the previous page.",
+            "name": "cursor",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BonusPartList" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }

@@ -414,6 +414,19 @@ Dev and perf seeds set `bonus_launched_at` and fixed terms.
 | `GET /bonus/changes`     | without the request right, a `decide` right withheld for lack of aal2 answers 401 `MFA_REQUIRED`                                                                                     |
 | Audit field `changeId`   | no Ukrainian label                                                                                                                                                                   |
 
+### Errata, slice g1
+
+| Point                        | As built                                                                                                                                              |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bonus.read`, scope own      | `EARNED`, `PAID`, `CANCELLED` by `recipient_id` in any vertical; `PLANNED` by the current owner inside the role vertical; `can()` has the same rule   |
+| `GET /bonus/parts` filters   | adds `positionId` (STORY-BONUS-14-1); `recipientId` means the recipient, or the owner while `PLANNED`; an own-only viewer asking for another gets 404 |
+| Default states               | `PLANNED` and `EARNED`; every state when `payoutMonth` is given                                                                                       |
+| Totals                       | every filter except `state`, so the four totals stay while the list shows some states                                                                 |
+| Order                        | `earned_on`, else `expected_on`, ascending, then `id`; no new index, about 20 ms per statement at 20 000 parts                                        |
+| `link`                       | present only when the viewer can open the application and the candidate is not deleted; `vacancyId` null without `vacancy.read`                       |
+| Grouping per recruiter       | not in the API; slice g2 groups or filters by `recipientId`                                                                                           |
+| Application bonus, who reads | Admin, Head Recruiter of the vertical, the current owner, or a reader of the application who has a visible part; others 404                           |
+
 ## 11. UI and performance
 
 | Screen                  | Decision                                                                                                   |
