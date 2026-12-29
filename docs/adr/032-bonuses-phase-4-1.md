@@ -125,6 +125,16 @@ Built in slice d2:
 
 Grants: `SELECT, INSERT, DELETE` + `UPDATE(state, amount_minor, expected_on, earned_on, recipient_id, cancelled_at, payout_month, paid_at, paid_by, updated_at)`. Revoke from `PUBLIC`, `anon`, `authenticated`, `service_role` as in 0049. No new DB role; `app_purge` gets nothing.
 
+Built in slice e:
+
+| Point         | Rule                                                                                                                       |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Payer CHECK   | `paid_by IS NULL OR paid_by IS DISTINCT FROM recipient_id`: the plain form rejects every unpaid row without a recipient    |
+| Grants        | `recipient_is_admin` is in the `UPDATE` list: the sync writes it                                                           |
+| Move          | a changed `vacancy_id` keeps old terms only with an `EARNED` or `PAID` part (or before the launch on a row never fixed)    |
+| Audit         | automatic part changes write `entity_event` only (§8.1 lists no audit row for them)                                        |
+| Demo and perf | the demo seed builds parts through the sync and marks one `DAY_30` part paid; it has no payment event. Perf seed: no parts |
+
 ## 4. Pure domain (`server/domain/bonus/`, injected clock)
 
 ```ts

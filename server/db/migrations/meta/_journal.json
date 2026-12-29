@@ -358,6 +358,13 @@
       "when": 1798534851139,
       "tag": "0052_application_bonus_terms",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1798537917209,
+      "tag": "0053_bonus_parts",
+      "breakpoints": true
     }
   ]
 }

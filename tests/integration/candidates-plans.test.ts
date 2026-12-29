@@ -109,6 +109,8 @@ function expectIndex(text: string, index: string | string[], label: string) {
 const INDEXES: Record<string, string> = {
   application_active_in_group_uq:
     "UNIQUE btree (candidate_id, position_id) WHERE ((deleted_at IS NULL) AND (stage = ANY (ARRAY['NEW'::text, 'IN_WORK'::text, 'SUBMITTED_TO_TL'::text, 'TL_INTERVIEW'::text, 'POLYGRAPH'::text, 'OFFER'::text, 'PROBATION'::text])))",
+  application_bonus_hiring_idx:
+    "btree (id) WHERE ((bonus_amount_minor IS NOT NULL) AND (stage = ANY (ARRAY['OFFER'::text, 'PROBATION'::text, 'PROBATION_PASSED'::text])))",
   application_board_owner_idx:
     "btree (owner_id, stage, stage_entered_at DESC, id DESC) WHERE ((deleted_at IS NULL) AND (stage = ANY (ARRAY['NEW'::text, 'IN_WORK'::text, 'SUBMITTED_TO_TL'::text, 'TL_INTERVIEW'::text, 'POLYGRAPH'::text, 'OFFER'::text, 'PROBATION'::text])))",
   application_board_sourcer_idx:

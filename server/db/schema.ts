@@ -30,6 +30,8 @@ import {
   BONUS_AMOUNT_MAX_MINOR,
   BONUS_CHANGE_MODES,
   BONUS_CHANGE_STATUSES,
+  BONUS_PART_KINDS,
+  BONUS_PART_STATES,
   BONUS_REASON_MAX,
   BONUS_SCHEMES,
 } from '../../lib/bonus-options';
@@ -1429,6 +1431,11 @@ export const application = app
         .where(
           sql`${t.deletedAt} IS NULL AND ${t.stage} IN (${sql.raw(activeStageList)}) AND ${t.maxStageReached} >= 3`,
         ),
+      index('application_bonus_hiring_idx')
+        .on(t.id)
+        .where(
+          sql`${t.bonusAmountMinor} is not null AND ${t.stage} IN ('OFFER','PROBATION','PROBATION_PASSED')`,
+        ),
       index('application_tl_recorded_idx')
         .on(t.teamLeadId, t.tlDecidedAt.desc().nullsFirst())
         .where(
@@ -2360,6 +2367,81 @@ export const bonusChange = app
       index('bonus_change_pending_idx')
         .on(t.requestedAt.desc(), t.id)
         .where(sql`${t.status} = 'PENDING'`),
+    ],
+  )
+  .enableRLS();
+
+export const bonusPart = app
+  .table(
+    'bonus_part',
+    {
+      id: uuid('id').primaryKey().defaultRandom(),
+      applicationId: uuid('application_id').notNull(),
+      verticalId: uuid('vertical_id').notNull(),
+      kind: text('kind', { enum: BONUS_PART_KINDS }).notNull(),
+      amountMinor: bigint('amount_minor', { mode: 'bigint' }).notNull(),
+      state: text('state', { enum: BONUS_PART_STATES }).notNull(),
+      expectedOn: date('expected_on').notNull(),
+      earnedOn: date('earned_on'),
+      recipientId: userRef('recipient_id'),
+      recipientIsAdmin: boolean('recipient_is_admin').notNull().default(false),
+      cancelledAt: instant('cancelled_at'),
+      payoutMonth: date('payout_month'),
+      paidAt: instant('paid_at'),
+      paidBy: userRef('paid_by'),
+      ...timestamps(),
+    },
+    (t) => [
+      unique('bonus_part_application_kind_uq').on(t.applicationId, t.kind),
+      foreignKey({
+        name: 'bonus_part_application_fk',
+        columns: [t.applicationId, t.verticalId],
+        foreignColumns: [application.id, application.verticalId],
+      }).onDelete('restrict'),
+      check(
+        'bonus_part_kind_chk',
+        sql`${t.kind} IN (${sqlList(BONUS_PART_KINDS)})`,
+      ),
+      check(
+        'bonus_part_state_chk',
+        sql`${t.state} IN (${sqlList(BONUS_PART_STATES)})`,
+      ),
+      check('bonus_part_amount_chk', sql`${t.amountMinor} > 0`),
+      check(
+        'bonus_part_earned_chk',
+        sql`(${t.state} IN ('EARNED','PAID')) = (${t.earnedOn} is not null)`,
+      ),
+      check(
+        'bonus_part_recipient_chk',
+        sql`(${t.state} = 'PLANNED') = (${t.recipientId} is null)`,
+      ),
+      check(
+        'bonus_part_cancelled_chk',
+        sql`(${t.state} = 'CANCELLED') = (${t.cancelledAt} is not null)`,
+      ),
+      check(
+        'bonus_part_paid_chk',
+        sql`(${t.state} = 'PAID') = (${t.payoutMonth} is not null) and (${t.state} = 'PAID') = (${t.paidAt} is not null) and (${t.state} = 'PAID') = (${t.paidBy} is not null)`,
+      ),
+      check(
+        'bonus_part_payout_month_chk',
+        sql`extract(day from ${t.payoutMonth}) = 1`,
+      ),
+      check(
+        'bonus_part_payer_chk',
+        sql`${t.paidBy} is null or ${t.paidBy} is distinct from ${t.recipientId}`,
+      ),
+      index('bonus_part_earned_idx')
+        .on(t.earnedOn.desc().nullsFirst(), t.id)
+        .where(sql`${t.state} = 'EARNED'`),
+      index('bonus_part_paid_idx')
+        .on(t.payoutMonth.desc().nullsFirst(), t.id)
+        .where(sql`${t.state} = 'PAID'`),
+      index('bonus_part_recipient_idx').on(t.recipientId, t.state, t.id),
+      index('bonus_part_vertical_idx').on(t.verticalId, t.state, t.id),
+      index('bonus_part_planned_idx')
+        .on(t.expectedOn, t.applicationId)
+        .where(sql`${t.state} = 'PLANNED'`),
     ],
   )
   .enableRLS();
