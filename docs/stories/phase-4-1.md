@@ -335,6 +335,8 @@ Reused from `uk.json`: «Зберегти», «Скасувати», «Повт�
 
 ## 14. Питання власнику
 
+> Answered 2026-12-29: all recommendations and the texts of §13 are approved (D313 – D318).
+
 | Q     | Question                                                                                     | Why it matters                                                  | Options                                                                                                                                                                       | Recommendation |
 | ----- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
 | Q-285 | At launch no position has an amount yet. When do current candidates get it (BONUS-21)?       | An automatic fill on the release day finds nothing              | a) one-time Admin button after entering amounts; a part 1 that is already due is earned on that day; b) automatically at the first amount of each position                    | a)             |

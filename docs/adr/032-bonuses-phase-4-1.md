@@ -1,6 +1,6 @@
 # ADR-032: Phase 4.1 — Bonuses
 
-Status: **Proposed** (2026-12-29). Sources: PRD §9 (BONUS-01..21), §2.3, VAC-08, D301 – D312. Patterns: ADR-030 (write shell, guards), ADR-003, ADR-004. Stories: `docs/stories/phase-4-1.md`. Its questions Q-285 – Q-295 are open; this ADR follows their recommendations.
+Status: **Accepted** (2026-12-29). Sources: PRD §9 (BONUS-01..21), §2.3, VAC-08, D301 – D312. Patterns: ADR-030 (write shell, guards), ADR-003, ADR-004. Stories: `docs/stories/phase-4-1.md`. Its questions are answered as recommended (D313 – D318), including the 24-hour correction of a vacancy amount (D317).
 
 ## 1. Context: code on `main`
 
@@ -48,6 +48,7 @@ All money: `bigint` USD minor units; amounts are whole dollars: `amount > 0 AND 
 | `amount_minor`, `scheme`                            | amount only with `SET`; scheme only for a position                  |
 | `base_override`, `base_amount_minor`, `base_scheme` | values when proposed (stale check, history)                         |
 | `reason`                                            | NN, 1..500 chars                                                    |
+| `corrects_id`                                       | null, or the vacancy change this row corrects (D317)                |
 | `status`                                            | `PENDING`, `APPROVED`, `DECLINED`, `WITHDRAWN`, `SUPERSEDED`        |
 | `requested_by/at`                                   | NN                                                                  |
 | `decided_by/at`, `decline_reason`                   | set exactly when not `PENDING`; decline reason only with `DECLINED` |
@@ -399,13 +400,11 @@ Sequential: migration journal and `schema.ts` (a3 → d2 → e), `messages/uk.js
 | A new write path skips the sync                                        | job self-heal; integration test per path   |
 | Daily job failure                                                      | `job_run`, catch-up, idempotent            |
 
-## 15. Open owner questions
+## 15. Owner answers
 
-Q-285 – Q-295 are in stories §14; the build follows their recommendation. Q-286, Q-287 and Q-292 shape §3 – §4 and need an answer before slices a3 and d1. Q-287 is an exception to D307. One more:
+Q-285 – Q-295 and the 24-hour correction are approved (D313 – D318).
 
-| Question                                                                 | Recommendation                                       | Built until answered |
-| ------------------------------------------------------------------------ | ---------------------------------------------------- | -------------------- |
-| Admin makes a typo in a vacancy amount; the 2-month limit blocks the fix | Admin may correct within 24 hours; it does not count | no window            |
+24-hour correction (slice b): only an Admin, only the latest approved change of the vacancy made by an Admin, within 24 hours of `decided_at`; the row has `corrects_id` pointing to it; the limit keeps counting from the first change of the chain; the window is not extended by a correction.
 
 ## 16. Consequences
 
