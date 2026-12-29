@@ -14,6 +14,7 @@ import { fixedClock } from '../../server/domain/clock';
 import { listApplicationBoard } from '../../server/services/application-board';
 import { getApplicationProbation } from '../../server/services/probation-read';
 import { offerFixtures, terms } from './offer-fixtures';
+import { allowHandMadeApplications } from '../support/hand-made-applications';
 import {
   apiRequest,
   createRouteDatabase,
@@ -100,6 +101,7 @@ const notFound = (email: string, id: string) =>
 beforeAll(async () => {
   process.env.APP_URL = 'http://localhost:3000';
   db = await createRouteDatabase();
+  await allowHandMadeApplications(db.admin);
   holder.db = drizzle(db.runtime, { schema });
   await db.admin`update app.app_user set activated_at = now()
     where id = ${demoId('user:vasyl.tl@demo')}`;
