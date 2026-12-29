@@ -250,11 +250,17 @@ describe('closed probation [PROB-02..04, D283]', () => {
     expect(await actionsOf(ADMIN, DENYS, at)).toEqual([offered('undo', true)]);
     const [other] = await db.admin<{ id: string }[]>`insert into app.application
       (candidate_id, vacancy_id, vertical_id, position_id, stage, max_stage_reached,
-        owner_id, sourcer_id, source_type, stage_entered_at, last_activity_at, created_by)
+        owner_id, sourcer_id, source_type, stage_entered_at, last_activity_at, created_by,
+        bonus_amount_minor, bonus_scheme, bonus_fixed_at)
       select a.candidate_id, v.id, a.vertical_id, a.position_id, 'NEW', 1,
-        a.owner_id, a.sourcer_id, 'DIRECT', now(), now(), a.owner_id
+        a.owner_id, a.sourcer_id, 'DIRECT', now(), now(), a.owner_id,
+        terms.amount, case when terms.amount is not null then p.bonus_scheme end, now()
       from app.application a join app.vacancy v on v.position_id = a.position_id
         and v.vertical_id = a.vertical_id and v.id <> a.vacancy_id and v.status = 'OPEN'
+      join app.position p on p.id = v.position_id
+      cross join lateral (select case when p.bonus_scheme is null then null
+        when v.bonus_override then v.bonus_amount_minor
+        else p.bonus_amount_minor end as amount) terms
       where a.id = ${DENYS} order by v.id limit 1 returning id`;
     expect(await actionsOf(ADMIN, DENYS, at)).toEqual([]);
     await db.admin`update app.application set deleted_at = now(),
