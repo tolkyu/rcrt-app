@@ -1,6 +1,6 @@
 import { and, asc, eq, gt, sql } from 'drizzle-orm';
 import type { DbExecutor } from '../db';
-import { application } from '../db/schema';
+import { application, candidate, vacancy } from '../db/schema';
 import type { KyivDate } from '../domain/pipeline/working-days';
 
 export async function listBonusDue(
@@ -61,5 +61,26 @@ export async function lockApplicationForBonus(
     .from(application)
     .where(eq(application.id, applicationId))
     .for('update', { skipLocked: true });
+  return row ?? null;
+}
+
+export async function lockCandidateForBonus(
+  db: DbExecutor,
+  candidateId: string,
+) {
+  const [row] = await db
+    .select({ id: candidate.id })
+    .from(candidate)
+    .where(eq(candidate.id, candidateId))
+    .for('no key update', { skipLocked: true });
+  return row ?? null;
+}
+
+export async function lockVacancyForBonus(db: DbExecutor, vacancyId: string) {
+  const [row] = await db
+    .select({ id: vacancy.id })
+    .from(vacancy)
+    .where(eq(vacancy.id, vacancyId))
+    .for('share', { skipLocked: true });
   return row ?? null;
 }

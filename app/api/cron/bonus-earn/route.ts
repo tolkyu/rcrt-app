@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { problemResponse } from '@/server/http/problem';
 import { runBonusEarnNow } from '@/server/jobs/bonus-earn';
+import { describeError, logger } from '@/server/observability/logger';
 import { isCronAuthorized } from '@/server/security/cron-auth';
 
 export const dynamic = 'force-dynamic';
@@ -14,7 +15,17 @@ export async function GET(request: Request) {
     )
   )
     return problemResponse(404, 'NOT_FOUND', randomUUID());
-  return Response.json(await runBonusEarnNow(), {
-    headers: { 'Cache-Control': 'no-store' },
-  });
+  try {
+    const result = await runBonusEarnNow();
+    if (result.status === 'FAILED')
+      return problemResponse(500, 'INTERNAL_ERROR', randomUUID());
+    return Response.json(result, { headers: { 'Cache-Control': 'no-store' } });
+  } catch (error) {
+    const requestId = randomUUID();
+    logger.error(
+      { requestId, jobName: 'bonus-earn', err: describeError(error) },
+      'bonus cron failed',
+    );
+    return problemResponse(500, 'INTERNAL_ERROR', requestId);
+  }
 }

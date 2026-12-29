@@ -1,10 +1,10 @@
 import type { SystemContext } from '../context/request-context';
-import {
-  lockCandidateRow,
-  lockVacancyForTransition,
-} from '../repositories/application';
 import { findApplicationRefs } from '../repositories/application-transition';
-import { lockApplicationForBonus } from '../repositories/bonus-earn';
+import {
+  lockApplicationForBonus,
+  lockCandidateForBonus,
+  lockVacancyForBonus,
+} from '../repositories/bonus-earn';
 import { liveApplicationWhere } from '../repositories/polygraph';
 import { syncBonusParts } from './shared/sync-bonus-parts';
 
@@ -18,8 +18,9 @@ export async function earnDueBonus(
       liveApplicationWhere(),
       applicationId,
     );
-    if (!refs || !(await lockCandidateRow(tx, refs.candidateId))) return false;
-    if (!(await lockVacancyForTransition(tx, refs.vacancyId))) return false;
+    if (!refs || !(await lockCandidateForBonus(tx, refs.candidateId)))
+      return false;
+    if (!(await lockVacancyForBonus(tx, refs.vacancyId))) return false;
     const row = await lockApplicationForBonus(tx, applicationId);
     if (
       !row ||

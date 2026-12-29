@@ -208,6 +208,14 @@ export const bonusLaunchSchema = z
   .object({
     launched: z.boolean(),
     applicationCount: z.int().nonnegative(),
+    positions: z.array(
+      z.object({
+        positionId: z.uuid(),
+        positionName: z.string(),
+        applicationCount: z.int().nonnegative(),
+        hasAmount: z.boolean(),
+      }),
+    ),
   })
   .meta({ id: 'BonusLaunch' });
 export type BonusLaunch = z.infer<typeof bonusLaunchSchema>;

@@ -1,11 +1,20 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { BonusChange, BonusPositionList } from '../../lib/schemas/bonus';
+import type {
+  BonusChange,
+  BonusLaunch,
+  BonusPositionList,
+} from '../../lib/schemas/bonus';
 import messages from '../../messages/uk.json' with { type: 'json' };
 import { checkAccessibility } from '../support/accessibility';
 import { MUTATION_HEADERS, sessionFile } from '../support/e2e-session';
 import { openHydrated } from '../support/hydration';
 import { toastWith, topmostAt } from '../support/toast';
-import { captureScreen, forEachTheme, viewportOf } from './screens';
+import {
+  captureScreen,
+  forEachTheme,
+  installFixedClock,
+  viewportOf,
+} from './screens';
 
 test.describe.configure({ mode: 'default' });
 
@@ -146,6 +155,167 @@ test.describe('Admin [BONUS-01, BONUS-18, D303]', () => {
       await expect(dialog(page)).toContainText(t.errors.scheme);
       await shot('494-admin-bonuses-dialog-errors');
     });
+  });
+});
+
+test.describe('Admin launches bonuses once [BONUS-21]', () => {
+  test.use({ storageState: sessionFile('admin@demo') });
+
+  const preview: BonusLaunch = {
+    launched: false,
+    applicationCount: 3,
+    positions: [
+      {
+        positionId: '00000000-0000-4000-8000-000000000501',
+        positionName: SEEDED,
+        applicationCount: 2,
+        hasAmount: true,
+      },
+      {
+        positionId: '00000000-0000-4000-8000-000000000502',
+        positionName: DESIGNER,
+        applicationCount: 1,
+        hasAmount: false,
+      },
+    ],
+  };
+  const launchDialog = (page: Page) => page.getByRole('alertdialog');
+  const launchButton = (page: Page) =>
+    page.getByRole('button', { name: t.launch.button, exact: true });
+
+  test('loads the preview, captures missing amounts and retires a concurrent launch [SHOT-01..03]', async ({
+    page,
+  }, testInfo) => {
+    await installFixedClock(page);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    let releasePreview!: () => void;
+    const previewReady = new Promise<void>((resolve) => {
+      releasePreview = resolve;
+    });
+    let releaseLaunch!: () => void;
+    const launchReady = new Promise<void>((resolve) => {
+      releaseLaunch = resolve;
+    });
+    let reads = 0;
+    let writes = 0;
+    let launched = false;
+    await page.route(`${API}/launch`, async (route) => {
+      if (route.request().method() === 'GET') {
+        reads += 1;
+        await previewReady;
+        await route.fulfill({
+          json: launched
+            ? { launched: true, applicationCount: 0, positions: [] }
+            : preview,
+        });
+        return;
+      }
+      writes += 1;
+      expect(route.request().postDataJSON()).toEqual({ confirm: true });
+      await launchReady;
+      launched = true;
+      await route.fulfill({
+        status: 409,
+        json: { code: 'BONUS_ALREADY_LAUNCHED' },
+      });
+    });
+    try {
+      await openHydrated(page, PAGE);
+      await expect.poll(() => reads).toBeGreaterThan(0);
+      await expect(launchButton(page)).toHaveCount(0);
+      releasePreview();
+      await expect(launchButton(page)).toBeEnabled();
+
+      await forEachTheme(page, async (theme) => {
+        await openHydrated(page, PAGE);
+        await launchButton(page).click();
+        const modal = launchDialog(page);
+        const positions = modal.getByRole('list', { name: t.launch.positions });
+        await expect(positions.getByRole('listitem')).toHaveCount(2);
+        for (const position of preview.positions) {
+          const entry = positions
+            .getByRole('listitem')
+            .filter({ hasText: position.positionName });
+          await expect(entry).toContainText(
+            t.launch.positionCount.replace(
+              '{count}',
+              String(position.applicationCount),
+            ),
+          );
+          await expect(entry.getByText(t.launch.missingAmount)).toHaveCount(
+            position.hasAmount ? 0 : 1,
+          );
+        }
+        await checkAccessibility(page, testInfo);
+        if (viewportOf(testInfo) === 'desktop' || theme === 'light')
+          await captureScreen(
+            page,
+            testInfo,
+            `504-admin-bonus-launch-preview-${viewportOf(testInfo)}-${theme}.png`,
+            'phase-4',
+          );
+        await modal
+          .getByRole('button', { name: messages.common.cancel, exact: true })
+          .click();
+        await expect(modal).toHaveCount(0);
+        await expect(launchButton(page)).toBeFocused();
+      });
+
+      await launchButton(page).click();
+      const confirm = launchDialog(page).getByRole('button', {
+        name: t.launch.button,
+        exact: true,
+      });
+      await confirm.dblclick();
+      await expect(confirm).toHaveAttribute('aria-busy', 'true');
+      await confirm.press('Enter');
+      await expect.poll(() => writes).toBe(1);
+      await page.keyboard.press('Escape');
+      await expect(launchDialog(page)).toBeVisible();
+      releaseLaunch();
+      await expect(launchDialog(page)).toHaveCount(0);
+      await expect(launchButton(page)).toHaveCount(0);
+      await expect(page.locator('#bonus-search')).toBeFocused();
+      await expect(toastWith(page, t.launch.alreadyLaunched)).toBeVisible();
+      expect(writes).toBe(1);
+    } finally {
+      releasePreview();
+      releaseLaunch();
+    }
+  });
+
+  test('blocks confirmation after MFA expires and keeps the verification return route', async ({
+    page,
+  }, testInfo) => {
+    await installFixedClock(page);
+    let writes = 0;
+    await page.route(`${API}/launch`, async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({ json: preview });
+        return;
+      }
+      writes += 1;
+      await route.fulfill({ status: 401, json: { code: 'MFA_REQUIRED' } });
+    });
+    await openHydrated(page, PAGE);
+    await launchButton(page).click();
+    const modal = launchDialog(page);
+    const confirm = modal.getByRole('button', {
+      name: t.launch.button,
+      exact: true,
+    });
+    await confirm.click();
+    await expect(
+      modal.getByRole('link', { name: messages.settings.common.mfaVerify }),
+    ).toHaveAttribute('href', '/mfa/verify?next=%2Fsettings%2Fbonuses');
+    await expect(confirm).toHaveAttribute('aria-disabled', 'true');
+    await confirm.press('Enter');
+    await checkAccessibility(page, testInfo);
+    expect(writes).toBe(1);
+    await modal
+      .getByRole('button', { name: messages.common.cancel, exact: true })
+      .click();
+    await expect(launchButton(page)).toBeFocused();
   });
 });
 

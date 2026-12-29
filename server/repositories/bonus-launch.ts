@@ -20,14 +20,21 @@ const effectiveAmount = sql`case
   when ${vacancy.bonusOverride} then ${vacancy.bonusAmountMinor}
   else ${position.bonusAmountMinor} end`;
 
-export async function countLaunchTargets(db: DbExecutor): Promise<number> {
-  const [row] = await db
-    .select({ total: count() })
+export async function listLaunchTargets(db: DbExecutor) {
+  return db
+    .select({
+      positionId: position.id,
+      positionName: position.name,
+      applicationCount: count(),
+      hasAmount: sql<boolean>`bool_and(${effectiveAmount} is not null)`,
+      withAmount: sql<number>`count(*) filter (where ${effectiveAmount} is not null)::int`,
+    })
     .from(application)
     .innerJoin(vacancy, eq(vacancy.id, application.vacancyId))
     .innerJoin(position, eq(position.id, vacancy.positionId))
-    .where(and(unfixedInWork, sql`${effectiveAmount} is not null`));
-  return row!.total;
+    .where(unfixedInWork)
+    .groupBy(position.id, position.name)
+    .orderBy(asc(position.name), asc(position.id));
 }
 
 export async function findBonusLaunch(db: DbExecutor): Promise<Date | null> {
@@ -102,10 +109,43 @@ export async function markBonusLaunched(
     .where(eq(appSetting.id, 1));
 }
 
+export async function reselectRowsInWork(db: DbExecutor) {
+  return db
+    .select({ id: application.id, vacancyId: application.vacancyId })
+    .from(application)
+    .where(unfixedInWork)
+    .orderBy(asc(application.id))
+    .for('update');
+}
+
 export async function fixRowsInWork(
   db: DbExecutor,
   now: Date,
+  targets: Awaited<ReturnType<typeof reselectRowsInWork>>,
 ): Promise<number> {
+  if (!targets.length) return 0;
+  const sources = await db
+    .select({ positionId: vacancy.positionId })
+    .from(vacancy)
+    .where(
+      inArray(
+        vacancy.id,
+        targets.map((row) => row.vacancyId),
+      ),
+    )
+    .orderBy(asc(vacancy.id))
+    .for('share');
+  await db
+    .select({ id: position.id })
+    .from(position)
+    .where(
+      inArray(
+        position.id,
+        sources.flatMap((row) => (row.positionId ? [row.positionId] : [])),
+      ),
+    )
+    .orderBy(asc(position.id))
+    .for('share');
   const rows = await db
     .update(application)
     .set({
@@ -115,7 +155,16 @@ export async function fixRowsInWork(
     })
     .from(vacancy)
     .innerJoin(position, eq(position.id, vacancy.positionId))
-    .where(and(eq(vacancy.id, application.vacancyId), unfixedInWork))
+    .where(
+      and(
+        eq(vacancy.id, application.vacancyId),
+        unfixedInWork,
+        inArray(
+          application.id,
+          targets.map((row) => row.id),
+        ),
+      ),
+    )
     .returning({ amount: application.bonusAmountMinor });
   return rows.filter((row) => row.amount !== null).length;
 }

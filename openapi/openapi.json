@@ -2452,9 +2452,27 @@
         "type": "object",
         "properties": {
           "launched": { "type": "boolean" },
-          "applicationCount": { "type": "integer", "minimum": 0 }
+          "applicationCount": { "type": "integer", "minimum": 0 },
+          "positions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "positionId": { "type": "string", "format": "uuid" },
+                "positionName": { "type": "string" },
+                "applicationCount": { "type": "integer", "minimum": 0 },
+                "hasAmount": { "type": "boolean" }
+              },
+              "required": [
+                "positionId",
+                "positionName",
+                "applicationCount",
+                "hasAmount"
+              ]
+            }
+          }
         },
-        "required": ["launched", "applicationCount"]
+        "required": ["launched", "applicationCount", "positions"]
       },
       "ApplyBonusLaunch": {
         "type": "object",

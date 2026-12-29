@@ -4409,6 +4409,20 @@ const groups4 = [
       ['502-admin-bonus-decline', 'Відхилення запиту'],
     ].map(([file, heading]) => ({ file, dir: 'phase-4', heading })),
   },
+  {
+    screen: 'Запуск бонусів чинним кандидатам',
+    role: 'Адміністратор',
+    roles: ['Адміністратор'],
+    states: [
+      {
+        file: '504-admin-bonus-launch-preview',
+        dir: 'phase-4',
+        heading:
+          'Кількість кандидатів за посадами та попередження про відсутню суму',
+        variants: ['desktop-light', 'desktop-dark', 'mobile-light'],
+      },
+    ],
+  },
 ];
 const hasPhase4 = existsSync('screenshots/phase-4');
 
