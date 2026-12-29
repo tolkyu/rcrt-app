@@ -61,7 +61,7 @@
   },
   {
     "operation": "createBonusChange",
-    "name": "Head Recruiter cannot change directly",
+    "name": "Head Recruiter cannot choose the scheme",
     "as": "head_recruiter_gambling",
     "headers": {
       "Idempotency-Key": "bonus-change-{{bonus_run}}-head"
@@ -81,8 +81,8 @@
       "amountMinor": "100000",
       "scheme": "SPLIT_30_70"
     },
-    "status": 403,
-    "code": "FORBIDDEN"
+    "status": 400,
+    "code": "SCHEME_NOT_ALLOWED"
   },
   {
     "operation": "createBonusChange",
@@ -412,6 +412,225 @@
     "status": 201
   },
   {
+    "operation": "createBonusChange",
+    "name": "Head Recruiter files a position request",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "bonus-req-{{bonus_run}}-aaaa"
+    },
+    "body": {
+      "target": {
+        "type": "POSITION",
+        "id": "{{bonus_position_id}}"
+      },
+      "mode": "SET",
+      "reason": "Запит з Postman",
+      "expected": {
+        "override": false,
+        "amountMinor": null,
+        "scheme": "SPLIT_30_70"
+      },
+      "amountMinor": "90000"
+    },
+    "status": 201,
+    "script": "bonus-request-created"
+  },
+  {
+    "operation": "createBonusChange",
+    "name": "a second open request is refused",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "bonus-req-{{bonus_run}}-bbbb"
+    },
+    "body": {
+      "target": {
+        "type": "POSITION",
+        "id": "{{bonus_position_id}}"
+      },
+      "mode": "SET",
+      "reason": "Запит з Postman",
+      "expected": {
+        "override": false,
+        "amountMinor": null,
+        "scheme": "SPLIT_30_70"
+      },
+      "amountMinor": "95000"
+    },
+    "status": 409,
+    "code": "BONUS_REQUEST_PENDING"
+  },
+  {
+    "operation": "listBonusChanges",
+    "name": "no token",
+    "as": null,
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "listBonusChanges",
+    "name": "Recruiter cannot open the queue",
+    "as": "recruiter_crypto",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "listBonusChanges",
+    "name": "Head Recruiter reads the open requests",
+    "as": "head_recruiter_gambling",
+    "status": 200,
+    "query": {
+      "status": "PENDING"
+    }
+  },
+  {
+    "operation": "approveBonusChange",
+    "name": "Head Recruiter cannot approve",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "changeId": "{{bonus_request_id}}"
+    },
+    "body": {},
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "approveBonusChange",
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "params": {
+      "changeId": "{{bonus_request_id}}"
+    },
+    "body": {},
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "approveBonusChange",
+    "name": "Admin approves",
+    "as": "admin",
+    "params": {
+      "changeId": "{{bonus_request_id}}"
+    },
+    "body": {},
+    "status": 200
+  },
+  {
+    "operation": "approveBonusChange",
+    "name": "a decided request",
+    "as": "admin",
+    "params": {
+      "changeId": "{{bonus_request_id}}"
+    },
+    "body": {},
+    "status": 409,
+    "code": "BONUS_REQUEST_DECIDED"
+  },
+  {
+    "operation": "createBonusChange",
+    "name": "Head Recruiter files a request to decline",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "bonus-req-{{bonus_run}}-cccc"
+    },
+    "body": {
+      "target": {
+        "type": "POSITION",
+        "id": "{{bonus_position_id}}"
+      },
+      "mode": "SET",
+      "reason": "Запит з Postman",
+      "expected": {
+        "override": false,
+        "amountMinor": "90000",
+        "scheme": "SPLIT_30_70"
+      },
+      "amountMinor": "95000"
+    },
+    "status": 201,
+    "script": "bonus-request-created"
+  },
+  {
+    "operation": "declineBonusChange",
+    "name": "Head Recruiter cannot decline",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "changeId": "{{bonus_request_id}}"
+    },
+    "body": {
+      "reason": "Ні"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "declineBonusChange",
+    "name": "a comment is required",
+    "as": "admin",
+    "params": {
+      "changeId": "{{bonus_request_id}}"
+    },
+    "body": {},
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "declineBonusChange",
+    "name": "Admin declines",
+    "as": "admin",
+    "params": {
+      "changeId": "{{bonus_request_id}}"
+    },
+    "body": {
+      "reason": "Ні"
+    },
+    "status": 200
+  },
+  {
+    "operation": "createBonusChange",
+    "name": "Head Recruiter files a request to withdraw",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "bonus-req-{{bonus_run}}-dddd"
+    },
+    "body": {
+      "target": {
+        "type": "POSITION",
+        "id": "{{bonus_position_id}}"
+      },
+      "mode": "SET",
+      "reason": "Запит з Postman",
+      "expected": {
+        "override": false,
+        "amountMinor": "90000",
+        "scheme": "SPLIT_30_70"
+      },
+      "amountMinor": "99000"
+    },
+    "status": 201,
+    "script": "bonus-request-created"
+  },
+  {
+    "operation": "withdrawBonusChange",
+    "name": "only the author withdraws",
+    "as": "admin",
+    "params": {
+      "changeId": "{{bonus_request_id}}"
+    },
+    "body": {},
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "withdrawBonusChange",
+    "name": "the author withdraws",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "changeId": "{{bonus_request_id}}"
+    },
+    "body": {},
+    "status": 200
+  },
+  {
     "operation": "listVacancies",
     "name": "Admin reads the Team Lead for the bonus run",
     "as": "admin",
@@ -500,7 +719,7 @@
   },
   {
     "operation": "createBonusChange",
-    "name": "vacancy: Head Recruiter cannot change directly",
+    "name": "vacancy: Head Recruiter files a request",
     "as": "head_recruiter_gambling",
     "headers": {
       "Idempotency-Key": "bonus-vac-{{bonus_run}}-head"
@@ -519,8 +738,8 @@
       },
       "amountMinor": "150000"
     },
-    "status": 403,
-    "code": "FORBIDDEN"
+    "status": 201,
+    "script": "bonus-request-pending"
   },
   {
     "operation": "createBonusChange",

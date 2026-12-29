@@ -1,5 +1,11 @@
 import { inArray, or, sql, type SQL } from 'drizzle-orm';
-import { appUser, position, userRole, vertical } from '../db/schema';
+import {
+  appUser,
+  bonusChange,
+  position,
+  userRole,
+  vertical,
+} from '../db/schema';
 import { NotFoundError } from '../http/errors';
 import type { AuthContext } from './context';
 import {
@@ -100,6 +106,13 @@ export const verticalScope: ScopeAdapter<'vertical'> = {
 export const positionScope: ScopeAdapter<'vertical'> = {
   resource: 'vertical',
   VERTICAL: ({ verticalIds }) => inArray(position.verticalId, [...verticalIds]),
+  ASSIGNED: () => sql`false`,
+};
+
+export const bonusChangeScope: ScopeAdapter<'vertical'> = {
+  resource: 'vertical',
+  VERTICAL: ({ verticalIds }) =>
+    inArray(bonusChange.verticalId, [...verticalIds]),
   ASSIGNED: () => sql`false`,
 };
 

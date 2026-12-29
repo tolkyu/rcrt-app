@@ -38,3 +38,33 @@ export const timeIdCursorSchema = z
     description: 'Opaque `nextCursor` from the previous page.',
     example: '2026-11-16T08:00:00.000Z_42',
   });
+
+const UUID_CURSOR =
+  /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z)_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+
+export interface TimeUuidCursor {
+  readonly at: Date;
+  readonly id: string;
+}
+
+export function encodeTimeUuidCursor({ at, id }: TimeUuidCursor): string {
+  return `${at.toISOString()}_${id}`;
+}
+
+export function decodeTimeUuidCursor(value: string): TimeUuidCursor | null {
+  const match = UUID_CURSOR.exec(value);
+  if (!match) return null;
+  const at = new Date(match[1]!);
+  return Number.isNaN(at.getTime()) || at.toISOString() !== match[1]
+    ? null
+    : { at, id: match[2]! };
+}
+
+export const timeUuidCursorSchema = z
+  .string()
+  .max(64)
+  .regex(UUID_CURSOR)
+  .refine((value) => decodeTimeUuidCursor(value) !== null, {
+    message: 'invalid_cursor',
+  })
+  .meta({ description: 'Opaque `nextCursor` from the previous page.' });

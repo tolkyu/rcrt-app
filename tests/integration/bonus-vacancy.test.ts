@@ -443,7 +443,6 @@ const writeDenied: readonly [string, () => RequestContext, number, string][] = [
     401,
     'MFA_REQUIRED',
   ],
-  ['Head Recruiter', () => context('head'), 403, 'FORBIDDEN'],
   ['assigned Recruiter', () => context('recA'), 403, 'FORBIDDEN'],
   ['unassigned Recruiter', () => context('recB'), 404, 'NOT_FOUND'],
   ['Finance', () => context('finance'), 404, 'NOT_FOUND'],

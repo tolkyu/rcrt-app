@@ -5,8 +5,7 @@ import type {
   VacancyBonus,
 } from '../../lib/schemas/bonus';
 import { writeAudit } from '../audit';
-import { can, hasAnyGrant, requirePermission } from '../authz/can';
-import type { VerticalId } from '../authz/types';
+import { hasAnyGrant, requirePermission } from '../authz/can';
 import { vacancyBonusWhere } from '../authz/vacancy-scope';
 import type { RequestContext } from '../context/request-context';
 import {
@@ -16,24 +15,29 @@ import {
 } from '../domain/bonus/changes';
 import { resolveVacancyBonus } from '../domain/bonus/terms';
 import { appendEvent, emitVacancyChange } from '../events';
-import { ConflictError, NotFoundError } from '../http/errors';
+import { NotFoundError } from '../http/errors';
 import { uuidOf } from '../http/params';
 import {
   findBonusChange,
   findLatestVacancyChange,
+  findPendingChange,
   findPositionTerms,
   findVacancyBonusRow,
   insertBonusChange,
   lockVacancyBonusRow,
   setVacancyBonus,
+  supersedePendingChange,
 } from '../repositories/bonus';
 import {
   assertBonusWriteRight,
   assertStepUpNotNeeded,
+  bonusRefusal,
   claimChange,
   dollars,
   money,
+  proposesBonus,
   toChange,
+  toPending,
   type ChangeAttempt,
 } from './shared/bonus-change';
 
@@ -50,16 +54,12 @@ export async function getVacancyBonus(
     id,
   );
   if (!row || row.deletedAt) throw new NotFoundError();
-  const vertical = {
-    type: 'vertical',
-    id: row.verticalId as VerticalId,
-  } as const;
-  const proposes =
-    can(ctx.auth, 'bonus.amount.decide', vertical) ||
-    can(ctx.auth, 'bonus.amount.request', vertical);
-  const [position, latest] = await Promise.all([
+  const proposes = proposesBonus(ctx.auth, row.verticalId);
+  const open = row.status === 'OPEN' || row.status === 'ON_HOLD';
+  const [position, latest, pending] = await Promise.all([
     findPositionTerms(ctx.db, row.positionId),
     proposes ? findLatestVacancyChange(ctx.db, id) : null,
+    proposes && open ? findPendingChange(ctx.db, { vacancyId: id }) : null,
   ]);
   const terms = resolveVacancyBonus(position, row);
   const base = {
@@ -82,6 +82,7 @@ export async function getVacancyBonus(
   const nextChangeOn = nextVacancyChangeOn(latest?.anchorAt ?? null);
   return {
     ...base,
+    pendingChange: pending && toPending(pending, ctx.auth.userId),
     nextChangeFrom:
       nextChangeOn !== null && kyivDate(now) < nextChangeOn
         ? nextChangeOn
@@ -154,14 +155,7 @@ export async function changeVacancyBonus(
       },
       ctx.clock,
     );
-    if (refusal)
-      throw new ConflictError(
-        refusal.code,
-        [],
-        refusal.code === 'BONUS_CHANGE_TOO_SOON'
-          ? { nextChangeOn: refusal.nextChangeOn }
-          : {},
-      );
+    if (refusal) throw bonusRefusal(refusal);
 
     const override = body.mode !== 'INHERIT';
     const row = await insertBonusChange(tx, {
@@ -182,6 +176,12 @@ export async function changeVacancyBonus(
       decidedBy: ctx.auth.userId,
       decidedAt: now,
     });
+    const supersededChangeId = await supersedePendingChange(
+      tx,
+      { vacancyId },
+      ctx.auth.userId,
+      now,
+    );
     await setVacancyBonus(tx, vacancyId, {
       bonusOverride: override,
       bonusAmountMinor: amountMinor,
@@ -200,6 +200,7 @@ export async function changeVacancyBonus(
           amountMinor: money(current.amountMinor),
         },
         to: { override, amountMinor: money(amountMinor) },
+        ...(supersededChangeId && { supersededChangeId }),
       },
       pii: { reason: body.reason },
     });

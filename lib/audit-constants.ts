@@ -96,6 +96,12 @@ export const AUDIT_ACTION_GROUPS = {
     'offer.salary_viewed',
     'offer_template.changed',
   ],
+  bonus: [
+    'bonus.change_requested',
+    'bonus.change_approved',
+    'bonus.change_declined',
+    'bonus.change_withdrawn',
+  ],
   comments: ['comment.added', 'comment.edited', 'comment.deleted'],
   privateNotes: [
     'private_note.added',

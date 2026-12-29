@@ -7,6 +7,7 @@ import {
   BONUS_TARGETS,
   isBonusAmount,
 } from '../bonus-options';
+import { timeUuidCursorSchema } from './cursor';
 import { multilineReason } from './reason';
 import { uuid } from './uuid';
 
@@ -16,6 +17,19 @@ const amountMinor = z.string().refine(isBonusAmount, 'invalid_amount').meta({
   example: '100000',
 });
 const scheme = z.enum(BONUS_SCHEMES);
+
+export const pendingBonusChangeSchema = z
+  .object({
+    id: z.uuid(),
+    mode: z.enum(BONUS_CHANGE_MODES),
+    amountMinor: z.string().nullable(),
+    reason: z.string(),
+    requestedAt: z.iso.datetime(),
+    requestedByName: z.string(),
+    own: z.boolean(),
+  })
+  .meta({ id: 'PendingBonusChange' });
+export type PendingBonusChange = z.infer<typeof pendingBonusChangeSchema>;
 
 export const bonusPositionListQuerySchema = z.object({
   verticalId: uuid.optional(),
@@ -34,6 +48,10 @@ export const bonusPositionListSchema = z
         isActive: z.boolean(),
         amountMinor: z.string().nullable(),
         scheme: scheme.nullable(),
+        pendingChange: pendingBonusChangeSchema.nullable().optional().meta({
+          description:
+            'Only for holders of a bonus decide or request right in the vertical of the row.',
+        }),
       }),
     ),
   })
@@ -101,9 +119,53 @@ export const bonusChangeSchema = z
     reason: z.string(),
     requestedAt: z.iso.datetime(),
     decidedAt: z.iso.datetime().nullable(),
+    declineReason: z.string().nullable(),
   })
   .meta({ id: 'BonusChange' });
 export type BonusChange = z.infer<typeof bonusChangeSchema>;
+
+export const bonusChangeListQuerySchema = z.object({
+  status: z.enum(BONUS_CHANGE_STATUSES).optional(),
+  cursor: timeUuidCursorSchema.optional(),
+});
+export type BonusChangeListQuery = z.input<typeof bonusChangeListQuerySchema>;
+
+export const bonusChangeListSchema = z
+  .object({
+    items: z.array(
+      bonusChangeSchema.extend({
+        verticalId: z.uuid(),
+        targetName: z.string(),
+        requestedByName: z.string(),
+        own: z.boolean(),
+        base: z.object({
+          override: z.boolean(),
+          amountMinor: z.string().nullable(),
+          scheme: scheme.nullable(),
+        }),
+      }),
+    ),
+    nextCursor: z.string().nullable(),
+  })
+  .meta({
+    id: 'BonusChangeList',
+    description:
+      'Newest first. A pending request on a closed or deleted vacancy is reported as SUPERSEDED.',
+  });
+export type BonusChangeList = z.infer<typeof bonusChangeListSchema>;
+
+export const bonusChangeIdParamsSchema = z.object({ changeId: uuid });
+export const approveBonusChangeSchema = z
+  .strictObject({ scheme: scheme.optional() })
+  .meta({ id: 'ApproveBonusChange' });
+export type ApproveBonusChangeInput = z.input<typeof approveBonusChangeSchema>;
+export const declineBonusChangeSchema = z
+  .strictObject({ reason: multilineReason(BONUS_REASON_MAX) })
+  .meta({ id: 'DeclineBonusChange' });
+export type DeclineBonusChangeInput = z.input<typeof declineBonusChangeSchema>;
+export const withdrawBonusChangeSchema = z
+  .strictObject({})
+  .meta({ id: 'WithdrawBonusChange' });
 
 export const VACANCY_BONUS_SOURCES = [
   'POSITION',
@@ -116,6 +178,9 @@ export const vacancyBonusSchema = z
   .object({
     terms: z.object({ amountMinor: z.string(), scheme }).nullable(),
     source: z.enum(VACANCY_BONUS_SOURCES),
+    pendingChange: pendingBonusChangeSchema.nullable().optional().meta({
+      description: 'Only for holders of a bonus decide or request right.',
+    }),
     nextChangeFrom: z.iso.date().nullable().optional().meta({
       description:
         'Only for holders of a bonus decide or request right: the first day of the next change, null when a change is possible today.',

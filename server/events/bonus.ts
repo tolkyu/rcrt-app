@@ -44,6 +44,7 @@ export const BONUS_EVENT_PAYLOADS = {
       changeId: id,
       from: positionTerms,
       to: positionTerms,
+      supersededChangeId: id.optional(),
       ...addressed,
     })
     .strict(),
@@ -52,6 +53,7 @@ export const BONUS_EVENT_PAYLOADS = {
       changeId: id,
       from: vacancyTerms,
       to: vacancyTerms,
+      supersededChangeId: id.optional(),
       ...addressed,
     })
     .strict(),

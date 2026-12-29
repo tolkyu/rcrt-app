@@ -16,6 +16,7 @@ export const BONUS_CHANGE_STATUSES = [
   'SUPERSEDED',
 ] as const;
 export const BONUS_REASON_MAX = 500;
+export const BONUS_CHANGE_PAGE = 50;
 export const BONUS_AMOUNT_MAX_MINOR = 100_000_000n;
 
 export const isBonusAmount = (value: string): boolean =>

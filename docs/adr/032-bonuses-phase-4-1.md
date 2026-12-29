@@ -366,7 +366,17 @@ Dev and perf seeds set `bonus_launched_at` and fixed terms.
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /vacancies/{id}/bonus`           | adds `editing` (stored override and amount for `expected`, position scheme, correction window, next date after a save), only with `nextChangeFrom` |
 | `POST /bonus/changes`, target vacancy | `expected.scheme` is null; the service checks the right after the scoped read, so another vertical answers 404 (story BONUS-16-1)                  |
-| Superseding an open request           | with slice c1                                                                                                                                      |
+| Superseding an open request           | built in slice c1                                                                                                                                  |
+
+### Errata, slice c1
+
+| Point                                    | As built                                                                                                                            |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Superseding                              | the direct change marks the row `SUPERSEDED`; no event type of its own, `supersededChangeId` is in the payload of `*.bonus_changed` |
+| Vacancy request and position scheme      | a changed position scheme does not make the request stale; override and own amount do                                               |
+| Decline and withdraw on a closed vacancy | allowed while the stored row is `PENDING`                                                                                           |
+| Task row in «Мої задачі»                 | with slice c2, together with its rendering                                                                                          |
+| Change DTO                               | adds `declineReason`; the list adds vertical, target name, author name, `own`, base values                                          |
 
 ## 11. UI and performance
 

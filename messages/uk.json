@@ -2077,10 +2077,17 @@
         "applications": "Кандидатури",
         "polygraph": "Поліграф",
         "offer": "Офер",
+        "bonus": "Бонуси",
         "comments": "Коментарі",
         "privateNotes": "Приватні нотатки"
       },
       "actions": {
+        "bonus": {
+          "change_requested": "Запит на зміну бонусу",
+          "change_approved": "Запит на зміну бонусу: затверджено",
+          "change_declined": "Запит на зміну бонусу: відхилено",
+          "change_withdrawn": "Запит на зміну бонусу: відкликано"
+        },
         "polygraph": {
           "assigned": "Призначено HR-менеджера на поліграф",
           "scheduled": "Поліграф заплановано",

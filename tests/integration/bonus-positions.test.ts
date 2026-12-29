@@ -309,7 +309,6 @@ describe('direct Admin change of a position bonus [BONUS-01, BONUS-18, D301]', (
 
 const denied: readonly [keyof typeof roles, Aal, number, string][] = [
   ['admin', 'aal1', 401, 'MFA_REQUIRED'],
-  ['head', 'aal2', 403, 'FORBIDDEN'],
   ['recruiter', 'aal2', 403, 'FORBIDDEN'],
   ['finance', 'aal2', 404, 'NOT_FOUND'],
   ['teamLead', 'aal2', 404, 'NOT_FOUND'],
@@ -344,6 +343,7 @@ describe('who reads position bonuses [D302, D309]', () => {
       isActive: true,
       amountMinor: '100000',
       scheme: 'SPLIT_30_70',
+      pendingChange: null,
     });
   });
 
@@ -361,14 +361,11 @@ describe('who reads position bonuses [D302, D309]', () => {
     expect(await visible(ctx)).toEqual([world.positions.p1]);
   });
 
-  it.each(denied.filter(([role]) => role !== 'head'))(
-    'refuses %s at %s',
-    async (role, aal, status, code) => {
-      await expect(
-        listPositionBonuses(context(roles[role](), aal), {}),
-      ).rejects.toMatchObject({ status, code });
-    },
-  );
+  it.each(denied)('refuses %s at %s', async (role, aal, status, code) => {
+    await expect(
+      listPositionBonuses(context(roles[role](), aal), {}),
+    ).rejects.toMatchObject({ status, code });
+  });
 });
 
 describe('database guards of migration 0051 [ADR-032 §3.1]', () => {

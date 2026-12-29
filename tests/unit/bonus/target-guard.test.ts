@@ -5,7 +5,7 @@ import { contextFor, GAMBLING, roleContext } from '../authz/fixtures';
 const position = { target: { type: 'POSITION' }, amountMinor: 'x' };
 
 describe('position target guard before the body [D302]', () => {
-  it.each(['HEAD_RECRUITER', 'RECRUITER', 'TEAM_LEAD'] as const)(
+  it.each(['RECRUITER', 'TEAM_LEAD', 'HR'] as const)(
     'refuses a %s with a broken body',
     (role) => {
       expect(() =>
@@ -29,6 +29,11 @@ describe('position target guard before the body [D302]', () => {
 
   it.each([
     ['an Admin', roleContext('ADMIN'), position],
+    [
+      'a Head Recruiter, who may request',
+      roleContext('HEAD_RECRUITER'),
+      position,
+    ],
     [
       'a vacancy target',
       roleContext('HEAD_RECRUITER'),

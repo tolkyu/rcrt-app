@@ -41,11 +41,19 @@ async function post(auth: AuthContext) {
 }
 
 describe('POST /bonus/changes refuses before body details [D302]', () => {
-  it('answers a Head Recruiter 403 FORBIDDEN, without field errors', async () => {
+  it.each(['RECRUITER', 'TEAM_LEAD'] as const)(
+    'answers %s without a write or request right 403 or 404, without field errors',
+    async (role) => {
+      const answer = await post(roleContext(role));
+      expect(answer.status).toBe(role === 'RECRUITER' ? 403 : 404);
+      expect(answer.body).not.toHaveProperty('errors');
+    },
+  );
+
+  it('validates the body of a Head Recruiter, who may file a request', async () => {
     const answer = await post(roleContext('HEAD_RECRUITER'));
-    expect(answer.status).toBe(403);
-    expect(answer.body).toMatchObject({ code: 'FORBIDDEN' });
-    expect(answer.body).not.toHaveProperty('errors');
+    expect(answer.status).toBe(400);
+    expect(answer.body).toMatchObject({ code: 'VALIDATION_FAILED' });
   });
 
   it('asks an Admin with the Head role at aal1 for the second factor', async () => {

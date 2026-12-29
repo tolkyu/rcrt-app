@@ -1,8 +1,39 @@
-import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  desc,
+  eq,
+  getTableColumns,
+  gt,
+  isNotNull,
+  lt,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
+import {
+  BONUS_CHANGE_PAGE,
+  type BONUS_CHANGE_STATUSES,
+} from '../../lib/bonus-options';
+import type { TimeUuidCursor } from '../../lib/schemas/cursor';
 import { POSITION_LIST_LIMIT } from '../../lib/schemas/position';
 import type { DbExecutor } from '../db';
-import { bonusChange, position, vacancy } from '../db/schema';
+import {
+  appUser,
+  bonusChange,
+  position,
+  userRole,
+  vacancy,
+} from '../db/schema';
 import type { LatestVacancyChange } from '../domain/bonus/changes';
+
+const pendingColumns = {
+  id: bonusChange.id,
+  mode: bonusChange.mode,
+  amountMinor: bonusChange.amountMinor,
+  reason: bonusChange.reason,
+  requestedAt: bonusChange.requestedAt,
+  requestedBy: bonusChange.requestedBy,
+};
 
 const termColumns = {
   id: position.id,
@@ -21,8 +52,18 @@ export async function listBonusPositions(
       ...termColumns,
       name: position.name,
       isActive: position.isActive,
+      pending: pendingColumns,
+      pendingByName: appUser.fullName,
     })
     .from(position)
+    .leftJoin(
+      bonusChange,
+      and(
+        eq(bonusChange.positionId, position.id),
+        eq(bonusChange.status, 'PENDING'),
+      ),
+    )
+    .leftJoin(appUser, eq(appUser.id, bonusChange.requestedBy))
     .where(
       and(scope, verticalId ? eq(position.verticalId, verticalId) : undefined),
     )
@@ -174,4 +215,146 @@ export async function findLatestVacancyChange(
     direct: latest.requestedBy === latest.decidedBy,
     anchorAt: root.decidedAt!,
   };
+}
+
+type ChangeTarget =
+  { readonly positionId: string } | { readonly vacancyId: string };
+
+const pendingOf = (target: ChangeTarget) =>
+  and(
+    'positionId' in target
+      ? eq(bonusChange.positionId, target.positionId)
+      : eq(bonusChange.vacancyId, target.vacancyId),
+    eq(bonusChange.status, 'PENDING'),
+  );
+
+export async function findPendingChange(db: DbExecutor, target: ChangeTarget) {
+  const [row] = await db
+    .select({ ...pendingColumns, requestedByName: appUser.fullName })
+    .from(bonusChange)
+    .innerJoin(appUser, eq(appUser.id, bonusChange.requestedBy))
+    .where(pendingOf(target))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function supersedePendingChange(
+  db: DbExecutor,
+  target: ChangeTarget,
+  decidedBy: string,
+  decidedAt: Date,
+): Promise<string | undefined> {
+  const [row] = await db
+    .update(bonusChange)
+    .set({ status: 'SUPERSEDED', decidedBy, decidedAt })
+    .where(pendingOf(target))
+    .returning({ id: bonusChange.id });
+  return row?.id;
+}
+
+export async function lockBonusChange(
+  db: DbExecutor,
+  scope: SQL,
+  changeId: string,
+) {
+  const [row] = await db
+    .select()
+    .from(bonusChange)
+    .where(and(eq(bonusChange.id, changeId), scope))
+    .for('no key update')
+    .limit(1);
+  return row ?? null;
+}
+
+export async function findScopedBonusChange(
+  db: DbExecutor,
+  scope: SQL,
+  changeId: string,
+) {
+  const [row] = await db
+    .select()
+    .from(bonusChange)
+    .where(and(eq(bonusChange.id, changeId), scope))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function decideBonusChange(
+  db: DbExecutor,
+  changeId: string,
+  decision: Pick<
+    typeof bonusChange.$inferInsert,
+    'status' | 'decidedBy' | 'decidedAt' | 'declineReason' | 'scheme'
+  >,
+) {
+  const [row] = await db
+    .update(bonusChange)
+    .set(decision)
+    .where(and(eq(bonusChange.id, changeId), eq(bonusChange.status, 'PENDING')))
+    .returning();
+  return row!;
+}
+
+export async function listBonusChanges(
+  db: DbExecutor,
+  scope: SQL,
+  status: (typeof BONUS_CHANGE_STATUSES)[number] | undefined,
+  cursor: TimeUuidCursor | null,
+) {
+  const stale = and(
+    eq(bonusChange.status, 'PENDING'),
+    isNotNull(bonusChange.vacancyId),
+    sql`(${vacancy.deletedAt} is not null or ${vacancy.status} not in ('OPEN', 'ON_HOLD'))`,
+  )!;
+  const byStatus =
+    status === undefined
+      ? undefined
+      : status === 'PENDING'
+        ? sql`${bonusChange.status} = 'PENDING' and not (${stale})`
+        : status === 'SUPERSEDED'
+          ? or(eq(bonusChange.status, 'SUPERSEDED'), stale)
+          : eq(bonusChange.status, status);
+  return db
+    .select({
+      ...getTableColumns(bonusChange),
+      status: sql<
+        (typeof BONUS_CHANGE_STATUSES)[number]
+      >`case when ${stale} then 'SUPERSEDED' else ${bonusChange.status} end`,
+      targetName: sql<string>`coalesce(${position.name}, ${vacancy.title})`,
+      requestedByName: appUser.fullName,
+    })
+    .from(bonusChange)
+    .innerJoin(appUser, eq(appUser.id, bonusChange.requestedBy))
+    .leftJoin(position, eq(position.id, bonusChange.positionId))
+    .leftJoin(vacancy, eq(vacancy.id, bonusChange.vacancyId))
+    .where(
+      and(
+        scope,
+        byStatus,
+        cursor
+          ? or(
+              lt(bonusChange.requestedAt, cursor.at),
+              and(
+                eq(bonusChange.requestedAt, cursor.at),
+                gt(bonusChange.id, cursor.id),
+              ),
+            )
+          : undefined,
+      ),
+    )
+    .orderBy(desc(bonusChange.requestedAt), bonusChange.id)
+    .limit(BONUS_CHANGE_PAGE + 1);
+}
+
+export async function listActiveAdminIds(db: DbExecutor): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ id: appUser.id })
+    .from(appUser)
+    .innerJoin(
+      userRole,
+      and(eq(userRole.userId, appUser.id), eq(userRole.role, 'ADMIN')),
+    )
+    .where(and(eq(appUser.isActive, true), isNotNull(appUser.activatedAt)))
+    .orderBy(appUser.id);
+  return rows.map((row) => row.id);
 }

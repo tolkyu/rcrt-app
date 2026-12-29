@@ -15,45 +15,41 @@ import { writeAudit } from '../audit';
 import { assertCan, hasAnyGrant, requirePermission } from '../authz/can';
 import { findVisibleOrThrow, positionScope, scopeWhere } from '../authz/scopes';
 import type { AuthContext } from '../authz/context';
-import type { PermissionCode } from '../authz/permissions';
 import type { RequestContext } from '../context/request-context';
 import { changeRefusal } from '../domain/bonus/changes';
 import type { BonusSnapshot } from '../domain/bonus/types';
 import { appendEvent } from '../events';
-import { ConflictError, ForbiddenError, ValidationError } from '../http/errors';
-import { assertBonusWriteRight } from './shared/bonus-change';
+import { requestBonusChange } from './bonus-requests';
 import {
   findBonusChange,
   insertBonusChange,
   listBonusPositions,
   lockBonusPosition,
   setPositionBonus,
+  supersedePendingChange,
 } from '../repositories/bonus';
 import { requestHash } from '../security/idempotency';
 import { PositionListOverflowError } from './position';
 import {
+  assertBonusWriteRight,
+  assertStepUpNotNeeded,
+  bonusRefusal,
   claimChange,
   dollars,
   money,
+  proposesBonus,
+  requireBonusAccess,
   toChange,
+  toPending,
   type ChangeAttempt,
 } from './shared/bonus-change';
 import { changeVacancyBonus } from './vacancy-bonus';
-
-function requireBonusAccess(
-  auth: AuthContext,
-  codes: readonly PermissionCode[],
-): void {
-  requirePermission(auth, 'bonus.amount.read');
-  if (!codes.some((code) => hasAnyGrant(auth, code)))
-    throw new ForbiddenError();
-}
 
 export async function listPositionBonuses(
   ctx: RequestContext,
   input: BonusPositionListQuery,
 ): Promise<BonusPositionList> {
-  requireBonusAccess(ctx.auth, ['bonus.amount.decide', 'bonus.amount.request']);
+  requireBonusAccess(ctx.auth);
   const { verticalId } = bonusPositionListQuerySchema.parse(input);
   const rows = await listBonusPositions(
     ctx.db,
@@ -62,9 +58,17 @@ export async function listPositionBonuses(
   );
   if (rows.length > POSITION_LIST_LIMIT) throw new PositionListOverflowError();
   return {
-    items: rows.map((row) => ({
+    items: rows.map(({ pending, pendingByName, ...row }) => ({
       ...row,
       amountMinor: money(row.amountMinor),
+      ...(proposesBonus(ctx.auth, row.verticalId) && {
+        pendingChange:
+          pending &&
+          toPending(
+            { ...pending, requestedByName: pendingByName! },
+            ctx.auth.userId,
+          ),
+      }),
     })),
   };
 }
@@ -75,7 +79,9 @@ export function assertMayChangeBonusTarget(
   auth: AuthContext,
   body: unknown,
 ): void {
-  if (targetSchema.parse(body).target?.type === 'POSITION')
+  if (targetSchema.parse(body).target?.type !== 'POSITION') return;
+  assertStepUpNotNeeded(auth, 'settings.bonus_schemes.manage');
+  if (!hasAnyGrant(auth, 'bonus.amount.request'))
     assertBonusWriteRight(auth, 'settings.bonus_schemes.manage');
 }
 
@@ -93,7 +99,17 @@ export async function changeBonus(
     changeId: randomUUID(),
     now: ctx.clock.now(),
   };
-  return body.target.type === 'VACANCY'
+  const vacancyTarget = body.target.type === 'VACANCY';
+  const direct = vacancyTarget
+    ? 'vacancy.bonus.update'
+    : 'settings.bonus_schemes.manage';
+  assertStepUpNotNeeded(ctx.auth, direct);
+  if (
+    !hasAnyGrant(ctx.auth, direct) &&
+    hasAnyGrant(ctx.auth, 'bonus.amount.request')
+  )
+    return requestBonusChange(ctx, body, attempt);
+  return vacancyTarget
     ? changeVacancyBonus(ctx, body, attempt)
     : changePositionBonus(ctx, body, attempt);
 }
@@ -145,11 +161,7 @@ async function changePositionBonus(
       change,
       ctx.clock,
     );
-    if (refusal?.code === 'SCHEME_REQUIRED')
-      throw new ValidationError([
-        { path: 'body.scheme', code: 'scheme_required' },
-      ]);
-    if (refusal) throw new ConflictError(refusal.code);
+    if (refusal) throw bonusRefusal(refusal);
 
     const scheme = change.scheme ?? current.scheme;
     const row = await insertBonusChange(tx, {
@@ -169,6 +181,12 @@ async function changePositionBonus(
       decidedBy: ctx.auth.userId,
       decidedAt: now,
     });
+    const supersededChangeId = await supersedePendingChange(
+      tx,
+      { positionId },
+      ctx.auth.userId,
+      now,
+    );
     await setPositionBonus(
       tx,
       positionId,
@@ -188,6 +206,7 @@ async function changePositionBonus(
           scheme: current.scheme,
         },
         to: { amountMinor: money(amountMinor), scheme },
+        ...(supersededChangeId && { supersededChangeId }),
       },
       pii: { reason: body.reason },
     });
