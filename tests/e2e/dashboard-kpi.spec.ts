@@ -166,6 +166,7 @@ test.describe('team lead', () => {
       page.getByRole('heading', { level: 1, name: t.title }),
     ).toBeVisible();
     await expect(page.getByRole('list', { name: t.kpiLabel })).toHaveCount(0);
+    await expect(page.getByText(t.subtitle)).toHaveCount(0);
     const response = await page.request.get('/api/v1/dashboard/kpi');
     expect(response.status()).toBe(404);
   });

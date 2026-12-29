@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations } from 'next-intl/server';
 import { KpiRow } from '@/components/dashboard/kpi-row';
+import { HomeColumn } from '@/components/home/home-column';
 import { MyTasks } from '@/components/home/my-tasks';
 import PolygraphQueue from '@/components/home/polygraph-queue';
 import { PageHeader } from '@/components/shell/page-header';
@@ -74,7 +75,10 @@ export default async function HomePage() {
   const tasks = <MyTasks />;
   return (
     <>
-      <PageHeader title={t('title')} subtitle={t('subtitle')} />
+      <PageHeader
+        title={t('title')}
+        subtitle={showKpi ? t('subtitle') : undefined}
+      />
       <HydrationBoundary
         state={dehydrate(queryClient, {
           shouldDehydrateQuery: (query) => query.state.status === 'success',
@@ -83,30 +87,28 @@ export default async function HomePage() {
         <div className="flex flex-col gap-6">
           {showKpi && <KpiRow />}
           {(showTasks || showQueue) && (
-            <div className="order-first grid grid-cols-[minmax(0,1fr)] gap-6 lg:order-none lg:grid-cols-12">
-              <div className="flex min-w-0 flex-col gap-6 lg:col-span-5">
-                {!showTasks ? null : decisionMessages ? (
-                  <NextIntlClientProvider
-                    locale="uk"
-                    timeZone="Europe/Kyiv"
-                    messages={decisionMessages}
-                  >
-                    {tasks}
-                  </NextIntlClientProvider>
-                ) : (
-                  tasks
-                )}
-                {queueMessages && (
-                  <NextIntlClientProvider
-                    locale="uk"
-                    timeZone="Europe/Kyiv"
-                    messages={queueMessages}
-                  >
-                    <PolygraphQueue />
-                  </NextIntlClientProvider>
-                )}
-              </div>
-            </div>
+            <HomeColumn alone={!showKpi}>
+              {!showTasks ? null : decisionMessages ? (
+                <NextIntlClientProvider
+                  locale="uk"
+                  timeZone="Europe/Kyiv"
+                  messages={decisionMessages}
+                >
+                  {tasks}
+                </NextIntlClientProvider>
+              ) : (
+                tasks
+              )}
+              {queueMessages && (
+                <NextIntlClientProvider
+                  locale="uk"
+                  timeZone="Europe/Kyiv"
+                  messages={queueMessages}
+                >
+                  <PolygraphQueue />
+                </NextIntlClientProvider>
+              )}
+            </HomeColumn>
           )}
         </div>
       </HydrationBoundary>

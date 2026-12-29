@@ -1,5 +1,5 @@
-import { KpiRowLoading } from '@/components/dashboard/kpi-row';
+import { HomeLoading } from '@/components/home/home-loading';
 
 export default function Loading() {
-  return <KpiRowLoading />;
+  return <HomeLoading />;
 }

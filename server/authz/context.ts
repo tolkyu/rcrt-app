@@ -134,7 +134,7 @@ export function buildAuthContext(
   };
 }
 
-export function authFromRolesGranting(
+export function countingAuthFromRolesGranting(
   ctx: AuthContext,
   permission: PermissionCode,
   definitions: RoleDefinitions = BUILTIN_ROLES,

@@ -6,7 +6,6 @@ import { useTranslations } from 'next-intl';
 import { SectionError } from '@/components/states/section-error';
 import { Skeleton } from '@/components/ui/skeleton';
 import { dashboardKpiQuery } from '@/lib/queries/dashboard';
-import { meQuery } from '@/lib/queries/me';
 import type { DashboardKpi } from '@/lib/schemas/dashboard';
 import { cn } from '@/lib/utils';
 
@@ -22,7 +21,7 @@ const TILES: readonly { id: TileId; href: string | null }[] = [
 const TILE_BOX =
   'border-border bg-surface flex min-h-24 flex-col justify-between gap-2 rounded-xl border p-4';
 
-function KpiRowSkeleton() {
+export function KpiRowSkeleton() {
   return (
     <div
       role="status"
@@ -33,14 +32,6 @@ function KpiRowSkeleton() {
       ))}
     </div>
   );
-}
-
-export function KpiRowLoading() {
-  const { data: me } = useQuery(meQuery());
-  const shown = me?.grants.some(
-    ({ permission }) => permission === 'dashboard.kpi.read',
-  );
-  return shown ? <KpiRowSkeleton /> : null;
 }
 
 export function KpiRow() {

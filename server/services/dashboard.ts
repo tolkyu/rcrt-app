@@ -4,7 +4,7 @@ import {
   candidateRowReadWhere,
 } from '../authz/candidate-scope';
 import { hasAnyGrant, requirePermission } from '../authz/can';
-import { authFromRolesGranting } from '../authz/context';
+import { countingAuthFromRolesGranting } from '../authz/context';
 import { vacancyReadWhere } from '../authz/vacancy-scope';
 import type { RequestContext } from '../context/request-context';
 import { readDashboardKpi } from '../repositories/dashboard-kpi';
@@ -13,7 +13,7 @@ export async function getDashboardKpi(
   ctx: RequestContext,
 ): Promise<DashboardKpi> {
   requirePermission(ctx.auth, 'dashboard.kpi.read');
-  const auth = authFromRolesGranting(ctx.auth, 'dashboard.kpi.read');
+  const auth = countingAuthFromRolesGranting(ctx.auth, 'dashboard.kpi.read');
   return readDashboardKpi(ctx.db, {
     now: ctx.clock.now(),
     application: applicationReadWhere(auth),

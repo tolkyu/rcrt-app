@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { hasAnyGrant, requirePermission } from '@/server/authz/can';
-import { authFromRolesGranting } from '@/server/authz/context';
+import { countingAuthFromRolesGranting } from '@/server/authz/context';
 import { NotFoundError, UnauthenticatedError } from '@/server/http/errors';
 import { contextFor, GAMBLING, roleContext } from './fixtures';
 
@@ -31,14 +31,14 @@ describe('KPI row grant [D311, VIS-03]', () => {
       { role: 'RECRUITER', verticalId: GAMBLING },
       { role: 'TEAM_LEAD', verticalId: GAMBLING },
     ]);
-    const counted = authFromRolesGranting(mixed, KPI);
+    const counted = countingAuthFromRolesGranting(mixed, KPI);
     expect(counted.grants).toEqual(roleContext('RECRUITER').grants);
     expect(hasAnyGrant(counted, 'application.tl_decision')).toBe(false);
   });
 
   it('leaves nothing to count for a Team Lead alone', () => {
     expect(
-      authFromRolesGranting(roleContext('TEAM_LEAD'), KPI).grants.size,
+      countingAuthFromRolesGranting(roleContext('TEAM_LEAD'), KPI).grants.size,
     ).toBe(0);
   });
 });
