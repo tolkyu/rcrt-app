@@ -82,18 +82,19 @@ Grants: `SELECT, INSERT` + `UPDATE(status, scheme, decided_by, decided_at, decli
 
 ### 3.3 Migration 0053: `bonus_part`
 
-| Column                          | Rule                                                                                     |
-| ------------------------------- | ---------------------------------------------------------------------------------------- |
-| `id`                            | uuid PK                                                                                  |
-| `application_id`, `vertical_id` | composite FK to `application(id, vertical_id)`, restrict                                 |
-| `kind`                          | `DAY_30`, `PASS`; UQ `(application_id, kind)`                                            |
-| `amount_minor`                  | `> 0` (cents allowed here)                                                               |
-| `state`                         | `PLANNED`, `EARNED`, `PAID`, `CANCELLED`                                                 |
-| `expected_on`                   | date NN                                                                                  |
-| `earned_on`, `recipient_id`     | `earned_on` only `EARNED`/`PAID`; `CHECK ((state = 'PLANNED') = (recipient_id IS NULL))` |
-| `cancelled_at`                  | only `CANCELLED`                                                                         |
-| `payout_month`, `paid_at/by`    | set exactly when `PAID` (CHECK); month is day 1                                          |
-| `created_at`, `updated_at`      |                                                                                          |
+| Column                          | Rule                                                                                                       |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `id`                            | uuid PK                                                                                                    |
+| `application_id`, `vertical_id` | composite FK to `application(id, vertical_id)`, restrict                                                   |
+| `kind`                          | `DAY_30`, `PASS`; UQ `(application_id, kind)`                                                              |
+| `amount_minor`                  | `> 0` (cents allowed here)                                                                                 |
+| `state`                         | `PLANNED`, `EARNED`, `PAID`, `CANCELLED`                                                                   |
+| `expected_on`                   | date NN                                                                                                    |
+| `earned_on`, `recipient_id`     | `earned_on` only `EARNED`/`PAID`; `CHECK ((state = 'PLANNED') = (recipient_id IS NULL))`                   |
+| `recipient_is_admin`            | boolean NN default false; set when the part is cancelled because the owner is an Admin; never recalculated |
+| `cancelled_at`                  | only `CANCELLED`                                                                                           |
+| `payout_month`, `paid_at/by`    | set exactly when `PAID` (CHECK); month is day 1                                                            |
+| `created_at`, `updated_at`      |                                                                                                            |
 
 `CHECK (paid_by IS DISTINCT FROM recipient_id)`.
 
@@ -206,6 +207,7 @@ export function payoutRefusal(
 | `PROBATION_PASSED`                          | earn                        | insert as earned                                | earn                     | keep            |
 | `REJECTED`, `WITHDRAWN`, `PROBATION_FAILED` | earn if due, else cancel    | none; `FAILED` with due `DAY_30`: insert earned | keep                     | keep            |
 
+- A `CANCELLED DAY_30` due before a fail becomes `EARNED` when the former-employee mark is cleared (D316). One cancelled on or after its due day under an Admin owner is never revived for a later owner.
 - Pass undo (D283): an unpaid `PASS` part returns to `PLANNED` (Q-287, an exception to D307); `PAID` stays; a due `DAY_30` stays earned.
 - Fail undo and rejection undo revive cancelled parts; a date already reached is earned at once.
 
@@ -213,38 +215,38 @@ export function payoutRefusal(
 
 `fixedBonusFor(tx, vacancyId)`: read `app_setting` `FOR SHARE`; not launched → three nulls; else `resolveVacancyBonus` + `bonus_fixed_at = now`.
 
-| Path                                                               | File (`server/services/`)                        | Effect                                                                  |
-| ------------------------------------------------------------------ | ------------------------------------------------ | ----------------------------------------------------------------------- |
-| Create, submit by position, routing, reactivate                    | `shared/insert-pipeline-application.ts` (hook 1) | current terms of the target vacancy                                     |
-| Clone suggestions                                                  | `clone-suggestion.ts`                            | none; adding goes through create                                        |
-| Move to another vacancy (vacancy delete)                           | `vacancy-delete.ts` `writeMoves` (hook 2)        | target vacancy terms; sets `bonus_fixed_at` only if launched            |
-| Offer accept and other offer outcomes                              | `shared/application-record-write.ts` (hook 3)    | sync → `PLANNED` appear                                                 |
-| First day, correction, pass, fail, no-show, probation undo         | same (hook 3)                                    | sync: dates, earn, cancel, revive                                       |
-| Move, force move, move back, reject, withdraw, undo of a rejection | `application-transition.ts` (hook 4)             | sync (force move cannot touch `PROBATION`)                              |
-| Early close at `NEW`/`IN_WORK`                                     | `shared/application-close-write.ts`              | none: no parts possible                                                 |
-| Owner reassign                                                     | `application-reassign.ts` (hook 5)               | sync **before** `setApplicationOwner`, so due parts go to the old owner |
-| Offer expiry, hand-over, Team Lead change                          | —                                                | none                                                                    |
-| Deactivation, role removal                                         | —                                                | none; reassign first (hook 5). Earned parts stay                        |
-| Vertical transfer                                                  | `candidate-transfer.ts`                          | none; old parts keep the application's vertical                         |
-| Merge                                                              | `candidate-merge.ts`                             | none; parts key on the application                                      |
-| Former-employee flag set/clear                                     | `candidate-flag.ts`                              | none; the daily job syncs                                               |
-| Soft delete                                                        | `candidate-delete.ts`, `vacancy-delete.ts`       | none; no active application can be deleted. Parts stay in reports       |
-| Purge                                                              | not built                                        | keep parts and the anonymised stub (ARCH-04)                            |
-| Position change on a published vacancy                             | `vacancy-published-edit.ts`                      | none; new candidates read the new position (VAC-08)                     |
+| Path                                                               | File (`server/services/`)                        | Effect                                                                                                                                                                                   |
+| ------------------------------------------------------------------ | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Create, submit by position, routing, reactivate                    | `shared/insert-pipeline-application.ts` (hook 1) | current terms of the target vacancy                                                                                                                                                      |
+| Clone suggestions                                                  | `clone-suggestion.ts`                            | none; adding goes through create                                                                                                                                                         |
+| Move to another vacancy (vacancy delete)                           | `vacancy-delete.ts` `writeMoves` (hook 2)        | target vacancy terms and sync; sets `bonus_fixed_at` only if launched. **Terms stay when a part is already `EARNED` or `PAID`**, so a scheme change cannot pay more than one full amount |
+| Offer accept and other offer outcomes                              | `shared/application-record-write.ts` (hook 3)    | sync → `PLANNED` appear                                                                                                                                                                  |
+| First day, correction, pass, fail, no-show, probation undo         | same (hook 3)                                    | sync: dates, earn, cancel, revive                                                                                                                                                        |
+| Move, force move, move back, reject, withdraw, undo of a rejection | `application-transition.ts` (hook 4)             | sync (force move cannot touch `PROBATION`)                                                                                                                                               |
+| Early close at `NEW`/`IN_WORK`                                     | `shared/application-close-write.ts`              | none: no parts possible                                                                                                                                                                  |
+| Owner reassign                                                     | `application-reassign.ts` (hook 5)               | sync **before** `setApplicationOwner`, so due parts go to the old owner                                                                                                                  |
+| Offer expiry, hand-over, Team Lead change                          | —                                                | none                                                                                                                                                                                     |
+| Deactivation, role removal                                         | —                                                | none; reassign first (hook 5). Earned parts stay                                                                                                                                         |
+| Vertical transfer                                                  | `candidate-transfer.ts`                          | none; old parts keep the application's vertical                                                                                                                                          |
+| Merge                                                              | `candidate-merge.ts`                             | none; parts key on the application                                                                                                                                                       |
+| Former-employee flag set/clear                                     | `candidate-flag.ts`                              | none; the daily job syncs                                                                                                                                                                |
+| Soft delete                                                        | `candidate-delete.ts`, `vacancy-delete.ts`       | none; no active application can be deleted. Parts stay in reports                                                                                                                        |
+| Purge                                                              | not built                                        | keep parts and the anonymised stub (ARCH-04)                                                                                                                                             |
+| Position change on a published vacancy                             | `vacancy-published-edit.ts`                      | none; new candidates read the new position (VAC-08)                                                                                                                                      |
 
 Parts are synced under the existing row locks, in the same transaction.
 
 ## 6. Daily job `bonus-earn`
 
-| Item        | Decision                                                                                                                                                                                       |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Route, cron | `/api/cron/bonus-earn`, `0 2 * * *` UTC in `vercel.json`; `runJob` + `drainDue`, `job_run`; 404 without the cron secret                                                                        |
-| Selection   | due `PLANNED DAY_30`; `PLANNED` of a closed application; terms set and accepted offer or probation but no parts; `PLANNED` of a flagged former employee. Keyset by `application_id`, batch 500 |
-| Unit        | one transaction per application                                                                                                                                                                |
-| Lock order  | candidate → vacancy (`FOR SHARE`) → application (`FOR UPDATE SKIP LOCKED`) → offer → probation → parts (same as the write shell)                                                               |
-| Idempotency | facts are re-read under lock; UQ `(application_id, kind)`; a second run writes nothing                                                                                                         |
-| Catch-up    | condition is `<= today`; `earned_on` is the due date                                                                                                                                           |
-| Race        | a user action holds the lock → job skips; the action syncs itself. No `application.version` bump                                                                                               |
+| Item        | Decision                                                                                                                                                                                                                                                                                               |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Route, cron | `/api/cron/bonus-earn`, `0 2 * * *` UTC in `vercel.json`; `runJob` + `drainDue`, `job_run`; 404 without the cron secret                                                                                                                                                                                |
+| Selection   | due `PLANNED DAY_30`; `PLANNED` of a closed application; terms set and accepted offer or probation but no parts; `PLANNED PASS` of a passed probation with `expected_on <= today`; `PLANNED` of a flagged former employee; `CANCELLED DAY_30` of a cleared mark. Keyset by `application_id`, batch 500 |
+| Unit        | one transaction per application                                                                                                                                                                                                                                                                        |
+| Lock order  | candidate → vacancy (`FOR SHARE`) → application (`FOR UPDATE SKIP LOCKED`) → offer → probation → parts (same as the write shell)                                                                                                                                                                       |
+| Idempotency | facts are re-read under lock; UQ `(application_id, kind)`; a second run writes nothing                                                                                                                                                                                                                 |
+| Catch-up    | condition is `<= today`; `earned_on` is the due date                                                                                                                                                                                                                                                   |
+| Race        | a user action holds the lock → job skips; the action syncs itself. No `application.version` bump                                                                                                                                                                                                       |
 
 ## 7. Amount changes
 
