@@ -17,7 +17,7 @@ interface ListProps {
   readonly grouped: boolean;
   readonly onEdit: ((position: BonusPosition) => void) | null;
   readonly onPropose: (position: BonusPosition) => void;
-  readonly onWithdraw: (position: BonusPosition) => void;
+  readonly onWithdraw: (position: BonusPosition, trigger: HTMLElement) => void;
 }
 
 const mayPropose = (position: BonusPosition) => position.pendingChange === null;
@@ -55,7 +55,7 @@ function Pending({
   onWithdraw,
 }: {
   position: BonusPosition;
-  onWithdraw: (position: BonusPosition) => void;
+  onWithdraw: (position: BonusPosition, trigger: HTMLElement) => void;
 }) {
   if (!position.pendingChange) return null;
   return (
@@ -64,7 +64,7 @@ function Pending({
         pending={position.pendingChange}
         name={position.name}
         focusKey={`withdraw:${position.id}`}
-        onWithdraw={() => onWithdraw(position)}
+        onWithdraw={(trigger) => onWithdraw(position, trigger)}
       />
     </div>
   );

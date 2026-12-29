@@ -23,6 +23,7 @@ import {
 } from '../../server/services/vacancy-delete';
 import { listVacancyHistoryPage } from '../../server/services/vacancy-history';
 import { changeVacancyStatus } from '../../server/services/vacancy-status';
+import { listMyTasks } from '../../server/services/tasks';
 import { allowAnyDecisionTime } from '../support/bonus-decided-at';
 import {
   createVacancyWorld,
@@ -977,6 +978,67 @@ describe('review guards [BONUS-17, D302]', () => {
     ).not.toContain(other.id);
     await expect(withdrawBonusChange(mixed(), other.id)).rejects.toMatchObject({
       status: 404,
+    });
+  });
+});
+
+describe('the task row of a request [BONUS-17, D302]', () => {
+  const rows = async (ctx: RequestContext) => {
+    const { items, total } = await listMyTasks(ctx);
+    const requests = items.filter((item) => item.kind === 'BONUS_REQUEST');
+    return { ids: requests.map((item) => item.changeId).sort(), total };
+  };
+
+  it('gives an Admin one row per open request with a matching total', async () => {
+    const before = await listMyTasks(admin());
+    const first = await file(input('POSITION'));
+    const second = await file(input('VACANCY'));
+    expect(await rows(admin())).toEqual({
+      ids: [first.id, second.id].sort(),
+      total: before.total + 2,
+    });
+  });
+
+  it.each<[string, () => RequestContext]>([
+    ['the Head Recruiter', () => context()],
+    ['an assigned Recruiter', () => context('recA')],
+  ])('gives %s no row', async (_name, actor) => {
+    await file(input('POSITION'));
+    expect((await rows(actor())).ids).toEqual([]);
+  });
+
+  it('gives an Admin at aal1 no task list at all', async () => {
+    await file(input('POSITION'));
+    await expect(
+      listMyTasks(context('admin', { aal: 'aal1' })),
+    ).rejects.toMatchObject({ status: 401, code: 'MFA_REQUIRED' });
+  });
+
+  it('drops a decided and a superseded request', async () => {
+    const declined = await file(input('POSITION'));
+    const superseded = await file(input('VACANCY'));
+    await declineBonusChange(admin(), declined.id, { reason: 'Ні' });
+    await database.admin`update app.bonus_change set status = 'SUPERSEDED',
+      decided_by = ${world.users.admin}, decided_at = ${NOW.toISOString()}
+      where id = ${superseded.id}`;
+    expect((await rows(admin())).ids).toEqual([]);
+  });
+});
+
+describe('the step-up of the queue [BONUS-17, D302]', () => {
+  it('asks an aal1 Admin without the request right for 2FA', async () => {
+    const roles = [
+      { role: 'ADMIN', verticalId: null },
+      { role: 'RECRUITER', verticalId: world.verticals.v1 },
+    ];
+    const actor = context('admin', { aal: 'aal1', roles });
+    await expect(listBonusChangeRequests(actor, {})).rejects.toMatchObject({
+      status: 401,
+      code: 'MFA_REQUIRED',
+    });
+    await expect(listPositionBonuses(actor, {})).rejects.toMatchObject({
+      status: 401,
+      code: 'MFA_REQUIRED',
     });
   });
 });
