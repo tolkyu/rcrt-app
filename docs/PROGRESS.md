@@ -2,7 +2,7 @@
 
 ## Коротко: стан проєкту
 
-Оновлено 29.12.2026. Цю сторінку оновлюємо, коли готова частина потрапляє в `main`. Нижче йде детальний журнал англійською.
+Оновлено 29.12.2026. Зведення відрізняє частини в `main` від роботи у відкритих PR і локальних гілках. Нижче йде детальний журнал англійською.
 
 | Фаза | Що входить                                                                                        | Стан               | Скріншоти                                   |
 | ---- | ------------------------------------------------------------------------------------------------- | ------------------ | ------------------------------------------- |
@@ -18,17 +18,17 @@
 
 **Фаза 4, бонуси**
 
-| Частина                                                        | Стан                      |
-| -------------------------------------------------------------- | ------------------------- |
-| Сума і схема для посади, сторінка «Бонуси»                     | готово                    |
-| Сума закріплюється за кандидатом у день додавання до вакансії  | готово                    |
-| Головна тімліда без плиток з показниками                       | готово                    |
-| Власна сума вакансії                                           | написано, чекає на злиття |
-| Запити Head Recruiter на зміну суми                            | в роботі                  |
-| Нарахування 30/70 і 100%                                       | в роботі                  |
-| Щоденне нарахування і кнопка «Додати бонуси чинним кандидатам» | далі                      |
-| Список бонусів, виплата, файл для Excel                        | далі                      |
-| Статистика: «Огляд», «Рекрутери», «Тімліди», «Бонуси»          | після бонусів             |
+| Частина                                                        | Стан                            |
+| -------------------------------------------------------------- | ------------------------------- |
+| Сума і схема для посади, сторінка «Бонуси»                     | готово                          |
+| Сума закріплюється за кандидатом у день додавання до вакансії  | готово                          |
+| Головна тімліда без плиток з показниками                       | готово                          |
+| Власна сума вакансії                                           | PR 185 ready, CI триває         |
+| Запити Head Recruiter на зміну суми                            | PR 185 ready, CI триває         |
+| Нарахування 30/70 і 100%                                       | PR 186 draft, CI триває         |
+| Щоденне нарахування і кнопка «Додати бонуси чинним кандидатам» | локально перевірено, без PR     |
+| Список бонусів, виплата, файл для Excel                        | API списку в роботі; решта далі |
+| Статистика: «Огляд», «Рекрутери», «Тімліди», «Бонуси»          | після бонусів                   |
 
 **Де що шукати**
 
@@ -40,6 +40,14 @@
 | Технічні рішення                      | [adr](adr/)                         |
 | Хто що бачить і може робити           | [authz-matrix](authz-matrix.md)     |
 | Поточні завдання команди              | [CLAUDE_HANDOFF](CLAUDE_HANDOFF.md) |
+
+## 2026-12-29 — Phase 4.1 resumable checkpoint [BONUS-04, BONUS-11, BONUS-15..17, BONUS-21]
+
+- Pending work, not merged: PR 185 ready (`2f403852`, vacancy amounts/requests, captures 496–502, 178 focused integration tests). Draft CI 52543277580 passed with draft skips; ready CI 52550314581 still running. At recheck static, unit/integration, desktop/mobile/admin E2E and dev-ui passed; performance, API/screens and request E2E remained pending.
+- PR 186 is draft, stacked on 185: parts/guards (`4aea7ace`) and static fixes (`5dc0eb75`, `5b0ff23f`), 211 focused integration tests and independent review. CI 52552477669 static/secrets passed; unit/integration pending. Draft skips leave ready/full gates outstanding.
+- Job/launch f: `9be41462`, local+remote branch `codex/p41-bonus-job-finish` at `edbee2d5` in `D:/orca/recruiting-app/p41-claude-d2`. Local validation passed: 16 DB, 27 UI unit, 22 browser tests, axe and captures 504; generated OpenAPI/Postman; one-time launch safety verified. No PR because the two slots are occupied. Capture 503 stays reserved for g2.
+- g1 scoped parts/API work continues in `D:/orca/recruiting-app/p41-codex-g1`. Order: finish 185 gates → reconcile/finish 186 → submit f when a slot and prerequisites are ready; then g1 → g2/h1 → h2 → CSV i → bonus acceptance → statistics. Reconcile generated files and migration journal on integration; use the shared heavy-validation lock.
+- Current branch, dependencies, risks and preserved launch requirements: [CLAUDE_HANDOFF](CLAUDE_HANDOFF.md). This checkpoint changes only documents; it does not launch the job, merge PRs or establish hosted acceptance for f.
 
 ## 2026-12-29 — Phase 4.1 bonuses, first parts [BONUS-01, BONUS-16..18, BONUS-20, D301-D318]
 
