@@ -788,6 +788,9 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       left join pg_roles r on r.oid = acl.grantee
       where n.nspname = 'app' and a.attacl is not null and not a.attisdropped`;
     expect(columnAcl.map((row) => row.entry).sort()).toEqual([
+      'application.bonus_amount_minor|app_rw|UPDATE',
+      'application.bonus_fixed_at|app_rw|UPDATE',
+      'application.bonus_scheme|app_rw|UPDATE',
       'application.candidate_id|app_rw|UPDATE',
       'application.closed_at|app_rw|UPDATE',
       'application.closed_by|app_rw|UPDATE',
@@ -1056,6 +1059,8 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       left join pg_roles r on r.oid = acl.grantee
       where n.nspname = 'app'`;
     expect(routineAcl.map((row) => row.entry).sort()).toEqual([
+      'app_setting_bonus_launch_guard|app_migrator|EXECUTE',
+      'application_bonus_guard|app_migrator|EXECUTE',
       'application_candidate_vertical|app_migrator|EXECUTE',
       'application_closed_stage_guard|app_migrator|EXECUTE',
       'bonus_change_guard|app_migrator|EXECUTE',

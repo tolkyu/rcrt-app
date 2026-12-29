@@ -297,6 +297,8 @@ export const appSetting = app.table(
       .notNull()
       .default(180),
     retentionRejectedMonths: smallint('retention_rejected_months'),
+    bonusLaunchedAt: instant('bonus_launched_at'),
+    bonusLaunchXid: bigint('bonus_launch_xid', { mode: 'bigint' }),
     updatedAt: instant('updated_at').notNull().defaultNow(),
     updatedBy: uuid('updated_by').references(() => appUser.id, {
       onDelete: 'restrict',
@@ -1305,6 +1307,9 @@ export const application = app
       deletedAt: instant('deleted_at'),
       deletedBy: userRef('deleted_by'),
       deleteReason: text('delete_reason'),
+      bonusAmountMinor: bigint('bonus_amount_minor', { mode: 'bigint' }),
+      bonusScheme: text('bonus_scheme', { enum: BONUS_SCHEMES }),
+      bonusFixedAt: instant('bonus_fixed_at'),
       ...timestamps(),
     },
     (t) => [
@@ -1320,6 +1325,18 @@ export const application = app
         name: 'application_position_vertical_fk',
       }).onDelete('restrict'),
       check('application_version_chk', sql`${t.version} > 0`),
+      check(
+        'application_bonus_amount_chk',
+        bonusAmountRule(t.bonusAmountMinor),
+      ),
+      check(
+        'application_bonus_scheme_chk',
+        sql`${t.bonusScheme} IN (${sqlList(BONUS_SCHEMES)})`,
+      ),
+      check(
+        'application_bonus_terms_chk',
+        sql`(${t.bonusAmountMinor} is null) = (${t.bonusScheme} is null) and (${t.bonusAmountMinor} is null or ${t.bonusFixedAt} is not null)`,
+      ),
       check(
         'application_stage_chk',
         sql`${t.stage} IN ('NEW','IN_WORK','SUBMITTED_TO_TL','TL_INTERVIEW','POLYGRAPH','OFFER','PROBATION','PROBATION_PASSED','REJECTED','WITHDRAWN','PROBATION_FAILED')`,

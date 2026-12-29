@@ -17,8 +17,10 @@ import {
 } from '../../domain/probation/period';
 import { insertProbations } from '../../repositories/probation';
 import { recountStageCounts } from '../../repositories/vacancy-stage-count';
+import { fixedBonusFor } from '../../services/shared/fixed-bonus';
 import * as schema from '../schema';
 import { toolErrorSummary } from '../tool-error';
+import { launchSeedBonuses } from './bonus';
 import { seedDemoComments } from './comments';
 import { DEMO_VERTICALS, demoId, kyiv } from './index';
 import { pipelineSeed } from './pipeline';
@@ -881,8 +883,11 @@ export async function insertSeedCandidates(
         path,
         routedIn: a.routedFrom !== undefined,
       });
+      const createdAt = path[0]?.at ?? a.from;
+      const bonus = await fixedBonusFor(tx, vacancy.id, createdAt);
       await tx.insert(schema.application).values({
         ...pipeline.application,
+        ...bonus,
         id: applicationId,
         candidateId: id,
         vacancyId: vacancy.id,
@@ -909,7 +914,7 @@ export async function insertSeedCandidates(
         stageEnteredAt: a.to,
         lastActivityAt: a.to,
         createdBy: ownerId,
-        createdAt: path[0]?.at ?? a.from,
+        createdAt,
         updatedAt: a.to,
       });
       if (pipeline.interviews.length)
@@ -1129,6 +1134,7 @@ export async function insertSeedCandidates(
 }
 
 const SEED_LOCK = 742918607;
+const BONUS_LAUNCHED_AT = kyiv('2026-10-31T12:00:00');
 
 export async function seedDemoCandidates(
   source: Record<string, string | undefined>,
@@ -1144,6 +1150,7 @@ export async function seedDemoCandidates(
     await assertDisposableLocalData(client);
     await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(${SEED_LOCK})`);
+      await launchSeedBonuses(tx, BONUS_LAUNCHED_AT);
       const { need } = await insertSeedCandidates(tx, DEMO_CANDIDATES, 1);
       await recountStageCounts(tx);
       await seedOpenAttempts(tx);

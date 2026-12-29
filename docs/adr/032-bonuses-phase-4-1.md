@@ -78,7 +78,16 @@ Grants: `SELECT, INSERT` + `UPDATE(status, scheme, decided_by, decided_at, decli
   - on `INSERT`: all three null before launch; after launch `bonus_fixed_at` is set and the terms equal the effective terms of the vacancy.
 - Trigger on `app_setting`: `bonus_launched_at` changes only from null to a value, once.
 - Not in `applicationColumns`, so no existing DTO can leak it.
-- Grants: `UPDATE` of the three columns on `application`, of `bonus_launched_at` on `app_setting`.
+- Grants: `UPDATE` of the three columns on `application`; `app_setting` already has a table-level `UPDATE`.
+
+Built in slice d2:
+
+| Point              | Rule                                                                                                                                                                                                                              |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Launch transaction | `app_setting.bonus_launch_xid` is written only by the launch trigger. An existing row gets terms without a move only when it equals the current transaction id                                                                    |
+| Move               | a changed `vacancy_id` may keep the old terms (§5, paid parts); changed terms must equal the target's. Slice e may narrow the keep case                                                                                           |
+| Locks              | `app_setting`, vacancy, position, all `FOR SHARE`, after the candidate, vacancy and application locks. An amount change waits for running adds, an add waits for a running change. Amount changes lock nothing after the position |
+| Slice f            | the launch must lock the rows in work (candidate, vacancy, application) before `app_setting` `FOR UPDATE`; the other order can deadlock with routing and vacancy delete                                                           |
 
 ### 3.3 Migration 0053: `bonus_part`
 
