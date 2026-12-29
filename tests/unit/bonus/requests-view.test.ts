@@ -231,7 +231,7 @@ describe('Admin queue [BONUS-17, D302]', () => {
     await userEvent.click(await action(r.approve, 'Медіабаєр'));
     await screen.findByRole('alertdialog');
     await userEvent.click(screen.getByRole('radio', { name: t.scheme.FULL }));
-    await userEvent.click(confirm(r.approve));
+    await userEvent.dblClick(confirm(r.approve));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith(t.saved));
     expect(writes()).toEqual([
       {

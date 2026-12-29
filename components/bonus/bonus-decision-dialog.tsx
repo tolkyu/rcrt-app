@@ -2,7 +2,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { MfaRequiredAlert } from '@/components/states/mfa-required-alert';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { FormField } from '@/components/ui/form-field';
@@ -38,6 +38,7 @@ export function BonusDecisionDialog({
   const [scheme, setScheme] = useState<Scheme | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [mfa, setMfa] = useState(false);
+  const lock = useRef(false);
 
   const refresh = () =>
     Promise.all([
@@ -107,7 +108,10 @@ export function BonusDecisionDialog({
       if (action === 'approve') toast.success(t('saved'));
       onClose();
     },
-    onError: fail,
+    onError: async (failure) => {
+      await fail(failure);
+      lock.current = false;
+    },
   });
 
   return (
@@ -138,6 +142,8 @@ export function BonusDecisionDialog({
         )
       }
       onConfirm={(reason) => {
+        if (lock.current) return;
+        lock.current = true;
         setError(null);
         setMfa(false);
         save.mutate(

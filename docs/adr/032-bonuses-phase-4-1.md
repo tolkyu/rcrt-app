@@ -391,6 +391,17 @@ Dev and perf seeds set `bonus_launched_at` and fixed terms.
 | `vacancy.bonus_changed` of an approval | no reason: assigned Recruiters read it; the reason stays in `bonus.change_requested` and the audit row                              |
 | Direct change                          | `requested_by = decided_by` and `requested_at = decided_at`; only such a row has the 24 h correction                                |
 
+### Errata, slice c2
+
+| Point                    | As built                                                                                                                  |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| «Запити» block           | Admin: open requests; Head: all requests of the own vertical without direct changes; hidden when empty (no approved text) |
+| Old and new value        | shown as `old → new`, amounts without a scheme                                                                            |
+| Vacancy history rows     | composed from the approved texts: «Запит на зміну бонусу» alone or with «: затверджено», «: відхилено», «: відкликано»    |
+| Decisions                | only on «Бонуси»; the vacancy block shows the status and, for the author, the withdrawal                                  |
+| Request dialog of a Head | no scheme field and no «next change» line; every choice submits with «Запропонувати суму»                                 |
+| Audit field `changeId`   | no Ukrainian label                                                                                                        |
+
 ## 11. UI and performance
 
 | Screen                  | Decision                                                                                                   |

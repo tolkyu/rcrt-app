@@ -25,6 +25,8 @@ Run this list before you hand work to QA or review. Every item comes from a revi
 - [ ] No PII in query strings (SEC-ADR-021 B-6): free-text search that can hold names, phones or emails goes in a POST body, never in a page URL, request query, log line or Sentry breadcrumb.
 - [ ] A status that is only derived comes back when its condition reverses (a reopened vacancy revived a closed request). Store terminal statuses in the transaction of every path that causes them.
 
+- [ ] A nested `NextIntlClientProvider` replaces the messages: a new namespace used under it is added to its picker (`lib/i18n/*-messages.ts`), and a component test renders with that picker and throws on `onError`.
+
 ## Lazy code (`import()`, `next/dynamic`, `React.lazy`)
 
 - [ ] The chunk can fail to load: offline, or deploy skew. The UI must not crash, hang or lose user input. Test it with the chunk blocked.
