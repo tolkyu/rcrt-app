@@ -58,13 +58,13 @@ export async function syncBonusParts(
   tx: DbExecutor,
   ctx: WriteContext,
   applicationId: string,
-): Promise<void> {
+): Promise<boolean> {
   const row = await findBonusFacts(tx, applicationId);
   const facts = row && bonusFacts(row);
-  if (!row || !facts) return;
+  if (!row || !facts) return false;
   const existing = await lockBonusParts(tx, applicationId);
   const writes = planPartWrites(facts, existing, ctx.clock);
-  if (!writes.length) return;
+  if (!writes.length) return false;
   const now = ctx.clock.now();
   const inserted = new Map<PartKind, string>();
   for (const write of writes) {
@@ -122,4 +122,5 @@ export async function syncBonusParts(
         : { ...envelope, type, payload },
     );
   }
+  return true;
 }

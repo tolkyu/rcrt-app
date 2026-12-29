@@ -203,3 +203,15 @@ export const vacancyBonusSchema = z
   })
   .meta({ id: 'VacancyBonus' });
 export type VacancyBonus = z.infer<typeof vacancyBonusSchema>;
+
+export const bonusLaunchSchema = z
+  .object({
+    launched: z.boolean(),
+    applicationCount: z.int().nonnegative(),
+  })
+  .meta({ id: 'BonusLaunch' });
+export type BonusLaunch = z.infer<typeof bonusLaunchSchema>;
+
+export const applyBonusLaunchSchema = z
+  .strictObject({ confirm: z.literal(true) })
+  .meta({ id: 'ApplyBonusLaunch' });

@@ -5,6 +5,7 @@ import { getTranslations } from 'next-intl/server';
 import { BonusPositionsView } from '@/components/bonus/bonus-positions-view';
 import { PREFERENCE_COOKIES } from '@/lib/preference-cookie';
 import {
+  bonusLaunchQuery,
   bonusPositionsQuery,
   bonusRequestsQuery,
   type BonusRequestMode,
@@ -16,6 +17,7 @@ import type { VerticalId } from '@/server/authz/types';
 import { describeError, logger } from '@/server/observability/logger';
 import { getQueryClient } from '@/server/query/query-client';
 import { listPositionBonuses } from '@/server/services/bonus';
+import { getBonusLaunch } from '@/server/services/bonus-launch';
 import { listBonusChangeRequests } from '@/server/services/bonus-requests';
 import { requireSettingsSection } from '../../_lib/settings-section';
 import { getVisibleVerticals } from '../../_lib/verticals';
@@ -36,6 +38,7 @@ export default async function SettingsBonusesPage() {
     : hasAnyGrant(ctx.auth, 'bonus.amount.request')
       ? 'request'
       : null;
+  const canEdit = hasAnyGrant(ctx.auth, 'settings.bonus_schemes.manage');
   const [cookieStore, headerStore, visible] = await Promise.all([
     cookies(),
     headers(),
@@ -66,6 +69,16 @@ export default async function SettingsBonusesPage() {
             'bonus request list prefetch failed',
           ),
       ),
+    canEdit &&
+      getBonusLaunch(ctx).then(
+        (launch) =>
+          queryClient.setQueryData(bonusLaunchQuery().queryKey, launch),
+        (error: unknown) =>
+          logger.error(
+            { err: describeError(error) },
+            'bonus launch prefetch failed',
+          ),
+      ),
   ]);
   const managed = visible.items.filter((entry) =>
     can(ctx.auth, 'bonus.amount.read', {
@@ -82,7 +95,7 @@ export default async function SettingsBonusesPage() {
     >
       <BonusPositionsView
         managedVerticals={managed}
-        canEdit={hasAnyGrant(ctx.auth, 'settings.bonus_schemes.manage')}
+        canEdit={canEdit}
         requestMode={requestMode}
         initialLayout={
           isPhoneUserAgent(headerStore.get('user-agent')) ? 'cards' : 'table'
