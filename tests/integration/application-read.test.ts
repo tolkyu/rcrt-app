@@ -34,6 +34,7 @@ import {
   getCandidateCard,
   getCandidateHistory,
 } from '../../server/services/candidate-card';
+import { allowHandMadeApplications } from '../support/hand-made-applications';
 import { createTemporaryDatabase } from './temporary-database';
 
 let db: Awaited<ReturnType<typeof createTemporaryDatabase>>;
@@ -288,6 +289,7 @@ beforeAll(async () => {
   await seedDemo(db.source);
   await seedDemoVacancies(db.source);
   await seedDemoCandidates(db.source);
+  await allowHandMadeApplications(db.admin);
 
   const submitted = await fixture('submitted', {
     stage: 'SUBMITTED_TO_TL',

@@ -42,6 +42,7 @@ import {
   candidateContextFactory,
   type ContextOptions,
 } from './candidate-context';
+import { allowHandMadeApplications } from '../support/hand-made-applications';
 import { createTemporaryDatabase } from './temporary-database';
 
 let db: Awaited<ReturnType<typeof createTemporaryDatabase>>;
@@ -69,6 +70,7 @@ beforeAll(async () => {
   await seedDemo(db.source);
   await seedDemoVacancies(db.source);
   await seedDemoCandidates(db.source);
+  await allowHandMadeApplications(db.admin);
 }, 120_000);
 afterAll(() => db.drop());
 
@@ -1019,6 +1021,7 @@ describe('vacancy filter materialization parity', () => {
     await seedDemo(fixture.source);
     await seedDemoVacancies(fixture.source);
     await seedDemoCandidates(fixture.source);
+    await allowHandMadeApplications(fixture.admin);
   }, 120_000);
   afterAll(() => fixture.drop());
   const viewers = [

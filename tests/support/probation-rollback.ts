@@ -1,4 +1,7 @@
+import { BONUS_ROLLBACK } from './bonus-rollback';
+
 export const PROBATION_ROLLBACK = [
+  ...BONUS_ROLLBACK,
   'DROP TRIGGER application_closed_stage_guard ON app.application',
   'DROP FUNCTION app.application_closed_stage_guard()',
   'DROP TABLE app.probation',

@@ -39,6 +39,7 @@ import {
 import { getCandidateCard } from '../../server/services/candidate-card';
 import { removeCandidatePhoto } from '../../server/services/candidate-photo';
 import { FakeFileStorage } from '../support/file-storage-fake';
+import { allowHandMadeApplications } from '../support/hand-made-applications';
 import { createTemporaryDatabase } from './temporary-database';
 
 let db: Awaited<ReturnType<typeof createTemporaryDatabase>>;
@@ -298,6 +299,7 @@ beforeAll(async () => {
   await seedDemo(db.source);
   await seedDemoVacancies(db.source);
   await seedDemoCandidates(db.source);
+  await allowHandMadeApplications(db.admin);
   storage = new FakeFileStorage();
 }, 120_000);
 afterAll(() => db.drop());

@@ -2173,6 +2173,167 @@
         "required": ["items"],
         "additionalProperties": false
       },
+      "BonusChange": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "target": {
+            "type": "object",
+            "properties": {
+              "type": { "type": "string", "enum": ["POSITION", "VACANCY"] },
+              "id": { "type": "string", "format": "uuid" }
+            },
+            "required": ["type", "id"]
+          },
+          "mode": { "type": "string", "enum": ["SET", "REMOVE", "INHERIT"] },
+          "amountMinor": { "type": ["string", "null"] },
+          "scheme": {
+            "type": ["string", "null"],
+            "enum": ["SPLIT_30_70", "FULL", null]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "DECLINED",
+              "WITHDRAWN",
+              "SUPERSEDED"
+            ]
+          },
+          "reason": { "type": "string" },
+          "requestedAt": { "type": "string", "format": "date-time" },
+          "decidedAt": { "type": ["string", "null"], "format": "date-time" }
+        },
+        "required": [
+          "id",
+          "target",
+          "mode",
+          "amountMinor",
+          "scheme",
+          "status",
+          "reason",
+          "requestedAt",
+          "decidedAt"
+        ]
+      },
+      "CreateBonusChange": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "target": {
+                "type": "object",
+                "properties": {
+                  "type": { "type": "string", "enum": ["POSITION"] },
+                  "id": { "type": "string", "format": "uuid" }
+                },
+                "required": ["type", "id"],
+                "additionalProperties": false
+              },
+              "reason": { "type": "string", "minLength": 1, "maxLength": 500 },
+              "expected": {
+                "type": "object",
+                "properties": {
+                  "override": { "type": "boolean", "enum": [false] },
+                  "amountMinor": {
+                    "type": ["string", "null"],
+                    "description": "USD minor units as a string: whole dollars from 1 to 1 000 000 (a multiple of 100).",
+                    "example": "100000"
+                  },
+                  "scheme": {
+                    "type": ["string", "null"],
+                    "enum": ["SPLIT_30_70", "FULL", null]
+                  }
+                },
+                "required": ["override", "amountMinor", "scheme"],
+                "additionalProperties": false,
+                "description": "The values the client last read; different current values answer 409 STALE_STATE."
+              },
+              "mode": { "type": "string", "enum": ["SET"] },
+              "amountMinor": {
+                "type": "string",
+                "description": "USD minor units as a string: whole dollars from 1 to 1 000 000 (a multiple of 100).",
+                "example": "100000"
+              },
+              "scheme": {
+                "type": "string",
+                "enum": ["SPLIT_30_70", "FULL"],
+                "description": "Omitted keeps the scheme of the position; a position without one needs it."
+              }
+            },
+            "required": ["target", "reason", "expected", "mode", "amountMinor"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "target": {
+                "type": "object",
+                "properties": {
+                  "type": { "type": "string", "enum": ["POSITION"] },
+                  "id": { "type": "string", "format": "uuid" }
+                },
+                "required": ["type", "id"],
+                "additionalProperties": false
+              },
+              "reason": { "type": "string", "minLength": 1, "maxLength": 500 },
+              "expected": {
+                "type": "object",
+                "properties": {
+                  "override": { "type": "boolean", "enum": [false] },
+                  "amountMinor": {
+                    "type": ["string", "null"],
+                    "description": "USD minor units as a string: whole dollars from 1 to 1 000 000 (a multiple of 100).",
+                    "example": "100000"
+                  },
+                  "scheme": {
+                    "type": ["string", "null"],
+                    "enum": ["SPLIT_30_70", "FULL", null]
+                  }
+                },
+                "required": ["override", "amountMinor", "scheme"],
+                "additionalProperties": false,
+                "description": "The values the client last read; different current values answer 409 STALE_STATE."
+              },
+              "mode": { "type": "string", "enum": ["REMOVE"] }
+            },
+            "required": ["target", "reason", "expected", "mode"],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "BonusPositionList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "verticalId": { "type": "string", "format": "uuid" },
+                "name": { "type": "string" },
+                "isActive": { "type": "boolean" },
+                "amountMinor": { "type": ["string", "null"] },
+                "scheme": {
+                  "type": ["string", "null"],
+                  "enum": ["SPLIT_30_70", "FULL", null]
+                }
+              },
+              "required": [
+                "id",
+                "verticalId",
+                "name",
+                "isActive",
+                "amountMinor",
+                "scheme"
+              ]
+            }
+          }
+        },
+        "required": ["items"]
+      },
       "Calendar": {
         "type": "object",
         "properties": {
@@ -19407,10 +19568,10 @@
           {
             "schema": {
               "type": "string",
-              "description": "Comma-separated known action codes (maximum 85 before deduplication), ORed together. Cannot be combined with `action`."
+              "description": "Comma-separated known action codes (maximum 86 before deduplication), ORed together. Cannot be combined with `action`."
             },
             "required": false,
-            "description": "Comma-separated known action codes (maximum 85 before deduplication), ORed together. Cannot be combined with `action`.",
+            "description": "Comma-separated known action codes (maximum 86 before deduplication), ORed together. Cannot be combined with `action`.",
             "name": "actions",
             "in": "query"
           },
@@ -20625,6 +20786,171 @@
           },
           "401": {
             "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bonus/changes": {
+      "post": {
+        "operationId": "createBonusChange",
+        "summary": "Change the bonus of a position at once (BONUS-01, BONUS-17, BONUS-18; Admin with 2FA). `REMOVE` keeps the scheme. 201 also for an idempotent replay; 400 `scheme_required`; 409 `STALE_STATE` when `expected` differs from the stored values, `NOTHING_CHANGED`, `IDEMPOTENCY_KEY_REUSED`",
+        "tags": ["Bonuses"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,64}$",
+              "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED."
+            },
+            "required": true,
+            "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateBonusChange" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BonusChange" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bonus/positions": {
+      "get": {
+        "operationId": "listBonusPositions",
+        "summary": "Bonus amount and scheme of every position: Admin all verticals, Head Recruiter the own vertical (BONUS-01, D302). 403 for a Recruiter, 404 without any bonus grant",
+        "tags": ["Bonuses"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": false,
+            "name": "verticalId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BonusPositionList" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }

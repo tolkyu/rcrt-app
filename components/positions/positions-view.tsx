@@ -17,7 +17,6 @@ import { MfaRequiredAlert } from '@/components/states/mfa-required-alert';
 import { SectionError } from '@/components/states/section-error';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { FilterSelectField } from '@/components/ui/filter-select-field';
-import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api-client';
 import {
   groupPositions,
@@ -36,6 +35,7 @@ import { useVacancyListHref } from '@/lib/vacancy-list-memory';
 import { ALL_VERTICALS } from '@/lib/vertical-filter';
 import { focusByKey } from './focus-key';
 import { PositionCards, PositionTable } from './position-rows';
+import { PositionsSkeleton } from './positions-skeleton';
 import {
   classifyFailure,
   isToggleVariables,
@@ -67,30 +67,6 @@ type DialogState =
     }
   | null;
 
-function PositionsSkeleton({ layout }: { layout: ListLayout }) {
-  const t = useTranslations('states');
-  return (
-    <div role="status" className="skeleton-delayed">
-      <span className="sr-only">{t('loading')}</span>
-      {layout === 'table' ? (
-        <div className="flex flex-col gap-2 p-4">
-          <Skeleton className="h-9 w-full" />
-          {Array.from({ length: 5 }, (_, index) => (
-            <Skeleton key={index} className="h-12 w-full" />
-          ))}
-        </div>
-      ) : (
-        <div className="flex flex-col gap-2">
-          {Array.from({ length: 3 }, (_, index) => (
-            <Skeleton key={index} className="h-32 w-full rounded-xl" />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** «Довідник посад»: one list of every managed vertical, filtered on the client so the vertical and inactive toggles are instant. */
 export function PositionsView({
   managedVerticals,
   defaultVertical,
@@ -119,7 +95,6 @@ export function PositionsView({
   );
   const showInactive = url.inactive;
   const [listLost, setListLost] = useState<'mfa' | 'session' | null>(null);
-  // Disabled once refused, so the observer does not rebuild the removed query and refetch in a loop.
   const query = useQuery({
     ...positionsQuery(MANAGER_POSITIONS),
     enabled: listLost === null,
@@ -129,7 +104,6 @@ export function PositionsView({
   const [mfaLost, setMfaLost] = useState(false);
   const inactiveToggle = useRef<HTMLInputElement>(null);
   const stickyCreate = useStickyBar(8);
-  /** Radix restores focus only to a Trigger, and these dialogs have none, so the view names the element itself. */
   const focusAfterClose = useRef('create');
 
   useEffect(
@@ -168,7 +142,6 @@ export function PositionsView({
           return;
         const error = event.action.error;
         if (!(error instanceof ApiError) || error.status !== 401) return;
-        // SEC-POS-10: a refused refetch must not leave inactive names and counts on screen.
         queryClient.removeQueries({ queryKey: ['positions'] });
         setDialog(null);
         if (error.code === 'MFA_REQUIRED') setListLost('mfa');

@@ -6,6 +6,7 @@ import {
   assertDisposableLocalData,
   parseLocalDatabaseTargets,
 } from '../../../lib/env';
+import type { BONUS_SCHEMES } from '../../../lib/bonus-options';
 import { positionNameKey } from '../../../lib/position-name';
 import * as schema from '../schema';
 import { toolErrorSummary } from '../tool-error';
@@ -23,6 +24,10 @@ type DemoEmail =
   | 'tl.crypto@demo';
 
 interface SeedPosition {
+  bonus?: {
+    amountMinor: bigint;
+    scheme: (typeof BONUS_SCHEMES)[number];
+  };
   key: string;
   vertical: VerticalKey;
   name: string;
@@ -66,6 +71,7 @@ export const DEMO_POSITIONS: readonly SeedPosition[] = [
     name: 'Медіабаєр — Facebook',
     createdBy: HEAD,
     createdAt: kyiv('2026-10-31T11:20:08'),
+    bonus: { amountMinor: 100_000n, scheme: 'SPLIT_30_70' },
   },
   {
     key: 'gambling-media-buyer-tiktok',
@@ -73,6 +79,7 @@ export const DEMO_POSITIONS: readonly SeedPosition[] = [
     name: 'Медіабаєр — TikTok',
     createdBy: HEAD,
     createdAt: kyiv('2026-10-31T11:21:41'),
+    bonus: { amountMinor: 200_000n, scheme: 'FULL' },
   },
   {
     key: 'gambling-affiliate-manager',
@@ -498,6 +505,8 @@ export async function seedDemoVacancies(
             name: p.name,
             nameKey: positionNameKey(p.name),
             isActive: p.isActive ?? true,
+            bonusAmountMinor: p.bonus?.amountMinor ?? null,
+            bonusScheme: p.bonus?.scheme ?? null,
             createdBy: need(p.createdBy),
             createdAt: p.createdAt,
             updatedAt: p.updatedAt ?? p.createdAt,

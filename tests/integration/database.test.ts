@@ -716,6 +716,7 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       app_user: noDelete,
       application: ['INSERT', 'SELECT'],
       audit_log: appendOnly,
+      bonus_change: ['INSERT', 'SELECT'],
       candidate: ['INSERT', 'SELECT'],
       candidate_file: ['INSERT', 'SELECT'],
       candidate_vertical_transfer: ['INSERT', 'SELECT'],
@@ -787,6 +788,9 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       left join pg_roles r on r.oid = acl.grantee
       where n.nspname = 'app' and a.attacl is not null and not a.attisdropped`;
     expect(columnAcl.map((row) => row.entry).sort()).toEqual([
+      'application.bonus_amount_minor|app_rw|UPDATE',
+      'application.bonus_fixed_at|app_rw|UPDATE',
+      'application.bonus_scheme|app_rw|UPDATE',
       'application.candidate_id|app_rw|UPDATE',
       'application.closed_at|app_rw|UPDATE',
       'application.closed_by|app_rw|UPDATE',
@@ -815,6 +819,11 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       'application.version|app_rw|UPDATE',
       'audit_log.after|app_purge|UPDATE',
       'audit_log.before|app_purge|UPDATE',
+      'bonus_change.decided_at|app_rw|UPDATE',
+      'bonus_change.decided_by|app_rw|UPDATE',
+      'bonus_change.decline_reason|app_rw|UPDATE',
+      'bonus_change.scheme|app_rw|UPDATE',
+      'bonus_change.status|app_rw|UPDATE',
       'candidate.consent_given_on|app_rw|UPDATE',
       'candidate.current_company|app_rw|UPDATE',
       'candidate.current_title|app_rw|UPDATE',
@@ -950,6 +959,8 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       'polygraph_result.return_comment|app_rw|UPDATE',
       'polygraph_result.returned_at|app_rw|UPDATE',
       'polygraph_result.returned_by|app_rw|UPDATE',
+      'position.bonus_amount_minor|app_rw|UPDATE',
+      'position.bonus_scheme|app_rw|UPDATE',
       'position.is_active|app_rw|UPDATE',
       'position.name_key|app_rw|UPDATE',
       'position.name|app_rw|UPDATE',
@@ -976,6 +987,8 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       'reschedule_request.counter_slots|app_rw|UPDATE',
       'reschedule_request.status|app_rw|UPDATE',
       'reschedule_request.updated_at|app_rw|UPDATE',
+      'vacancy.bonus_amount_minor|app_rw|UPDATE',
+      'vacancy.bonus_override|app_rw|UPDATE',
       'vacancy.cancelled_at|app_rw|UPDATE',
       'vacancy.closed_at|app_rw|UPDATE',
       'vacancy.delete_reason|app_rw|UPDATE',
@@ -1046,8 +1059,12 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       left join pg_roles r on r.oid = acl.grantee
       where n.nspname = 'app'`;
     expect(routineAcl.map((row) => row.entry).sort()).toEqual([
+      'app_setting_bonus_launch_guard|app_migrator|EXECUTE',
+      'application_bonus_guard|app_migrator|EXECUTE',
       'application_candidate_vertical|app_migrator|EXECUTE',
       'application_closed_stage_guard|app_migrator|EXECUTE',
+      'bonus_change_decided_at_guard|app_migrator|EXECUTE',
+      'bonus_change_guard|app_migrator|EXECUTE',
       'candidate_photo_guard|app_migrator|EXECUTE',
       'candidate_vertical_guard|app_migrator|EXECUTE',
       'end_auth_sessions|app_rw|EXECUTE',

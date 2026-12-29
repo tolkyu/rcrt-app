@@ -38,44 +38,55 @@ export type SettingsSectionId =
   | 'priorities'
   | 'polygraphPlaces'
   | 'offerTemplate'
+  | 'bonuses'
   | 'audit';
+
+const BONUS_SECTION_CODES: readonly PermissionCode[] = [
+  'bonus.amount.decide',
+  'bonus.amount.request',
+];
 
 export const SETTINGS_SECTIONS: readonly {
   readonly id: SettingsSectionId;
   readonly href: string;
-  readonly permission: PermissionCode;
+  readonly anyOf: readonly PermissionCode[];
 }[] = [
   {
     id: 'users',
     href: '/settings/users',
-    permission: 'settings.users.manage',
+    anyOf: ['settings.users.manage'],
   },
   {
     id: 'verticals',
     href: '/settings/verticals',
-    permission: 'settings.verticals.manage',
+    anyOf: ['settings.verticals.manage'],
   },
   {
     id: 'priorities',
     href: '/settings/priorities',
-    permission: 'settings.priorities.manage',
+    anyOf: ['settings.priorities.manage'],
   },
   {
     id: 'polygraphPlaces',
     href: '/settings/polygraph-places',
-    permission: 'settings.reference_data.manage',
+    anyOf: ['settings.reference_data.manage'],
   },
   {
     id: 'offerTemplate',
     href: '/settings/offer-template',
-    permission: 'settings.reference_data.manage',
+    anyOf: ['settings.reference_data.manage'],
   },
-  { id: 'audit', href: '/settings/audit', permission: 'audit.read' },
+  {
+    id: 'bonuses',
+    href: '/settings/bonuses',
+    anyOf: BONUS_SECTION_CODES,
+  },
+  { id: 'audit', href: '/settings/audit', anyOf: ['audit.read'] },
 ];
 
 export function visibleSettingsSections(permissions: ReadonlySet<string>) {
   return SETTINGS_SECTIONS.filter((section) =>
-    permissions.has(section.permission),
+    section.anyOf.some((permission) => permissions.has(permission)),
   );
 }
 
@@ -139,8 +150,11 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: Settings,
     zone: 'footer',
     mobile: 'more',
-    anyOf: SETTINGS_SECTIONS.map((section) => section.permission),
+    anyOf: SETTINGS_SECTIONS.flatMap((section) => section.anyOf),
     landingRank: 1,
+    landingFor: SETTINGS_SECTIONS.filter(
+      (section) => section.id !== 'bonuses',
+    ).flatMap((section) => section.anyOf),
   },
 ];
 

@@ -43,6 +43,7 @@ const holding = (
   mfaRequired: false,
   mfaWithheld: new Set(),
   mfaWithheldGrants: new Map(),
+  assignments: [],
   timezone: 'Europe/Kyiv',
 });
 

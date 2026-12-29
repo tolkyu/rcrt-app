@@ -1,8 +1,59 @@
 # PROGRESS
 
+## Коротко: стан проєкту
+
+Оновлено 29.12.2026. Цю сторінку оновлюємо, коли готова частина потрапляє в `main`. Нижче йде детальний журнал англійською.
+
+| Фаза | Що входить                                                                                        | Стан               | Скріншоти                                   |
+| ---- | ------------------------------------------------------------------------------------------------- | ------------------ | ------------------------------------------- |
+| 0    | Вимоги, архітектура, дизайн-основа                                                                | готово, 31.10.2026 | —                                           |
+| 1    | Вхід, ролі, вертикалі, налаштування, журнал дій                                                   | готово             | [фаза 1](../screenshots/phase-1/index.html) |
+| 2    | Вакансії, кандидати, резюме, пошук, дублікати                                                     | готово             | [фаза 2](../screenshots/phase-2/index.html) |
+| 3    | Етапи найму: розподіл між тімлідами, співбесіда, поліграф, офер, випробувальний термін, коментарі | готово, 29.12.2026 | [фаза 3](../screenshots/phase-3/index.html) |
+| 4    | Бонуси рекрутерів, потім статистика                                                               | в роботі           | [фаза 4](../screenshots/phase-4/index.html) |
+| 5    | Архів і сповіщення                                                                                | не почато          |                                             |
+| 6    | Telegram: спершу питання власнику                                                                 | не почато          |                                             |
+| —    | Повний редизайн, після фази 6                                                                     | заплановано        |                                             |
+| 7    | Фінальні перевірки, відео для ролей, запуск                                                       | не почато          |                                             |
+
+**Фаза 4, бонуси**
+
+| Частина                                                        | Стан                      |
+| -------------------------------------------------------------- | ------------------------- |
+| Сума і схема для посади, сторінка «Бонуси»                     | готово                    |
+| Сума закріплюється за кандидатом у день додавання до вакансії  | готово                    |
+| Головна тімліда без плиток з показниками                       | готово                    |
+| Власна сума вакансії                                           | написано, чекає на злиття |
+| Запити Head Recruiter на зміну суми                            | в роботі                  |
+| Нарахування 30/70 і 100%                                       | в роботі                  |
+| Щоденне нарахування і кнопка «Додати бонуси чинним кандидатам» | далі                      |
+| Список бонусів, виплата, файл для Excel                        | далі                      |
+| Статистика: «Огляд», «Рекрутери», «Тімліди», «Бонуси»          | після бонусів             |
+
+**Де що шукати**
+
+| Питання                               | Документ                            |
+| ------------------------------------- | ----------------------------------- |
+| Що має робити програма                | [PRD](PRD.md)                       |
+| Рішення власника (D1, D2 …) і питання | [OPEN_QUESTIONS](OPEN_QUESTIONS.md) |
+| Сценарії для кожної частини           | [stories](stories/)                 |
+| Технічні рішення                      | [adr](adr/)                         |
+| Хто що бачить і може робити           | [authz-matrix](authz-matrix.md)     |
+| Поточні завдання команди              | [CLAUDE_HANDOFF](CLAUDE_HANDOFF.md) |
+
+## 2026-12-29 — Phase 4.1 bonuses, first parts [BONUS-01, BONUS-16..18, BONUS-20, D301-D318]
+
+- Rules and events (PR 181). «Налаштування» → «Бонуси»: a USD amount and a scheme (30/70 or 100%) for each position, set by Admin. The amount is fixed on an application on the day the candidate is added to a vacancy. Migrations `0051`, `0052`. Design: ADR-032; stories: [phase-4-1](stories/phase-4-1.md).
+- Team Lead home has no KPI row (D311). Head Recruiter sees «Бонуси» in the settings menu, read only for now.
+- QA (isolated local stack): build and `perf:size` passed, `/settings/bonuses` 164.72 kB of 180. axe passed on the page, the dialog and its errors. Newman: 1840 requests, 10271 assertions, 0 failed.
+- Fixed after CI: on a phone the «Бонус збережено» toast covered the buttons of the next bonus dialog for about 4 s. A success toast is now hidden while that dialog or the cancellation dialog is open.
+- Seen once, then passed alone: `candidates-board.spec.ts:1181`, the cancellation dialog did not appear.
+- Not built yet: own amount on a vacancy card, requests from the Head Recruiter, bonus parts, daily job and launch button, payout, CSV, statistics.
+- Demo: `admin@demo` → «Налаштування» → «Бонуси» → choose a position → amount and scheme → save. `vasyl.tl@demo` → «Головна» without KPI tiles.
+
 ## 2026-12-29 — Phase 3 built; report to the owner [PIPE, ROUTE, POLY, OFFER, PROB, VAC-05]
 
-- Parts 3.1 to 3.7 are on `main` (last PR 177). Phase 4 waits for the owner's «go».
+- Parts 3.1 to 3.7 are on `main` (last PR 177). Phase 4 started on 2026-12-29.
 - Deployment of the last parts: count `OPEN` vacancies with all places taken (expected 0), then migrations `0049` and `0050` outside working hours.
 - 3.7 demo, force move: `admin@demo` → a candidate before «Офер» → «Дії з кандидатурою» → «Примусово перемістити» → stage and reason → «Перемістити»; «Історія» shows the move and the reason.
 - 3.7 demo, suggestions: `head.recruiter.gambling@demo` rejects a candidate with «Невідповідність зарплатних очікувань», clones that vacancy and opens the clone: block «Відхилені, але хороші».
@@ -1255,19 +1306,6 @@ Current phase status, active boundaries and owner decisions. Historical checkpoi
 - Screenshots only at V-block end (D125/D126); the share E2E no longer overwrites PNG47 on every regression run. Keep unrelated PNG changes out of feature commits; determinism triage remains deferred.
 - Owner's physical-phone check of selection/sticky footer/toast remains open. Desktop/mobile E2E projects run sequentially to avoid shared 30 writes/min limits; never overlap Playwright/integration/build runs.
 - Earlier slice/security review evidence and implementation checkpoints remain in `docs/archive/handoff-log.md` and [the progress archive](archive/progress-through-2026-11-17.md); superseded next-task labels are not open work.
-
-## Phase status
-
-| Phase | Scope (PRD §15)                                                | Status                                                                                                                 | Gallery                                                                                         |
-| ----- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| 0     | Discovery & design                                             | ✅ Done 2026-10-31 — owner approved Phase 1                                                                            | —                                                                                               |
-| 1     | Foundation                                                     | ✅ Done locally 2026-11-06 (branch `phase-1`)                                                                          | `screenshots/phase-1/index.html` (auth, settings, role profiles; 274 PNGs + 4 Foundation links) |
-| 2     | Vacancies & candidates                                         | 🔄 In progress — gallery and design review merged (PR 78); five functions have no UI yet, see `docs/CLAUDE_HANDOFF.md` | `screenshots/phase-2/index.html` (vacancy list/detail, filters, empty/error, role denials)      |
-| 3     | Pipeline + routing                                             | ⏳                                                                                                                     |                                                                                                 |
-| 4     | Bonuses & statistics                                           | ⏳                                                                                                                     |                                                                                                 |
-| 5     | Archive & notifications                                        | ⏳                                                                                                                     |                                                                                                 |
-| 6     | Telegram — owner questions first, nothing built before answers | ⏳                                                                                                                     |                                                                                                 |
-| 7     | Hardening & launch                                             | ⏳                                                                                                                     |                                                                                                 |
 
 ## Gaps and later-phase boundaries
 

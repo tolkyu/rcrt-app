@@ -35,6 +35,7 @@ const searchDomTests = [
 
 const dashboardDomTests = [
   'tests/unit/dashboard/kpi-row.test.ts',
+  'tests/unit/dashboard/home-loading.test.ts',
   'tests/unit/dashboard/my-tasks.test.ts',
   'tests/unit/dashboard/polygraph-queue.test.ts',
 ];
@@ -63,6 +64,11 @@ const inviteDomTests = [
   'tests/unit/invitations/user-invite-right.test.ts',
   'tests/unit/invitations/revocation-gate.test.ts',
   'tests/unit/invitations/invitations-view.test.ts',
+];
+
+const bonusDomTests = [
+  'tests/unit/bonus/positions-view.test.ts',
+  'tests/unit/bonus/dialog-chunk.test.ts',
 ];
 
 const vacancyDomTests = [
@@ -106,6 +112,7 @@ export default defineConfig({
             ...boardDomTests,
             ...calendarDomTests,
             ...inviteDomTests,
+            ...bonusDomTests,
           ],
         },
       },
@@ -131,6 +138,7 @@ export default defineConfig({
             ...boardDomTests,
             ...calendarDomTests,
             ...inviteDomTests,
+            ...bonusDomTests,
           ],
           setupFiles: ['tests/unit/dom-setup.ts'],
         },

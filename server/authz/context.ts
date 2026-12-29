@@ -29,6 +29,7 @@ export interface AuthContext {
     readonly ResolvedGrant[]
   >;
   readonly timezone: string;
+  readonly assignments: readonly StoredAssignment[];
 }
 
 export type RoleDefinitions = Readonly<
@@ -129,7 +130,28 @@ export function buildAuthContext(
     mfaWithheld: withheld,
     mfaWithheldGrants: resolveDrafts(withheldDrafts),
     timezone: input.timezone,
+    assignments: input.roles,
   };
+}
+
+export function countingAuthFromRolesGranting(
+  ctx: AuthContext,
+  permission: PermissionCode,
+  definitions: RoleDefinitions = BUILTIN_ROLES,
+): AuthContext {
+  return buildAuthContext(
+    {
+      userId: ctx.userId,
+      roles: ctx.assignments.filter(
+        ({ role }) =>
+          isRoleCode(role) &&
+          definitions[role]?.some((grant) => grant.permission === permission),
+      ),
+      aal: ctx.aal,
+      timezone: ctx.timezone,
+    },
+    definitions,
+  );
 }
 
 export function requiresMfa(ctx: AuthContext): boolean {
