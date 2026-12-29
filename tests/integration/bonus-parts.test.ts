@@ -16,6 +16,7 @@ import { getCandidateHistory } from '../../server/services/candidate-card';
 import { searchEverywhere } from '../../server/services/global-search';
 import { moveApplicationBack } from '../../server/services/application-move-back';
 import { reassignApplicationOwners } from '../../server/services/application-reassign';
+import { getApplicationProbation } from '../../server/services/probation-read';
 import { undoApplicationClose } from '../../server/services/application-undo';
 import { recordFirstDayNoShow } from '../../server/services/first-day-no-show';
 import { createOfferVersion } from '../../server/services/offer-draft';
@@ -377,6 +378,48 @@ describe('probation paths [hook 3, STORY-BONUS-07-1 rows 3, 6-16]', () => {
     expect(await states()).toEqual(['EARNED', 'PAID']);
   });
 
+  async function earlierProbation(status: string, endedOn: string) {
+    const [other] = await w.db.admin<{ id: string }[]>`
+      select id from app.application where id <> ${w.app.id}
+      and candidate_id <> ${w.app.candidateId}
+      and id not in (select application_id from app.probation) limit 1`;
+    const closed = status !== 'ACTIVE';
+    await w.db.admin.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update app.application set candidate_id = ${w.app.candidateId},
+        created_at = '2025-01-01T09:00:00Z' where id = ${other!.id}`;
+      await tx`insert into app.probation (application_id, start_date,
+        probation_days, planned_end_date, status, actual_end_date,
+        fail_reason_code, closed_at, closed_by, created_by)
+        values (${other!.id}, ${endedOn}::date - 29, 30, ${endedOn},
+        ${status}, ${closed ? endedOn : null},
+        ${status === 'FAILED' ? 'PROBATION_DISCIPLINE' : null},
+        ${closed ? new Date(day(endedOn)) : null},
+        ${closed ? w.users.lead.id : null}, ${w.users.lead.id})`;
+    });
+    return other!.id;
+  }
+  const forget = (id: string) =>
+    w.db.admin.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`delete from app.probation where application_id = ${id}`;
+    });
+
+  it.each([
+    ['PASSED', '2025-11-04', 0],
+    ['FAILED', '2025-11-04', 0],
+    ['PASSED', '2025-11-03', 2],
+    ['ACTIVE', '2026-06-01', 2],
+  ])(
+    'treats an earlier %s probation that ended on %s as the former employee rule',
+    async (status, endedOn, count) => {
+      const other = await earlierProbation(status, endedOn);
+      await accepted();
+      expect(await parts()).toHaveLength(count);
+      await forget(other);
+    },
+  );
+
   it('creates nothing for a former employee', async () => {
     await w.db.admin`update app.candidate set former_employee = true
       where id = ${w.app.candidateId}`;
@@ -482,6 +525,16 @@ describe('transition paths [hook 4, STORY-BONUS-07-1 rows 4, 5, 13]', () => {
   });
 });
 
+const reassignTo = (ownerId: string, date: string, version: number) =>
+  reassignApplicationOwners(
+    at('head', date),
+    {
+      items: [{ applicationId: w.app.id, expectedVersion: version, ownerId }],
+      reason: 'Зміна відповідального',
+    },
+    randomUUID(),
+  );
+
 const reassign = (date: string, version: number) =>
   reassignApplicationOwners(
     at('head', date),
@@ -502,6 +555,54 @@ const ownerOf = async () => {
     from app.application where id = ${w.app.id}`;
   return row!.owner;
 };
+
+describe('own probation pass [owner decision 2026-12-29]', () => {
+  const lead = () => w.users.lead.id;
+  const ownedByLead = () =>
+    w.db.admin`update app.application set owner_id = ${lead()}
+      where id = ${w.app.id}`;
+  const offered = async (actor: Actor) =>
+    (await getApplicationProbation(at(actor, DAY_45), w.app.id)).actions.map(
+      (item) => item.action,
+    );
+  const refused = { status: 403, code: 'SELF_BENEFIT_FORBIDDEN' };
+
+  it('refuses the owner who also holds the Team Lead right and offers no action', async () => {
+    await working();
+    await ownedByLead();
+    await expect(pass('lead', DAY_45)).rejects.toMatchObject(refused);
+    await expect(pass('lead', DAY_20, 2, 'Достроково')).rejects.toMatchObject(
+      refused,
+    );
+    expect(await offered('lead')).not.toContain('pass');
+    expect(await offered('admin')).toContain('pass');
+    await pass('admin', DAY_45, 2, 'Підтверджено');
+    expect(await states()).toEqual(['EARNED', 'EARNED']);
+  });
+
+  it('allows the Team Lead once another person owns the application', async () => {
+    await working();
+    expect(await offered('lead')).toContain('pass');
+    await pass('lead', DAY_45);
+  });
+
+  it('allows an Admin owner, who earns no bonus', async () => {
+    await working();
+    await w.db.admin`update app.application set owner_id = ${admin}
+      where id = ${w.app.id}`;
+    await pass('admin', DAY_45, 2, 'Підтверджено');
+    expect(await states()).toEqual(['CANCELLED', 'CANCELLED']);
+  });
+
+  it('never lets a pass through for the person a reassignment makes the owner', async () => {
+    await working();
+    const results = await Promise.allSettled([
+      reassignTo(w.users.head.id, DAY_45, 2),
+      pass('headHr', DAY_45, 2, 'Підтверджено'),
+    ]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+  });
+});
 
 describe('owner reassign [hook 5, BONUS-04, D305]', () => {
   it('settles the due part for the old owner before the owner changes', async () => {

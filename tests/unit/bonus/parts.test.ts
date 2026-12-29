@@ -28,6 +28,7 @@ const base: BonusFacts = {
   probation: null,
   formerEmployee: false,
   formerEmployeeLeftOn: null,
+  priorProbationEndedOn: null,
 };
 
 type Probation = NonNullable<BonusFacts['probation']>;
@@ -546,6 +547,30 @@ describe('planPartWrites: daily job and launch [BONUS-04, BONUS-15, BONUS-21]', 
       { kind: 'DAY_30', state: 'EARNED', recipientId: owner },
       { kind: 'PASS', state: 'PLANNED' },
     ]);
+  });
+
+  it.each([
+    ['2025-10-01', 2],
+    ['2025-10-02', 0],
+    ['2026-09-30', 0],
+  ])(
+    'counts an earlier probation that ended on %s as a former employee mark',
+    (endedOn, expected) => {
+      const facts = { ...base, priorProbationEndedOn: endedOn };
+      expect(sync(facts, [], '2026-10-20').rows).toHaveLength(expected);
+    },
+  );
+
+  it('cancels and revives parts with the earlier probation', () => {
+    const blocked = sync(
+      running({ priorProbationEndedOn: '2026-09-01' }),
+      planned(),
+      '2026-11-10',
+    ).rows;
+    expect(blocked.map((row) => row.state)).toEqual(['CANCELLED', 'CANCELLED']);
+    expect(
+      sync(running(), blocked, '2026-11-11').rows.map((row) => row.state),
+    ).toEqual(['PLANNED', 'PLANNED']);
   });
 
   it('applies the Admin rule to the owner of the earned day', () => {

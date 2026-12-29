@@ -112,6 +112,7 @@ export interface BonusFacts {
   } | null;
   readonly formerEmployee: boolean;
   readonly formerEmployeeLeftOn: KyivDate | null;
+  readonly priorProbationEndedOn: KyivDate | null;
 }
 
 export type PayoutCommand = 'markPaid' | 'undoPaid';

@@ -10,11 +10,7 @@ import {
   userRole,
 } from '../db/schema';
 import type { StoredPart } from '../domain/bonus/part-events';
-import type {
-  PartKind,
-  PartRow,
-  Reassignment,
-} from '../domain/bonus/types';
+import type { PartKind, PartRow, Reassignment } from '../domain/bonus/types';
 
 export async function findBonusFacts(db: DbExecutor, applicationId: string) {
   const [row] = await db
@@ -56,6 +52,15 @@ export async function findBonusFacts(db: DbExecutor, applicationId: string) {
           .from(bonusPart)
           .where(eq(bonusPart.applicationId, application.id)),
       )}`,
+      priorProbationEndedOn: sql<string | null>`(
+        select max(prior.actual_end_date)::text
+        from ${application} earlier
+        join ${probation} prior on prior.application_id = earlier.id
+        where earlier.candidate_id = ${application.candidateId}
+          and earlier.created_at < ${application.createdAt}
+          and prior.status in ('PASSED', 'FAILED')
+          and prior.actual_end_date
+            <= (${application.createdAt} at time zone 'Europe/Kyiv')::date)`,
       formerEmployee: candidate.formerEmployee,
       formerEmployeeLeftOn: candidate.formerEmployeeLeftOn,
       offerStartOn: offer.confirmedStartDate,

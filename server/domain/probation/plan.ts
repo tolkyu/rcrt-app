@@ -173,6 +173,11 @@ function stateRefusal(
   }
 }
 
+export const isOwnPass = (
+  actor: { readonly userId: string; readonly isAdmin: boolean },
+  ownerId: string,
+): boolean => !actor.isAdmin && actor.userId === ownerId;
+
 export function probationPlan(
   current: ProbationFacts | null,
   command: ProbationCommand,

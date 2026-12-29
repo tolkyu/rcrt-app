@@ -44,6 +44,7 @@ function bonusFacts(row: FactsRow): BonusFacts | null {
           },
     formerEmployee: row.formerEmployee,
     formerEmployeeLeftOn: row.formerEmployeeLeftOn,
+    priorProbationEndedOn: row.priorProbationEndedOn,
   };
 }
 

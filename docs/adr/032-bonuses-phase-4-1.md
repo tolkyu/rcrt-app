@@ -496,3 +496,10 @@ Superseded, not to be built:
 | Sourcer 180-day takeover; `app_setting.sourcing_ownership_window_days` stays unused                       | D51, Q-45                   |
 
 After acceptance, update `docs/erd.md`, `docs/authz-matrix.md`, `vacancyRewardChangeAllowed` references and ADR-008.
+
+### Owner decisions of 2026-12-29
+
+| Rule             | As built                                                                                                                                                                                                                              |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Own pass         | the current owner cannot pass or override-pass the own application: 403 `SELF_BENEFIT_FORBIDDEN` under the row lock, the card does not offer the action; an Admin may (`isOwnPass`)                                                   |
+| Automatic rehire | an earlier application of the candidate (merged ones included) with a `PASSED` or `FAILED` probation whose actual end is on or before the day of adding counts as the former-employee mark with that date; derived in the facts query |

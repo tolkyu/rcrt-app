@@ -8,7 +8,7 @@ import { can } from '../authz/can';
 import { applicationWriteWhere } from '../authz/candidate-scope';
 import type { RequestContext } from '../context/request-context';
 import { PROBATION_TRANSITIONS } from '../domain/pipeline/transitions';
-import type { ProbationCommand } from '../domain/probation/plan';
+import { isOwnPass, type ProbationCommand } from '../domain/probation/plan';
 import { appendEvent } from '../events';
 import { ConflictError, ForbiddenError, ValidationError } from '../http/errors';
 import { probationError } from '../http/probation-errors';
@@ -23,6 +23,7 @@ import {
   lockProbation,
 } from '../repositories/probation';
 import { applicationRefOf } from './application-transition';
+import { actorOf } from './shared/actor';
 import { addressees } from './shared/addressees';
 import {
   writeApplicationRecord,
@@ -64,6 +65,12 @@ async function closeProbation(
   const current = await lockProbation(tx, locked.id);
   const resource = applicationRefOf(locked);
   const grants = new Set(ON_ROW.filter((code) => can(auth, code, resource)));
+  if (
+    command.type === 'pass' &&
+    (grants.has('probation.pass') || grants.has('probation.pass.override')) &&
+    isOwnPass(actorOf(auth), locked.ownerId)
+  )
+    throw new ForbiddenError('SELF_BENEFIT_FORBIDDEN');
   const write = plannedProbationWrite(step, current, command, { grants });
   if (!current || (write.type !== 'pass' && write.type !== 'fail'))
     throw new Error(`UNEXPECTED_PROBATION_WRITE ${write.type}`);

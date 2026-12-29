@@ -155,6 +155,11 @@ function partWrite(
       facts.formerEmployee,
       facts.formerEmployeeLeftOn,
       facts.addedOn,
+    ) ||
+    isRehireBlocked(
+      facts.priorProbationEndedOn !== null,
+      facts.priorProbationEndedOn,
+      facts.addedOn,
     )
   )
     return cancel;
