@@ -81,7 +81,7 @@ Reference: `reference/02-dashboard.webp`. Shell: `app-shell.md`. Adoption items:
 | Team Lead      | accept/decline, interview results, reschedule answers, probation endings | own vacancies; «Запросити вакансію»           | У тімліда · Співбесіда · Поліграф · Офер · Випробування; buttons on cards |
 | Finance        | — (no dashboard; lands on Статистика)                                    | —                                             | —                                                                         |
 
-KPI row content follows the same scope (TL: own vacancies; HR/HHR: from Polygraph; Recruiter: own).
+KPI row (D311): Admin, Head Recruiter, Recruiter, Head HR, HR; counts follow the read scope of those roles (HR/HHR: from Polygraph; Recruiter: own). A user who is only a Team Lead has no KPI row and no subtitle; the tasks block is a single column (`max-w-3xl`), in the page and in the loading skeleton. A Team Lead grant adds nothing to the counts of a mixed role.
 
 ## Mobile 390 — Team Lead (vasyl.tl@demo)
 
@@ -89,8 +89,6 @@ KPI row content follows the same scope (TL: own vacancies; HR/HHR: from Polygrap
 ┌──────────────────────────────┐
 │ [H] Hiring        🔍  🔔•  (ВП)│
 │ Головна                      │
-│ ┌124──┐┌8───┐┌24──┐┌4───┐ →   │  KPI tiles scroll (Phase 4)
-│ └─────┘└────┘└────┘└────┘     │
 │ Мої задачі (3)          [+]  │  [+] and tabs from Phase 5
 │ (Усі)(Сьогодні)(Прострочені) │
 │ ┌──────────────────────────┐ │
@@ -118,7 +116,7 @@ KPI row content follows the same scope (TL: own vacancies; HR/HHR: from Polygrap
 
 ## States
 
-- **Loading:** skeleton = KPI row (Phase 4+), 4 task rows (circle + 2 lines), 4 vacancy cards, 7 columns × 3 cards; same boxes as final (CLS < 0.05).
+- **Loading:** skeleton = KPI row (Phase 4+; without it the page title and the tasks skeleton), 4 task rows (circle + 2 lines), 4 vacancy cards, 7 columns × 3 cards; same boxes as final (CLS < 0.05).
 - **Empty tasks:** «Усе зроблено. Нових задач немає.» (check icon in green-soft circle).
 - **Empty board:** Rec «Додайте першого кандидата» [+ Додати кандидата]; TL «Поки що немає кандидатів на ваші вакансії»; HR «Немає кандидатів на етапі поліграфа».
 - **Filtered empty:** «Нічого не знайдено за фільтрами» [Скинути фільтри].

@@ -5,8 +5,13 @@ import {
   dashboardKpiSchema,
   type DashboardKpi,
 } from '../../lib/schemas/dashboard';
+import {
+  applicationReadWhere,
+  candidateRowReadWhere,
+} from '../../server/authz/candidate-scope';
 import { buildAuthContext } from '../../server/authz/context';
 import type { BuiltinRole, UserId } from '../../server/authz/types';
+import { vacancyReadWhere } from '../../server/authz/vacancy-scope';
 import * as schema from '../../server/db/schema';
 import {
   perfUserId,
@@ -15,6 +20,7 @@ import {
 } from '../../server/db/seed/perf';
 import { fixedClock } from '../../server/domain/clock';
 import { NotFoundError, UnauthenticatedError } from '../../server/http/errors';
+import { readDashboardKpi } from '../../server/repositories/dashboard-kpi';
 import { getDashboardKpi } from '../../server/services/dashboard';
 import { createTemporaryDatabase } from './temporary-database';
 
@@ -134,8 +140,6 @@ const reach = (verticals: string[]) =>
 
 const own = (me: string) => `(a.owner_id = '${me}' or a.sourcer_id = '${me}')`;
 const polygraph = 'a.max_stage_reached >= 5';
-const submitted = (me: string) =>
-  `a.team_lead_id = '${me}' and a.max_stage_reached >= 3`;
 
 const CASES: Case[] = [
   {
@@ -193,15 +197,6 @@ const CASES: Case[] = [
     candidate: throughApplication(polygraph, [V0]),
     vacancy: `v.vertical_id = '${V0}'`,
   })),
-  {
-    label: 'Team Lead',
-    role: 'TEAM_LEAD',
-    userId: lead,
-    verticals: [V0],
-    application: `${reach([V0])} and ${submitted(lead)}`,
-    candidate: throughApplication(submitted(lead), [V0]),
-    vacancy: `v.vertical_id = '${V0}' and v.team_lead_id = '${lead}'`,
-  },
 ];
 
 async function expected(who: Case): Promise<DashboardKpi> {
@@ -264,6 +259,89 @@ describe('dashboard KPI counts stay inside the viewer scope [STORY-UI-01-1, D155
     expect(row!.n).toBe(2);
   });
 
+  it('refuses a user whose only role is Team Lead with 404 [D311]', async () => {
+    await expect(
+      getDashboardKpi(contextOf('TEAM_LEAD', lead, [V0])),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    await expect(
+      getDashboardKpi(contextOf('TEAM_LEAD', lead, [V0, V1])),
+    ).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  const withTeamLead = (role: BuiltinRole, me: string) => {
+    const alone = contextOf(role, me, [V0]);
+    const mixed = {
+      ...alone,
+      auth: buildAuthContext({
+        userId: me as UserId,
+        roles: [
+          { role, verticalId: V0 },
+          { role: 'TEAM_LEAD', verticalId: V0 },
+          { role: 'TEAM_LEAD', verticalId: V1 },
+        ],
+        aal: 'aal2',
+        timezone: 'Europe/Kyiv',
+      }),
+    };
+    return { alone, mixed };
+  };
+
+  it.each(['HR', 'HEAD_RECRUITER'] as const)(
+    'counts a Team Lead who is also %s only over that role [D311]',
+    async (role) => {
+      const { alone, mixed } = withTeamLead(role, lead);
+      expect(await getDashboardKpi(mixed)).toEqual(
+        await getDashboardKpi(alone),
+      );
+    },
+  );
+
+  it('leaves out what a Recruiter sees only as the Team Lead of the vacancy [D311]', async () => {
+    const { alone, mixed } = withTeamLead('RECRUITER', recruiter);
+    const before = await getDashboardKpi(alone);
+    const [target] = await db.admin<
+      { id: string; teamLeadId: string }[]
+    >`select a.id, a.team_lead_id as "teamLeadId" from app.application a
+      join app.candidate c on c.id = a.candidate_id
+      where a.deleted_at is null and a.vertical_id = ${V0} and c.vertical_id = ${V0}
+        and c.deleted_at is null and c.merged_into_id is null and c.purged_at is null
+        and a.stage = 'TL_INTERVIEW'
+        and c.owner_id is distinct from ${recruiter} and c.sourcer_id is distinct from ${recruiter}
+        and not exists (select 1 from app.application x where x.candidate_id = c.id
+          and (x.owner_id = ${recruiter} or x.sourcer_id = ${recruiter}))
+      order by a.id limit 1`;
+    const [open] = await db.admin<
+      { id: string; teamLeadId: string }[]
+    >`select v.id, v.team_lead_id as "teamLeadId" from app.vacancy v
+      where v.vertical_id = ${V0} and v.status = 'OPEN' and v.deleted_at is null
+        and exists (select 1 from app.vacancy_recruiter r where r.vacancy_id = v.id)
+        and not exists (select 1 from app.vacancy_recruiter r where r.vacancy_id = v.id and r.user_id = ${recruiter})
+        and not exists (select 1 from app.application x where x.vacancy_id = v.id and x.owner_id = ${recruiter})
+      order by v.id limit 1`;
+    expect(target).toBeDefined();
+    expect(open).toBeDefined();
+    const reassign = (applicationLead: string, vacancyLead: string) =>
+      Promise.all([
+        db.admin`update app.application set team_lead_id = ${applicationLead} where id = ${target!.id}`,
+        db.admin`update app.vacancy set team_lead_id = ${vacancyLead} where id = ${open!.id}`,
+      ]);
+    await reassign(recruiter, recruiter);
+    try {
+      const unnarrowed = await readDashboardKpi(mixed.db, {
+        now: NOW,
+        application: applicationReadWhere(mixed.auth),
+        candidate: candidateRowReadWhere(mixed.auth),
+        vacancy: vacancyReadWhere(mixed.auth, 'OPEN'),
+      });
+      expect(unnarrowed.candidates).toBeGreaterThan(before.candidates!);
+      expect(unnarrowed.interviews).toBeGreaterThan(before.interviews!);
+      expect(unnarrowed.openVacancies).toBeGreaterThan(before.openVacancies!);
+      expect(await getDashboardKpi(mixed)).toEqual(before);
+    } finally {
+      await reassign(target!.teamLeadId, open!.teamLeadId);
+    }
+  });
+
   it('refuses Finance, an Admin without a second factor and a user with no role', async () => {
     await expect(
       getDashboardKpi(contextOf('FINANCE', perfUserId(0, 'ADMIN'), [])),
@@ -300,7 +378,6 @@ describe('dashboard KPI plan at PERF-01 volume [PERF-05, STORY-UI-01-1]', () => 
     'Recruiter without work': 32_000,
     'Head HR': 29_000,
     HR: 29_000,
-    'Team Lead': 89_000,
   };
   it.each(CASES)(
     '$label reads all four tiles in one statement within budget',

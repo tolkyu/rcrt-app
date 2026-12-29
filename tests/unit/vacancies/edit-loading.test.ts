@@ -79,6 +79,7 @@ const session = (
       mfaRequired: false,
       mfaWithheld: new Set(),
       mfaWithheldGrants: new Map(),
+      assignments: [],
       timezone: 'Europe/Kyiv',
     },
   }) as { auth: AuthContext };
