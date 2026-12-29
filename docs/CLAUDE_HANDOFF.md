@@ -2,14 +2,15 @@
 
 > Earlier checkpoints: [archive](archive/handoff-log.md). Verify GitHub before continuing.
 
-## Checkpoint - 2026-12-28, 22:40 (part 3.6 closing)
+## Checkpoint - 2026-12-29 (phase 3 built)
 
-- Claude coordinates; the owner keeps Codex on pause until part 3.6 is closed. Agents: Sonnet, effort medium. Only Claude edits this file.
-- Merged: PR 90 to 173. The last PR of part 3.6 is `tolkyu/p36-s16-final` (tasks, D295, demo people, E2E, captures 449 to 469).
-- Next: merge it on green CI, then the phase 3 report to the owner. Phase 4 starts only after the owner's «go».
-- Next free: decision D296, question Q-275, capture 470.
-- Demo clicks and deployment notes: closing entries in [PROGRESS](PROGRESS.md). Design: [ADR-030](adr/030-probation-phase-3-6.md); stories: [phase-3-6](stories/phase-3-6.md).
-- Checkouts in use: `p36-claude-s16`, `p36-claude-w3`. `p3-s11-pr` holds the shared `node_modules`: never delete it.
+- Claude coordinates; Codex is on pause. Agents: Sonnet, effort medium. Only Claude edits this file.
+- Merged: PR 90 to 177. Part 3.7 is complete: closed stage guard (PR 175), clone suggestions (PR 176), Admin force move (PR 177).
+- Next: the owner reads the phase 3 report. Phase 4 starts only after the owner's «go».
+- Next free: decision D301, question Q-285, capture 492, migration 0051.
+- Demo clicks and deployment notes: closing entries of 3.6 and 3.7 in [PROGRESS](PROGRESS.md). Design: [ADR-030](adr/030-probation-phase-3-6.md), [ADR-031](adr/031-admin-force-move.md); stories: [phase-3-7](stories/phase-3-7.md).
+- Moved to Phase 5: notices to people, settings screen for the reason lists (D298). A force move already stores its addressees (D300).
+- `p3-s11-pr` holds the shared `node_modules`: never delete it.
 
 **Left over**
 
@@ -20,6 +21,9 @@
 | Screening walk E2E can get 429 next to other specs                                            | `candidates-pipeline.spec.ts`        |
 | Newman needs a fresh seed for each run                                                        | `tests/postman`                      |
 | Calendar scrolls 38 px more than needed at 1440 x 900                                         | PR 156                               |
+| axe `aria-hidden-focus` while a desktop card menu is open                                     | PROGRESS 3.7                         |
+| A clone card reads its source with up to three extra queries                                  | `server/services/vacancy.ts`         |
+| `candidate-offer.spec.ts` fails if it runs after `candidates-board.spec.ts` on one database   | PROGRESS 3.7                         |
 
 ## Working rules between the two lanes
 

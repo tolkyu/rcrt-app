@@ -1,5 +1,12 @@
 # PROGRESS
 
+## 2026-12-29 — Phase 3 built; report to the owner [PIPE, ROUTE, POLY, OFFER, PROB, VAC-05]
+
+- Parts 3.1 to 3.7 are on `main` (last PR 177). Phase 4 waits for the owner's «go».
+- Deployment of the last parts: count `OPEN` vacancies with all places taken (expected 0), then migrations `0049` and `0050` outside working hours.
+- 3.7 demo, force move: `admin@demo` → a candidate before «Офер» → «Дії з кандидатурою» → «Примусово перемістити» → stage and reason → «Перемістити»; «Історія» shows the move and the reason.
+- 3.7 demo, suggestions: `head.recruiter.gambling@demo` rejects a candidate with «Невідповідність зарплатних очікувань», clones that vacancy and opens the clone: block «Відхилені, але хороші».
+
 ## 2026-12-29 — Admin force move (3.7) [PIPE-02, PIPE-03, D297, D299, D300]
 
 - Admin moves an application forward from the candidate card («Дії з кандидатурою» → «Примусово перемістити»), with a required reason. Both histories show the move; only the candidate history shows the reason. No migration for the move itself. Rules: ADR-031.
