@@ -10,12 +10,17 @@ import {
   decodeTimeUuidCursor,
   encodeTimeUuidCursor,
 } from '../../lib/schemas/cursor';
-import { hasAnyGrant, requirePermission } from '../authz/can';
+import { can, hasAnyGrant, requirePermission } from '../authz/can';
 import {
   applicationReadWhere,
   candidateRowReadWhere,
 } from '../authz/candidate-scope';
 import { bonusPartScope, scopeWhere } from '../authz/scopes';
+import {
+  isFinanceAssignment,
+  type UserId,
+  type VerticalId,
+} from '../authz/types';
 import { vacancyReadWhere } from '../authz/vacancy-scope';
 import type { RequestContext } from '../context/request-context';
 import type { PartState } from '../domain/bonus/types';
@@ -27,7 +32,7 @@ import {
   listBonusParts,
   sumBonusParts,
 } from '../repositories/bonus-part-list';
-import { money, proposesBonus } from './shared/bonus-change';
+import { money } from './shared/bonus-change';
 
 type PartRow = Awaited<ReturnType<typeof listApplicationBonusParts>>[number];
 
@@ -59,14 +64,16 @@ export async function listBonusPartsFor(
     throw new NotFoundError();
 
   const scope = scopeWhere(auth, 'bonus.read', bonusPartScope);
-  const linksAny = hasAnyGrant(auth, 'application.read');
+  const finance = auth.assignments.some(isFinanceAssignment);
+  const linksAny = !finance && hasAnyGrant(auth, 'application.read');
   const [rows, sums] = await Promise.all([
     listBonusParts(ctx.db, {
       scope,
       applicationReadable: linksAny ? applicationReadWhere(auth) : sql`false`,
-      vacancyReadable: hasAnyGrant(auth, 'vacancy.read')
-        ? vacancyReadWhere(auth)
-        : sql`false`,
+      vacancyReadable:
+        !finance && hasAnyGrant(auth, 'vacancy.read')
+          ? vacancyReadWhere(auth)
+          : sql`false`,
       filters,
       states: state ? [state] : filters.payoutMonth ? null : UNPAID,
       cursor: cursor ? decodeTimeUuidCursor(cursor) : null,
@@ -118,6 +125,7 @@ export async function getApplicationBonus(
   rawId: string,
 ): Promise<ApplicationBonus> {
   const { auth } = ctx;
+  if (auth.assignments.some(isFinanceAssignment)) throw new NotFoundError();
   requirePermission(auth, 'application.read');
   requirePermission(auth, 'bonus.read');
   const id = uuidOf(rawId);
@@ -134,8 +142,14 @@ export async function getApplicationBonus(
     id,
     scopeWhere(auth, 'bonus.read', bonusPartScope),
   );
-  const seesTerms =
-    found.ownerId === auth.userId || proposesBonus(auth, found.verticalId);
+  const seesTerms = can(auth, 'bonus.read', {
+    type: 'bonus_part',
+    id,
+    verticalId: found.verticalId as VerticalId,
+    state: 'PLANNED',
+    ownerId: found.ownerId as UserId,
+    recipientId: null,
+  });
   if (!seesTerms && parts.length === 0) throw new NotFoundError();
   return {
     terms:
