@@ -216,7 +216,7 @@ Example: Vasyl (priority 0) and Taras (priority 1) both need "Media Buyer — Fa
 
 - **PROB-01** Starts only when HR confirms "First day happened" (D191); the start date is the actual first day, not earlier than the offer acceptance and not later than today; if not confirmed within 3 days of the planned date, reminder. A candidate who did not come → `REJECTED`, reason «Не вийшов на роботу».
 - **PROB-02** Length: default and **maximum 90 days**, minimum **30 days** (D78). Admin/Head HR may set a shorter length per vacancy or per offer (before probation starts). A changed vacancy length is only the default for new offers; existing offers and probations are not changed (D136). Card shows progress bar + days left.
-- **PROB-03** **Early pass:** Team Lead can close as Passed only when 30 full days have elapsed, i.e. from day 31 (D185). Before that the button is disabled with a tooltip. Head HR/Admin can override with comment.
+- **PROB-03** **Early pass:** Team Lead can close as Passed only when 30 full days have elapsed, i.e. from day 31 (D185). Before that the button is disabled with a tooltip. Head HR/Admin can override with comment. Nobody can mark «Пройдено» (early or after the end date) for a candidate they own; another user with the right or an Admin does it (D326).
 - **PROB-04** **Fail:** TL or Head HR can set Probation Failed from **day 1** (reason required).
 - **PROB-05** **No extension — ever.** Once started, the end date can only move **earlier** (early pass, PROB-03, or an Admin correction of the start date, D282) or the probation ends with Fail (PROB-04). The API rejects any change that moves the end date later.
 - **PROB-06** Reminders (in-app; no email, D209; Telegram added in the Telegram phase): 14, 7 and 1 day before end to the recruiter, the TL and Head HR (D287); after end date if not closed — **daily** reminders until closed. In part 3.6 they are rows in «Мої задачі»; the bell is Phase 5 (D177).
@@ -255,7 +255,7 @@ Example: Vasyl (priority 0) and Taras (priority 1) both need "Media Buyer — Fa
 - **BONUS-06:** an early probation close (≥ 30 days) earns the last part on that day.
 - **BONUS-07:** the person leaves or fails probation → every part not yet earned becomes `CANCELLED`. Before 30 full days nothing is earned. An earned or paid part is never taken back (D307).
 - **BONUS-10:** probation cannot be extended (PROB-05), so an expected date only moves earlier.
-- **BONUS-11:** no bonus for a person who was an employee within the last 12 months.
+- **BONUS-11:** no bonus for a person who was an employee within the last 12 months. A probation in the app that ended (passed or failed) within 12 months before the person was added counts automatically; the manual mark works too (D327).
 
 ### 9.4 Payout
 
@@ -274,7 +274,7 @@ Example: Vasyl (priority 0) and Taras (priority 1) both need "Media Buyer — Fa
   - **Vacancy cards** grid/kanban (by status) with mini-funnel and linked candidate count.
   - **Candidate board**: kanban by pipeline stage, drag & drop only where the state machine allows (drop opens the required-data dialog, e.g. Meet link).
   - Filters: vertical, recruiter, team lead, position, stage, priority, date range; saved filters per user.
-  - **KPI row** (D59): Кандидати · Відкриті вакансії · На співбесідах · Вийшли на роботу (probation started; «Найнято» is reserved for probation passed — D64) · Середній час найму — scoped to what the viewer can see (VIS-02) and served from aggregates (PERF-05). Counts ship in Phase 2 on a new «Головна» page (KPI row only, no deltas, landings unchanged — D145); the time metric in Phase 4. Phase 2 tile definitions: D155.
+  - **KPI row** (D59): Кандидати · Відкриті вакансії · На співбесідах · Вийшли на роботу (probation started; «Найнято» is reserved for probation passed — D64) · Середній час найму — scoped to what the viewer can see (VIS-02) and within the budgets of PERF-05. The Team Lead has no KPI row (D311); HR and Head HR have no «Середній час найму» tile (D323). «Вийшли на роботу» counts by the first working day, as in statistics (D328). Counts ship in Phase 2 on a new «Головна» page (KPI row only, no deltas, landings unchanged — D145); the time metric in Phase 4. Phase 2 tile definitions: D155.
 - **UI-02 Cards:** vacancy and candidate cards show stage chip, probation status ("Probation · 47 days left"), owner avatar, last activity.
 - **UI-03 Global search** (Cmd/Ctrl+K) over candidates/vacancies the user can see.
 - **UI-04 Navigation:** Dashboard · Vacancies · Candidates · Calendar (interviews & polygraphs) · Statistics · Archive · Settings (Admin; «Бонуси» there also for Head Recruiter, D302). A section appears in navigation only once it is built; until then non-Admin users land on «Профіль» (D28). Finance: «Статистика» + «Профіль» only (D41).
@@ -293,15 +293,15 @@ Example: Vasyl (priority 0) and Taras (priority 1) both need "Media Buyer — Fa
 
 Four tabs: «Огляд», «Рекрутери», «Тімліди», «Бонуси».
 
-- **STAT-01 «Рекрутери»:** per recruiter for a period: candidates added, submitted to TL, TL-accepted, interviews, polygraph pass rate, offers, offers accepted, «Вийшли на роботу», «Пройшли випробувальний», rejection reasons; sorted by «Вийшли на роботу»; table "who brought whom to which vacancy".
-- **STAT-02 «Огляд», funnel:** candidates added in the period and the stage each of them reached, by the stages of §6.1 (D60); filters vertical, position, recruiter, team lead.
-- **STAT-03 «Огляд», time:** simple averages: time-to-submit, time-to-interview, time-in-stage, time-to-offer; «Середній час найму» = vacancy opening to the first working day.
+- **STAT-01 «Рекрутери»:** per recruiter for a period: candidates added, submitted to TL, TL-accepted, interviews, polygraph pass rate, offers, offers accepted, «Вийшли на роботу», «Пройшли випробувальний», rejection reasons; sorted by «Вийшли на роботу»; table "who brought whom to which vacancy". Each number is credited to the recruiter responsible on the day of the event (D319).
+- **STAT-02 «Огляд», funnel:** candidates added in the period and the stage each of them reached, by the stages of §6.1 (D60); filters vertical, position, recruiter, team lead. «Added» = put on a vacancy (D320); no comparison with the previous period (D322).
+- **STAT-03 «Огляд», time:** simple averages: time-to-submit, time-to-interview, time-in-stage, time-to-offer; «Середній час найму» = vacancy opening to the first working day. Calendar days; pauses count (D328).
 - **STAT-04 «Огляд», sources:** hires per source channel.
-- **STAT-05 «Тімліди»:** accept/decline rate, interview → offer rate, average response time, reschedules.
+- **STAT-05 «Тімліди»:** accept/decline rate, interview → offer rate, average response time, reschedules. A Recruiter sees it over own candidates only (D321); «Співбесіда → офер» has no comparison (D322).
 - **STAT-06 «Бонуси»:** per recruiter: expected, earned, paid, cancelled; coming payouts; payout list and export (BONUS-13).
-- **STAT-07 Visibility:** Recruiter only own numbers; Head Recruiter own vertical; Admin and Finance all; Team Lead, HR and Head HR have no statistics. Every tab exports to CSV.
+- **STAT-07 Visibility:** Recruiter only own numbers; Head Recruiter own vertical; Admin and Finance all; Team Lead, HR and Head HR have no statistics. Every tab exports to CSV. «Own» means credited by D319; this includes «Тімліди» (D321).
 - **STAT-08** Finance sees only Statistics (and «Профіль», D41); its one write action is the payout mark (BONUS-13).
-- **STAT-09 Periods:** current month (1st to today, default), last month, quarter, year, own dates; compared with the same number of days of the previous period. Day borders by Europe/Kyiv.
+- **STAT-09 Periods:** current month (1st to today, default), last month, quarter, year, own dates; compared with the same number of days of the previous period. Day borders by Europe/Kyiv. Numbers follow the present data, so a correction changes past periods (D328); the funnel and «Співбесіда → офер» are not compared (D322).
 
 ---
 
@@ -347,7 +347,7 @@ Four tabs: «Огляд», «Рекрутери», «Тімліди», «Бон�
 - **PERF-02** API/service P95: list/kanban < 150 ms, card detail < 100 ms, mutations < 120 ms (server time, same region as DB).
 - **PERF-03** Web vitals (production build). **Desktop** (mid-range laptop): LCP < 1.2 s, INP < 100 ms, CLS < 0.05; route transitions < 200 ms perceived. **Mobile** (4G-throttled check): standard Core Web Vitals "good" thresholds — LCP < 2.5 s, INP < 200 ms, CLS < 0.1. The app is used mainly from desktop. _(Mobile thresholds confirmed by owner 2026-10-30, D14.)_
 - **PERF-04** Initial JavaScript gzip budget: dashboard and every other route ≤ 180000 bytes, except `/vacancies/new`, `/vacancies/[vacancyId]/edit` and `/candidates/[candidateId]`, each ≤ 185000 bytes (vacancy forms: D149; candidate card: D193). Count unique initial page and ancestor layout/template JavaScript chunks with the existing CI gzip method. Heavy parts (rich-text editor, PDF viewer, charts) remain lazy-loaded. Byte regression guards do not replace PERF-02/PERF-03 or usable form/editor readiness and interaction checks.
-- **PERF-05** No N+1 queries; every list = one query (+1 count only when needed); all filters backed by indexes; statistics from pre-aggregated tables, not ad-hoc scans.
+- **PERF-05** No N+1 queries; every list = one query (+1 count only when needed); all filters backed by indexes; statistics are read live by indexed queries from working data, without daily summary tables; if a measurement on the large seed misses the budget, a summary table is added; «Рік» over all verticals may take up to 400 ms on the server (D325).
 - **PERF-06** App servers and DB in the same EU region (Frankfurt) — closest to Ukraine.
 - List endpoints paginated (cursor).
 - Time stored in UTC, displayed in Europe/Kyiv for all users in v1 (D26).
@@ -689,6 +689,16 @@ Four tabs: «Огляд», «Рекрутери», «Тімліди», «Бон�
 | D316 | Former employee: 12 months (Q-289) | **Approved by owner 2026-12-29 («Все так»).** Counted from the leave date to the day of adding to the vacancy. Without a leave date there is no bonus until it is entered; clearing the mark returns the unearned parts. |
 | D317 | Typo in a vacancy amount | **Approved by owner 2026-12-29 («Все так»).** The Admin may correct an own change within 24 hours, with a reason in the history; the 2-month limit does not restart. |
 | D318 | Phase 4.1 texts and small rules (Q-288, Q-290 to Q-295) | **Approved by owner 2026-12-29 («Все так»).** Texts: `docs/stories/phase-4-1.md` §13. CSV identifies by candidate number and vacancy number. One open request per position or vacancy, the author may withdraw it. A vacancy amount needs a scheme on its position; the vacancy may return to the position amount and the change counts. A deactivated owner who was not replaced keeps the bonus. Parts of a cancelled accepted offer leave the list and return at the next acceptance. |
+| D319 | Statistics credit (Q-296) | **Approved by owner 2026-12-29 («все за реками»).** Numbers are credited to the recruiter responsible for the application on the day of the event (STAT-01). |
+| D320 | «Доданий кандидат» (Q-297) | **Approved by owner 2026-12-29.** A candidate put on a vacancy; a person only in the talent pool is not counted (STAT-02). |
+| D321 | «Тімліди» for recruiters (Q-298) | **Approved by owner 2026-12-29.** A Recruiter sees the tab, computed over own candidates only (STAT-05, STAT-07). |
+| D322 | No comparison on cohort numbers (Q-299) | **Approved by owner 2026-12-29.** The funnel and «Співбесіда → офер» show no change against the previous period (STAT-09). |
+| D323 | Time-to-hire tile (Q-300) | **Approved by owner 2026-12-29.** HR and Head HR have no «Середній час найму» tile on «Головна»; their other tiles stay. The Team Lead has no KPI row (D311). |
+| D324 | Statistics texts (Q-301) | **Approved by owner 2026-12-29.** Texts of `docs/stories/phase-4-2.md` §8. |
+| D325 | Statistics data source (Q-302) | **Approved by owner 2026-12-29.** Read live from working data, no daily summary tables. If a measurement on the large seed misses the budget, a summary table is added. «Рік» over all verticals may take up to 400 ms on the server (PERF-05, ADR-033). |
+| D326 | Passing own candidate (Q-303) | **Approved by owner 2026-12-29.** A user cannot mark «Пройдено» for a candidate they own; another user with that right or an Admin does it. An Admin gets no bonus, so may (PROB-03). |
+| D327 | Automatic former employee (Q-304) | **Approved by owner 2026-12-29.** A person with a probation in the app that ended (passed or failed) within 12 months before being added is a former employee automatically; the manual mark still works (BONUS-11). |
+| D328 | Statistics small rules | **Told to the owner 2026-12-29, no objection.** Times in calendar days, pauses count; corrections change past periods; the «Головна» tile «Вийшли на роботу» uses the statistics rule: the first working day (changes D155). |
 
 ---
 

@@ -36,7 +36,7 @@ Not verified at decision time (check in the first chart slice, before merge):
 | Area          | Rule                                                                                                                                                                                                                                                                                                                                       |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Loading       | Every chart component is loaded with `next/dynamic` (`ssr: false`). Recharts must never appear in the initial chunk of any route. CI size check (PERF-04) must stay green; the chart chunk is measured and reported in the slice                                                                                                           |
-| Data          | Only from pre-aggregated statistics tables (ADR-008) through `/api/v1`, read via TanStack Query with RSC prefetch of the data, not of the chart code. No ad-hoc scans, no client-side aggregation of raw rows                                                                                                                              |
+| Data          | Only from the statistics API (live indexed queries, ADR-033, D325) through `/api/v1`, read via TanStack Query with RSC prefetch of the data, not of the chart code. No client-side aggregation of raw rows                                                                                                                                 |
 | Scope         | Charts, tooltips and prefetch carry only data the viewer may see (VIS-02, STAT-07). No role gating in CSS. Finance sees aggregates and no candidate links (D21, STAT-08)                                                                                                                                                                   |
 | Theming       | Colours come only from semantic tokens: `--chart-1..5` for non-stage series, stage colours for stage series (design-system §1). No hard-coded hex, no Tremor colour names (`blue-500`). Light/dark follow `class="dark"`; contrast verified in both themes                                                                                 |
 | Formatting    | `Intl` with `uk-UA` and `Europe/Kyiv`: numbers, percents, durations, dates. Currency as integer minor units + currency code, formatted at the edge. Axis, legend and tooltip text via `messages/uk.json`; long Ukrainian labels truncated with `title`/tooltip                                                                             |
@@ -51,7 +51,7 @@ Not verified at decision time (check in the first chart slice, before merge):
 - Installing `@tremor/react`, or Tremor's Tailwind plugin/theme/safelist.
 - A second chart library next to Recharts.
 - Importing chart code in server components, layouts or shared chunks (ADR-015).
-- Charts fed by raw tables or by per-request heavy queries.
+- Charts fed by client-side aggregation of raw rows, or by queries over the budget of PERF-05.
 
 ## Consequences
 

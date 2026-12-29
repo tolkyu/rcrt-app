@@ -4,6 +4,8 @@
 - **Date:** 2026-10-30
 - **PRD:** VAC-02/04, UI-01/02, STAT-01..08, BONUS-13/14, PERF-01/02/05
 
+> **Superseded in part by [ADR-033](033-statistics-phase-4-2.md) (2026-12-29).** Do not build: the daily `stat_*` tables, `stats.record`, `stats-reconcile` (approved by owner 2026-12-29, D325); statistics for Team Lead, HR or Head HR (STAT-07 forbids them); XLSX export (D308: CSV only). Vacancy counters and the dashboard part stay.
+
 ## Context
 
 - Vacancy cards show a mini-funnel per stage; dashboards show counts; statistics need funnels, conversions, time metrics, sources, TL metrics, bonus totals over periods — on 50k candidates / 200k events within 150 ms.
