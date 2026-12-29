@@ -2,17 +2,64 @@
 
 > Earlier checkpoints: [archive](archive/handoff-log.md). Verify GitHub before continuing.
 
-## Checkpoint - 2026-12-29 (phase 4.1 in work)
+## Checkpoint - 2026-12-29, evening (Claude hands over to Codex)
 
-- Claude coordinates; Codex is on pause. Agents: Sonnet, effort medium. Only Claude edits this file.
-- Merged: PR 90 to 181. Phase 3 is complete. Phase 4 has the owner's «go»; bonuses (4.1) first, then statistics.
-- 4.1 slices are in [ADR-032](adr/032-bonuses-phase-4-1.md) §12. Done here: a1 to a4, d1, d2, Team Lead home. In work on separate branches: b (vacancy amount, reviewed), c1 (requests API), e (bonus parts, migration 0053). Next: c2, f, g, h, i.
-- Next free: decision D319, question Q-296, capture 496 (496 to 498 belong to slice b), migration 0054.
-- A new migration must have a later journal time than the one before it and a snapshot built on the final previous one: run `node scripts/check-migrations.mjs` after every merge of branches.
+- The owner stopped Claude and gives the work to Codex. No Claude agent, test, build or temporary stack is running. All leases and locks of Claude are released. The hourly Orca automation "Wake coordinator" is off.
+- Merged: PR 90 to 183. Phase 3 is complete. Phase 4 has the owner's «go»: bonuses (4.1) first, then statistics (4.2).
+- On `main` from 4.1: position bonuses page, fixed amount per application, Team Lead home, migrations `0051` and `0052`. Plans: [ADR-032](adr/032-bonuses-phase-4-1.md) §12, [stories 4.1](stories/phase-4-1.md), [ADR-033](adr/033-statistics-phase-4-2.md), [stories 4.2](stories/phase-4-2.md).
+- The `main` runs of PR 182 (52529417995) and PR 183 (52530199811) were not finished at the hand-over: check them first.
+- Next free: decision D329, question Q-305, migration 0054, capture 503 (496 to 502 are reserved below).
+
+**Branches with unmerged work (all on GitHub, no PR)**
+
+| Branch                         | HEAD       | Checkout in `D:/orca/recruiting-app` | Content                                                                                         | State                                                                                         |
+| ------------------------------ | ---------- | ------------------------------------ | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `tolkyu/p41-bonus-requests-ui` | `88accc09` | `p41-claude-b`                       | Slices b, c1, c2: vacancy amount, requests API and UI. Contains `tolkyu/p41-bonus-requests-fix` | Reviewed. QA is not finished. After the last merge only typecheck was run                     |
+| `tolkyu/p41-bonus-job`         | `a8a5e1f1` | `p41-claude-d2`                      | Slice e with fixes (`16642935`), D326 and D327 (`6706517c`), slice f draft (`a8a5e1f1`)         | First two commits: no recorded test result, no review. Last commit: unfinished, untested      |
+| `tolkyu/p41-bonus-list`        | `670f1066` | none                                 | Slice g1: `GET /bonus/parts`, `GET /applications/{id}/bonus`                                    | Security review approved; low findings below are open                                         |
+| `tolkyu/p41-bonus-screens`     | `5bb73c13` | `p41-claude-c`                       | `tolkyu/p41-bonus-list` plus the start of slice g2 (sort by recipient, filter options)          | Last commit: unfinished, untested                                                             |
+| `tolkyu/p41-bonus-core`        | `8fdcacfc` | none                                 | Slices b, c, e merged, without the last QA test fixes of `requests-ui`                          | 12142 unit and 680 integration tests passed. It is already inside `job`, `list` and `screens` |
+
+**Order of work**
+
+1. Requests PR, from `tolkyu/p41-bonus-requests-ui`. Left for QA: Newman (Bonus, Vacancies, Tasks), captures 496 to 498 (vacancy amount) and 499 to 502 (requests), gallery, a repeat of the request and vacancy E2E specs on the merged HEAD.
+2. Parts PR, from commits `16642935` and `6706517c`: run the tests, code and security review, performance check. Slice f must not go into this PR before it is ready.
+3. Slice f: daily job, cron route (404 without the secret), one-time launch. Lock order: rows in work first, then `app_setting FOR UPDATE`, then select again. Security review.
+4. Slice g: low findings, then the screens. Then h1 (mark paid and undo), h2 (payout screen, Finance menu), i (CSV). Security review for f, h1, i; performance check for g, h, i.
+5. Statistics 4.2: a1, a2, then b, c, d, e, g in parallel, then f, j, i, then h.
+
+**QA already done for the requests branch (on `c0988548`, without `requests-fix`)**
+
+- Build passed. `perf:size`: vacancy card 177.58 kB of 180, vacancy edit 184.15 of 185, candidate edit 178.96 of 180. Card layout shift is at most 0.0006.
+- E2E specs that failed in the long shared run passed when repeated: admin and request specs on desktop and phone, vacancies (52 passed, 1 skipped), 7 isolated phone cases.
+- Not solved: a temporary probe spec (decline, lost races, focus, toast, admin change and removal, roles, axe) timed out on desktop. The cause is unknown: the probe or the product. Files: `D:/recruiting-wt/claude-p41-qa-stack/zz-qa-probe.spec.ts` and `pw-probe/`.
+
+**Open low findings of slice g1**
+
+- Bonus terms for the owner need an own `bonus.read` grant in the vertical of the application (`server/services/bonus-parts.ts:137`).
+- A Finance grant must never open parts on `/applications/{id}/bonus`.
+- Cursor year 0000 must give 400 (`lib/schemas/cursor.ts:54`).
+- The plan test must check the row count, a cursor page, `payoutMonth`, `positionId`, `recipientId` and Finance.
+- Tests to add: 404 for a recruiter after a vertical move, merged and soft-deleted candidates, totals under filters.
+
+**Scope of slice g2**
+
+- Menu «Статистика», tab «Бонуси»: Recruiter, Head Recruiter, Finance, Admin; 404 for Team Lead, HR, Head HR. Totals, filters in the URL, sort by recipient (name, date, id) with a cursor for the Head Recruiter.
+- «Бонус» block on the candidate card: lazy, prefetched, stable height (card is at 180.36 of 185 kB).
+- Finance sees only «Статистика» and «Профіль» and gets no links to cards. Captures from 503.
+- Agreed: totals use all filters except the state; default states are PLANNED and EARNED, all states with `payoutMonth`; dates ascend; the name is null for a deleted, merged or purged candidate.
+
+**Warnings**
+
+- `tolkyu/p41-bonus-job` has a newer `0053` than `list` and `screens`: keep the `job` version. Run `node scripts/check-migrations.mjs` after every merge of branches.
+- D326: nobody except Admin marks «Пройдено» for an own candidate. Text row 41 of stories 4.1 §13 was shown to the owner without an objection.
+- Docs that are behind: `docs/erd.md` §1.6 and §2.6 (still describe summary tables), 403 cells in `docs/authz-matrix.md`.
+- `p3-s11-pr` holds the shared `node_modules`; `D:/recruiting-app` holds the main `.git`: never delete them.
+- The owner's folder is `C:/Users/prwdi/orca/workspaces/recruiting-app/recruit`: fast-forward it to `main` after a merge if it is clean, change nothing else there.
 - Full redesign: after phase 6, before phase 7. Until then only usability defects.
-- Demo clicks and deployment notes: closing entries of 3.6 and 3.7 in [PROGRESS](PROGRESS.md). Design: [ADR-030](adr/030-probation-phase-3-6.md), [ADR-031](adr/031-admin-force-move.md); stories: [phase-3-7](stories/phase-3-7.md).
+- Keep the short Ukrainian overview at the top of [PROGRESS](PROGRESS.md) current.
 - Moved to Phase 5: notices to people, settings screen for the reason lists (D298). A force move already stores its addressees (D300).
-- `p3-s11-pr` holds the shared `node_modules`: never delete it.
+- Deployment: count `OPEN` vacancies with all places taken (expected 0), then migrations `0049` and `0050` outside working hours.
 
 **Left over**
 
@@ -31,7 +78,6 @@
 
 - At most two open PRs. Merge only on green CI with a true merge commit.
 - One build, browser or performance window at a time on this machine: `D:/recruiting-wt/.integration.lock`. Never remove the lock or the stack of the other lane.
-- Do not touch `C:/Users/prwdi/orca/workspaces/recruiting-app/recruit`: it has uncommitted changes of unknown origin.
 
 ## Data the owner still has to give
 
