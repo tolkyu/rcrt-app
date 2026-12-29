@@ -1,5 +1,12 @@
-import { inArray, or, sql, type SQL } from 'drizzle-orm';
-import { appUser, position, userRole, vertical } from '../db/schema';
+import { and, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
+import {
+  application,
+  appUser,
+  bonusPart,
+  position,
+  userRole,
+  vertical,
+} from '../db/schema';
 import { NotFoundError } from '../http/errors';
 import type { AuthContext } from './context';
 import {
@@ -101,6 +108,20 @@ export const positionScope: ScopeAdapter<'vertical'> = {
   resource: 'vertical',
   VERTICAL: ({ verticalIds }) => inArray(position.verticalId, [...verticalIds]),
   ASSIGNED: () => sql`false`,
+};
+
+export const bonusPartScope: ScopeAdapter<'bonus_part'> = {
+  resource: 'bonus_part',
+  VERTICAL: ({ verticalIds }) =>
+    inArray(bonusPart.verticalId, [...verticalIds]),
+  OWN: ({ me, verticalIds }) =>
+    and(
+      inArray(bonusPart.verticalId, [...verticalIds]),
+      or(
+        eq(bonusPart.recipientId, me),
+        and(eq(bonusPart.state, 'PLANNED'), eq(application.ownerId, me)),
+      ),
+    )!,
 };
 
 export const userDirectoryScope: ScopeAdapter<'user'> = {

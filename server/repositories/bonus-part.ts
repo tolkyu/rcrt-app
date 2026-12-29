@@ -1,0 +1,150 @@
+import { and, desc, eq, exists, inArray, sql } from 'drizzle-orm';
+import type { DbExecutor } from '../db';
+import {
+  application,
+  bonusPart,
+  candidate,
+  offer,
+  probation,
+  userRole,
+} from '../db/schema';
+import type { StoredPart } from '../domain/bonus/part-events';
+import type { PartKind, PartRow } from '../domain/bonus/types';
+
+export async function findBonusFacts(db: DbExecutor, applicationId: string) {
+  const [row] = await db
+    .select({
+      stage: application.stage,
+      amountMinor: application.bonusAmountMinor,
+      scheme: application.bonusScheme,
+      fixedAt: application.bonusFixedAt,
+      addedAt: application.createdAt,
+      ownerId: application.ownerId,
+      verticalId: application.verticalId,
+      vacancyId: application.vacancyId,
+      candidateId: application.candidateId,
+      ownerIsAdmin: sql<boolean>`${exists(
+        db
+          .select({ one: sql`1` })
+          .from(userRole)
+          .where(
+            and(
+              eq(userRole.userId, application.ownerId),
+              eq(userRole.role, 'ADMIN'),
+            ),
+          ),
+      )}`,
+      formerEmployee: candidate.formerEmployee,
+      formerEmployeeLeftOn: candidate.formerEmployeeLeftOn,
+      offerStartOn: offer.confirmedStartDate,
+      offerDays: offer.probationDays,
+      probationStatus: probation.status,
+      probationStartDate: probation.startDate,
+      probationPlannedEndDate: probation.plannedEndDate,
+      probationActualEndDate: probation.actualEndDate,
+      probationClosedAt: probation.closedAt,
+    })
+    .from(application)
+    .innerJoin(candidate, eq(candidate.id, application.candidateId))
+    .leftJoin(
+      offer,
+      and(
+        eq(offer.applicationId, application.id),
+        eq(offer.status, 'ACCEPTED'),
+      ),
+    )
+    .leftJoin(probation, eq(probation.applicationId, application.id))
+    .where(eq(application.id, applicationId))
+    .orderBy(desc(offer.versionNo))
+    .limit(1);
+  return row ?? null;
+}
+
+const partColumns = {
+  id: bonusPart.id,
+  kind: bonusPart.kind,
+  state: bonusPart.state,
+  amountMinor: bonusPart.amountMinor,
+  expectedOn: bonusPart.expectedOn,
+  earnedOn: bonusPart.earnedOn,
+  recipientId: bonusPart.recipientId,
+  recipientIsAdmin: bonusPart.recipientIsAdmin,
+  cancelledAt: bonusPart.cancelledAt,
+};
+
+export async function lockBonusParts(
+  db: DbExecutor,
+  applicationId: string,
+): Promise<StoredPart[]> {
+  return db
+    .select(partColumns)
+    .from(bonusPart)
+    .where(eq(bonusPart.applicationId, applicationId))
+    .orderBy(bonusPart.kind)
+    .for('update');
+}
+
+export async function insertBonusPart(
+  db: DbExecutor,
+  owner: { readonly applicationId: string; readonly verticalId: string },
+  part: PartRow,
+  now: Date,
+): Promise<string> {
+  const [row] = await db
+    .insert(bonusPart)
+    .values({ ...part, ...owner, createdAt: now, updatedAt: now })
+    .returning({ id: bonusPart.id });
+  return row!.id;
+}
+
+export async function updateBonusPart(
+  db: DbExecutor,
+  applicationId: string,
+  part: PartRow,
+  now: Date,
+): Promise<void> {
+  await db
+    .update(bonusPart)
+    .set({
+      state: part.state,
+      amountMinor: part.amountMinor,
+      expectedOn: part.expectedOn,
+      earnedOn: part.earnedOn,
+      recipientId: part.recipientId,
+      recipientIsAdmin: part.recipientIsAdmin,
+      cancelledAt: part.cancelledAt,
+      updatedAt: now,
+    })
+    .where(
+      and(
+        eq(bonusPart.applicationId, applicationId),
+        eq(bonusPart.kind, part.kind),
+      ),
+    );
+}
+
+export async function deleteBonusPart(
+  db: DbExecutor,
+  applicationId: string,
+  kind: PartKind,
+): Promise<void> {
+  await db
+    .delete(bonusPart)
+    .where(
+      and(eq(bonusPart.applicationId, applicationId), eq(bonusPart.kind, kind)),
+    );
+}
+
+export async function listPartStates(
+  db: DbExecutor,
+  applicationIds: readonly string[],
+) {
+  if (!applicationIds.length) return [];
+  return db
+    .select({
+      applicationId: bonusPart.applicationId,
+      state: bonusPart.state,
+    })
+    .from(bonusPart)
+    .where(inArray(bonusPart.applicationId, [...applicationIds]));
+}
