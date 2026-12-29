@@ -1075,6 +1075,7 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       'application_bonus_guard|app_migrator|EXECUTE',
       'application_candidate_vertical|app_migrator|EXECUTE',
       'application_closed_stage_guard|app_migrator|EXECUTE',
+      'bonus_change_decided_at_guard|app_migrator|EXECUTE',
       'bonus_change_guard|app_migrator|EXECUTE',
       'bonus_part_guard|app_migrator|EXECUTE',
       'candidate_photo_guard|app_migrator|EXECUTE',

@@ -126,6 +126,7 @@ export default defineConfig({
         'e2e/settings-audit-detail.spec.ts',
         'e2e/settings-polygraph-places.spec.ts',
         'e2e/settings-offer-template.spec.ts',
+        'e2e/settings-bonuses.spec.ts',
         'e2e/settings-polygraph-open-work.spec.ts',
       ],
       workers: 1,

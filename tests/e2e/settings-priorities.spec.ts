@@ -103,6 +103,7 @@ test('Admin sees Team Leads by priority with badges; the tab is in the URL [STOR
     nav.priorities,
     nav.polygraphPlaces,
     nav.offerTemplate,
+    nav.bonuses,
     nav.audit,
   ]);
   const tabs = page.getByRole('tablist', { name: t.tabsLabel });

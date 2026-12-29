@@ -4332,7 +4332,34 @@ const groups3 = [
   },
 ];
 
+const groups4 = [
+  {
+    screen: 'Налаштування: бонуси посад',
+    role: 'Адміністратор',
+    roles: ['Адміністратор'],
+    states: [
+      ['492-admin-bonuses', 'Список посад із бонусами'],
+      ['493-admin-bonuses-dialog', 'Сума й схема посади без бонусу'],
+      ['494-admin-bonuses-dialog-errors', 'Помилки полів'],
+    ].map(([file, heading]) => ({ file, dir: 'phase-4', heading })),
+  },
+  {
+    screen: 'Налаштування: бонуси посад',
+    role: 'Керівник рекрутингу',
+    roles: ['Керівник рекрутингу'],
+    states: [
+      {
+        file: '495-head-recruiter-bonuses',
+        dir: 'phase-4',
+        heading: 'Лише перегляд своєї вертикалі',
+      },
+    ],
+  },
+];
+const hasPhase4 = existsSync('screenshots/phase-4');
+
 const listed = {
+  ...(hasPhase4 ? { 'phase-4': new Set() } : {}),
   'phase-1': new Set(),
   'phase-2': new Set(),
   'phase-3': new Set(),
@@ -4389,6 +4416,7 @@ ${tableOfContents(groups2)}
 const sections = sectionsOf(groups);
 const sections2 = sectionsOf(groups2);
 const sections3 = sectionsOf(groups3);
+const sections4 = hasPhase4 ? sectionsOf(groups4) : [];
 for (const [dir, names] of Object.entries(listed)) {
   const unlisted = readdirSync(`screenshots/${dir}`).filter(
     (name) => name.endsWith('.png') && !names.has(name),
@@ -4409,7 +4437,14 @@ mkdirSync('screenshots/phase-2', { recursive: true });
 writeFileSync('screenshots/phase-2/index.html', gallery2);
 mkdirSync('screenshots/phase-3', { recursive: true });
 writeFileSync('screenshots/phase-3/index.html', gallery3);
-writeFileSync('screenshots/latest/index.html', gallery3);
+const gallery4 =
+  hasPhase4 &&
+  html(
+    'Hiring — фаза 4',
+    `<p>Бонуси. Теми: світла й темна. Екрани: компʼютер 1440×900 і телефон 390×844.</p><p><a href="../phase-3/index.html">Галерея фази 3</a></p>${sections4.join('\n')}`,
+  );
+if (gallery4) writeFileSync('screenshots/phase-4/index.html', gallery4);
+writeFileSync('screenshots/latest/index.html', gallery4 || gallery3);
 
 const notFound = groups[0].states.find((state) => state.dir === 'foundation');
 writeFileSync(

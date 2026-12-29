@@ -7,20 +7,20 @@ export interface PositionVertical {
   readonly name: string;
 }
 
-export interface PositionGroup {
+type ListedPosition = Pick<Position, 'verticalId' | 'name' | 'isActive'>;
+
+export interface PositionGroup<Row extends ListedPosition = Position> {
   readonly vertical: PositionVertical;
-  readonly items: readonly Position[];
-  /** Positions of the vertical regardless of the inactive toggle. */
+  readonly items: readonly Row[];
   readonly total: number;
   readonly activeCount: number;
   readonly inactiveCount: number;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const byName = (left: Position, right: Position) =>
+const byName = (left: ListedPosition, right: ListedPosition) =>
   left.name.localeCompare(right.name, 'uk');
 
-/** `?vertical=<id|all>&inactive=1`; anything else is ignored so a crafted URL cannot reach the filter. */
 export function parsePositionsSearch(params: URLSearchParams): {
   readonly vertical: string | undefined;
   readonly inactive: boolean;
@@ -45,7 +45,6 @@ export function positionsSearch(state: {
   return params.toString();
 }
 
-/** URL value, else the header switcher value, each only if the user manages it; otherwise every vertical (wireframe §1.1). */
 export function resolvePositionsVertical(
   requested: string | undefined,
   fallback: string,
@@ -59,7 +58,6 @@ export function resolvePositionsVertical(
   return ALL_VERTICALS;
 }
 
-/** Create, rename and toggle responses carry no count (null), so the cached one survives; a new position has none yet. */
 export function mergePosition(
   items: readonly Position[],
   next: Position,
@@ -73,7 +71,6 @@ export function mergePosition(
   return [...items.filter((item) => item.id !== next.id), merged].sort(byName);
 }
 
-/** The same key the unique index uses, so the client pre-check matches what the server would reject. */
 export function findNameConflict(
   items: readonly Position[],
   verticalId: string,
@@ -89,13 +86,12 @@ export function findNameConflict(
   );
 }
 
-/** Managed verticals in the selection, each with its rows; empty verticals stay so they can offer «Додати посаду». */
-export function groupPositions(
-  items: readonly Position[],
+export function groupPositions<Row extends ListedPosition>(
+  items: readonly Row[],
   managed: readonly PositionVertical[],
   vertical: string,
   showInactive: boolean,
-): readonly PositionGroup[] {
+): readonly PositionGroup<Row>[] {
   return managed
     .filter((entry) => vertical === ALL_VERTICALS || entry.id === vertical)
     .map((entry) => {

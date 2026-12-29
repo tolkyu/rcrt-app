@@ -155,6 +155,23 @@ test.describe('finance', () => {
   });
 });
 
+test.describe('team lead', () => {
+  test.use({ storageState: sessionFile('vasyl.tl@demo') });
+
+  test('«Головна» keeps the tasks and has no KPI row for a Team Lead [D311]', async ({
+    page,
+  }) => {
+    await page.goto('/home');
+    await expect(
+      page.getByRole('heading', { level: 1, name: t.title }),
+    ).toBeVisible();
+    await expect(page.getByRole('list', { name: t.kpiLabel })).toHaveCount(0);
+    await expect(page.getByText(t.subtitle)).toHaveCount(0);
+    const response = await page.request.get('/api/v1/dashboard/kpi');
+    expect(response.status()).toBe(404);
+  });
+});
+
 test.describe('admin', () => {
   test.use({ storageState: sessionFile('admin@demo') });
 

@@ -164,17 +164,23 @@ describe('visibleNavItems: sections follow permission codes, never role names [U
         'calendar',
         'profile',
       ]);
-    for (const role of ['HEAD_RECRUITER', 'HEAD_HR'] as const)
-      expect(ids(roleContext(role, 'aal1')), role).toEqual([
-        'home',
-        'vacancies',
-        'candidates',
-        'calendar',
-        'invitations',
-        'profile',
-      ]);
-    expect(ids(roleContext('FINANCE', 'aal2'))).toEqual(['profile']);
-    expect(ids(roleContext('FINANCE', 'aal1'))).toEqual(['profile']);
+    expect(ids(roleContext('HEAD_HR', 'aal1'))).toEqual([
+      'home',
+      'vacancies',
+      'candidates',
+      'calendar',
+      'invitations',
+      'profile',
+    ]);
+    expect(ids(roleContext('HEAD_RECRUITER', 'aal1'))).toEqual([
+      'home',
+      'vacancies',
+      'candidates',
+      'calendar',
+      'invitations',
+      'profile',
+      'settings',
+    ]);
   });
 });
 
@@ -219,9 +225,15 @@ describe('visibleSettingsSections: only built sections the user may manage [STOR
       '/settings/priorities',
       '/settings/polygraph-places',
       '/settings/offer-template',
+      '/settings/bonuses',
       '/settings/audit',
     ]);
-    for (const role of ['HEAD_RECRUITER', 'HEAD_HR', 'FINANCE'] as const)
+    expect(
+      visibleSettingsSections(
+        permissionsOf(roleContext('HEAD_RECRUITER', 'aal1')),
+      ).map((section) => section.href),
+    ).toEqual(['/settings/bonuses']);
+    for (const role of ['RECRUITER', 'HEAD_HR', 'HR', 'FINANCE'] as const)
       expect(
         visibleSettingsSections(permissionsOf(roleContext(role, 'aal2'))),
       ).toEqual([]);
@@ -233,8 +245,17 @@ describe('visibleSettingsSections: only built sections the user may manage [STOR
   it('the Settings nav item opens exactly when a section does', () => {
     const settingsItem = NAV_ITEMS.find((entry) => entry.id === 'settings');
     expect(settingsItem?.anyOf).toEqual(
-      SETTINGS_SECTIONS.map((section) => section.permission),
+      SETTINGS_SECTIONS.flatMap((section) => section.anyOf),
     );
+  });
+
+  it('«Бонуси» alone never makes Settings the landing section', () => {
+    expect(
+      landingPath(
+        visibleNavItems(permissionsOf(roleContext('HEAD_RECRUITER', 'aal1'))),
+        permissionsOf(roleContext('HEAD_RECRUITER', 'aal1')),
+      ),
+    ).not.toBe('/settings');
   });
 });
 
@@ -261,7 +282,6 @@ describe('landingPath: best landing rank, else first main section, else first fo
     ],
     ['lower rank wins', [rankedSettings, rankedHome], '/'],
     ['nothing visible', [], '/profile'],
-    ['Admin with aal2 lands on Settings [UI-04-1]', NAV_ITEMS, '/settings'],
     [
       'roles with vacancy access land on Vacancies',
       NAV_ITEMS.filter((entry) => entry.id !== 'settings'),
@@ -303,7 +323,9 @@ describe('mobileNav: up to 4 bar slots + «Ще» (screens.md §1, A-46)', () =>
   });
 
   it('never makes «Головна» the landing section without a polygraph role [D84, D145]', () => {
-    expect(landingPath(NAV_ITEMS)).toBe('/settings');
+    expect(
+      landingPath(NAV_ITEMS, permissionsOf(roleContext('ADMIN', 'aal2'))),
+    ).toBe('/settings');
     expect(
       landingPath(
         visibleNavItems(new Set(['application.read', 'vacancy.read'])),

@@ -1,6 +1,6 @@
 {
   "id": "651e1db1-1b4f-4276-831e-f9c192f0d2e2",
-  "prevId": "1e27c8c1-2fbf-4192-b3e4-85089694061f",
+  "prevId": "c7a82c4f-53fb-4639-8c07-e709cc666c7c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1868,7 +1868,11 @@
         },
         "bonus_change_corrects_chk": {
           "name": "bonus_change_corrects_chk",
-          "value": "\"app\".\"bonus_change\".\"corrects_id\" is null or \"app\".\"bonus_change\".\"vacancy_id\" is not null"
+          "value": "\"app\".\"bonus_change\".\"corrects_id\" is null or (\"app\".\"bonus_change\".\"vacancy_id\" is not null and \"app\".\"bonus_change\".\"corrects_id\" <> \"app\".\"bonus_change\".\"id\")"
+        },
+        "bonus_change_decline_reason_chk": {
+          "name": "bonus_change_decline_reason_chk",
+          "value": "length(trim(\"app\".\"bonus_change\".\"decline_reason\")) > 0 and length(\"app\".\"bonus_change\".\"decline_reason\") <= 500"
         },
         "bonus_change_status_chk": {
           "name": "bonus_change_status_chk",

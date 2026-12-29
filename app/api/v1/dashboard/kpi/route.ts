@@ -8,7 +8,7 @@ export const GET = defineRoute(
     method: 'GET',
     path: '/dashboard/kpi',
     operationId: 'getDashboardKpi',
-    permission: 'application.read',
+    permission: 'dashboard.kpi.read',
     summary:
       'Count the four dashboard tiles (D155) inside what the caller may see',
     tags: ['Dashboard'],

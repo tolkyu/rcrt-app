@@ -1,8 +1,17 @@
 # PROGRESS
 
+## 2026-12-29 — Phase 4.1 bonuses, first parts [BONUS-01, BONUS-16..18, BONUS-20, D301-D318]
+
+- Rules and events (PR 181). «Налаштування» → «Бонуси»: a USD amount and a scheme (30/70 or 100%) for each position, set by Admin. The amount is fixed on an application on the day the candidate is added to a vacancy. Migrations `0051`, `0052`. Design: ADR-032; stories: [phase-4-1](stories/phase-4-1.md).
+- Team Lead home has no KPI row (D311). Head Recruiter sees «Бонуси» in the settings menu, read only for now.
+- QA (isolated local stack): build and `perf:size` passed, `/settings/bonuses` 164.72 kB of 180. axe passed on the page, the dialog and its errors. Newman: 1840 requests, 10271 assertions, 0 failed.
+- Seen once, then passed alone: `candidates-board.spec.ts:1181`, the cancellation dialog did not appear.
+- Not built yet: own amount on a vacancy card, requests from the Head Recruiter, bonus parts, daily job and launch button, payout, CSV, statistics.
+- Demo: `admin@demo` → «Налаштування» → «Бонуси» → choose a position → amount and scheme → save. `vasyl.tl@demo` → «Головна» without KPI tiles.
+
 ## 2026-12-29 — Phase 3 built; report to the owner [PIPE, ROUTE, POLY, OFFER, PROB, VAC-05]
 
-- Parts 3.1 to 3.7 are on `main` (last PR 177). Phase 4 waits for the owner's «go».
+- Parts 3.1 to 3.7 are on `main` (last PR 177). Phase 4 started on 2026-12-29.
 - Deployment of the last parts: count `OPEN` vacancies with all places taken (expected 0), then migrations `0049` and `0050` outside working hours.
 - 3.7 demo, force move: `admin@demo` → a candidate before «Офер» → «Дії з кандидатурою» → «Примусово перемістити» → stage and reason → «Перемістити»; «Історія» shows the move and the reason.
 - 3.7 demo, suggestions: `head.recruiter.gambling@demo` rejects a candidate with «Невідповідність зарплатних очікувань», clones that vacancy and opens the clone: block «Відхилені, але хороші».

@@ -2341,7 +2341,11 @@ export const bonusChange = app
       ),
       check(
         'bonus_change_corrects_chk',
-        sql`${t.correctsId} is null or ${t.vacancyId} is not null`,
+        sql`${t.correctsId} is null or (${t.vacancyId} is not null and ${t.correctsId} <> ${t.id})`,
+      ),
+      check(
+        'bonus_change_decline_reason_chk',
+        sql`length(trim(${t.declineReason})) > 0 and length(${t.declineReason}) <= ${sql.raw(String(BONUS_REASON_MAX))}`,
       ),
       check(
         'bonus_change_status_chk',

@@ -286,7 +286,7 @@ Parts are synced under the existing row locks, in the same transaction.
 | Vacancy request, position without scheme        | 409 `POSITION_SCHEME_MISSING` (Q-292)                                                                                                                                      |
 | Clone                                           | the vacancy override is not copied                                                                                                                                         |
 | Admin queue                                     | list on «Бонуси» and a computed row in «Мої задачі»                                                                                                                        |
-| Lock order                                      | vacancy (`FOR NO KEY UPDATE`) or position (`FOR UPDATE`) → `bonus_change`                                                                                                  |
+| Lock order                                      | vacancy (`FOR NO KEY UPDATE`) or position (`FOR NO KEY UPDATE`) → `bonus_change`                                                                                           |
 
 ## 8. Authorization
 
