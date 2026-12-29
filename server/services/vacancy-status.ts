@@ -6,6 +6,7 @@ import {
 import { writeAudit } from '../audit';
 import { hasAnyGrant, requirePermission } from '../authz/can';
 import type { VerticalId } from '../authz/types';
+import { findVisibleVacancyOrThrow } from '../authz/vacancy-scope';
 import { mayRequestStatusAction } from '../authz/vacancy-status';
 import type { RequestContext } from '../context/request-context';
 import {
@@ -19,7 +20,11 @@ import { appendEvent, emitVacancyChange } from '../events';
 import { ConflictError, ForbiddenError, NotFoundError } from '../http/errors';
 import { uuidOf } from '../http/params';
 import { supersedePendingChange } from '../repositories/bonus';
-import { lockVacancy, updateVacancy } from '../repositories/vacancy';
+import {
+  findVacancy,
+  lockVacancy,
+  updateVacancy,
+} from '../repositories/vacancy';
 import { readStageCounters } from '../repositories/vacancy-stage-count';
 import { consumeVacancyWriteLimit, lockAuthors, readVacancy } from './vacancy';
 
@@ -41,8 +46,10 @@ export async function changeVacancyStatus(
   if (!id) throw new NotFoundError();
   const action: VacancyStatusAction = body.action;
   return ctx.db.transaction(async (tx) => {
-    const current = await readVacancy(ctx, tx, id, { forCheck: true });
-    const verticalId: VerticalId = current.vertical.id;
+    const current = await findVisibleVacancyOrThrow(ctx.auth, (scope) =>
+      findVacancy(tx, scope, id),
+    );
+    const verticalId = current.vertical.id as VerticalId;
     if (
       !mayRequestStatusAction(
         ctx.auth,

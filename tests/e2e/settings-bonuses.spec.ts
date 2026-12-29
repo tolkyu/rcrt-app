@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { BonusPositionList } from '../../lib/schemas/bonus';
+import type { BonusChange, BonusPositionList } from '../../lib/schemas/bonus';
 import messages from '../../messages/uk.json' with { type: 'json' };
 import { checkAccessibility } from '../support/accessibility';
 import { MUTATION_HEADERS, sessionFile } from '../support/e2e-session';
@@ -27,7 +27,8 @@ const row = (page: Page, name: string) =>
     .getByRole('row')
     .or(page.getByRole('listitem'))
     .filter({ hasText: name })
-    .filter({ visible: true });
+    .filter({ visible: true })
+    .and(page.locator(':not([data-focus-key^="request:"])'));
 const save = (page: Page) =>
   dialog(page).getByRole('button', { name: t.save, exact: true });
 
@@ -161,7 +162,7 @@ test.describe('Head Recruiter reads the own vertical [D302]', () => {
     ).toHaveCount(0);
 
     const current = await stored(page, SEEDED);
-    const denied = await page.request.post(`${API}/changes`, {
+    const filed = await page.request.post(`${API}/changes`, {
       headers: { ...MUTATION_HEADERS, 'Idempotency-Key': crypto.randomUUID() },
       data: {
         target: { type: 'POSITION', id: current.id },
@@ -174,7 +175,15 @@ test.describe('Head Recruiter reads the own vertical [D302]', () => {
         },
       },
     });
-    expect(denied.status()).toBe(403);
+    expect(filed.status(), await filed.text()).toBe(201);
+    const request = (await filed.json()) as BonusChange;
+    const withdrawn = await page.request.post(
+      `${API}/changes/${request.id}/withdraw`,
+      { headers: MUTATION_HEADERS, data: {} },
+    );
+    expect(request.status).toBe('PENDING');
+    expect(withdrawn.status(), await withdrawn.text()).toBe(200);
+    expect((await stored(page, SEEDED)).amountMinor).toBe(current.amountMinor);
 
     await forEachTheme(page, async (theme) => {
       await openHydrated(page, PAGE);

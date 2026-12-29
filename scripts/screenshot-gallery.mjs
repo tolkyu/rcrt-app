@@ -4376,6 +4376,39 @@ const groups4 = [
       },
     ],
   },
+  {
+    screen: 'Картка вакансії: бонус',
+    role: 'Керівник рекрутингу',
+    roles: ['Керівник рекрутингу'],
+    states: [
+      {
+        file: '499-head-vacancy-bonus-pending',
+        dir: 'phase-4',
+        heading: 'Запит на суму очікує рішення',
+      },
+    ],
+  },
+  {
+    screen: 'Запити на зміну бонусу',
+    role: 'Керівник рекрутингу',
+    roles: ['Керівник рекрутингу'],
+    states: [
+      {
+        file: '500-head-bonus-requests',
+        dir: 'phase-4',
+        heading: 'Запити у своїй вертикалі',
+      },
+    ],
+  },
+  {
+    screen: 'Запити на зміну бонусу',
+    role: 'Адміністратор',
+    roles: ['Адміністратор'],
+    states: [
+      ['501-admin-bonus-requests', 'Черга запитів'],
+      ['502-admin-bonus-decline', 'Відхилення запиту'],
+    ].map(([file, heading]) => ({ file, dir: 'phase-4', heading })),
+  },
 ];
 const hasPhase4 = existsSync('screenshots/phase-4');
 

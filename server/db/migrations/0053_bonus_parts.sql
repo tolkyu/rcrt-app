@@ -43,6 +43,13 @@ DECLARE
   terms record;
   amount bigint;
   earning boolean;
+  facts record;
+  today date := (now() AT TIME ZONE 'Europe/Kyiv')::date;
+  due_on date;
+  closed_on date;
+  end_on date;
+  earned_on date;
+  recipient uuid;
 BEGIN
   IF TG_OP = 'DELETE' THEN
     IF OLD.state <> 'PLANNED' THEN
@@ -54,27 +61,44 @@ BEGIN
   IF TG_OP = 'UPDATE' THEN
     earning := earning AND OLD.state NOT IN ('EARNED', 'PAID');
   END IF;
-  IF earning AND NEW.earned_on IS NOT NULL AND NEW.recipient_id IS NOT NULL AND (
-    NEW.earned_on > (now() AT TIME ZONE 'Europe/Kyiv')::date
-    OR NOT EXISTS (
-      SELECT FROM app.probation p WHERE p.application_id = NEW.application_id
-        AND (NEW.kind = 'DAY_30' OR p.status = 'PASSED')
-    )
-    OR EXISTS (
-      SELECT FROM app.user_role r WHERE r.user_id = NEW.recipient_id AND r.role = 'ADMIN'
-    )
-    OR NOT (
-      EXISTS (
-        SELECT FROM app.application a
-        WHERE a.id = NEW.application_id AND a.owner_id = NEW.recipient_id
-      )
-      OR EXISTS (
-        SELECT FROM app.entity_event e WHERE e.application_id = NEW.application_id
-          AND e.type = 'application.owner_reassigned' AND e.payload->>'from' = NEW.recipient_id::text
-      )
-    )
-  ) THEN
-    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'BONUS_PART_EARNING';
+  IF earning AND NEW.earned_on IS NOT NULL AND NEW.recipient_id IS NOT NULL THEN
+    SELECT p.start_date, p.planned_end_date, p.actual_end_date, p.status, p.closed_at,
+      a.owner_id, (a.bonus_fixed_at AT TIME ZONE 'Europe/Kyiv')::date AS fixed_on
+    INTO facts
+    FROM app.application a JOIN app.probation p ON p.application_id = a.id
+    WHERE a.id = NEW.application_id;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'BONUS_PART_EARNING';
+    END IF;
+    due_on := facts.start_date + 30;
+    closed_on := coalesce((facts.closed_at AT TIME ZONE 'Europe/Kyiv')::date, today);
+    end_on := coalesce(facts.actual_end_date, facts.planned_end_date);
+    earned_on := greatest(CASE
+      WHEN NEW.kind = 'DAY_30' THEN due_on
+      WHEN end_on < due_on THEN greatest(closed_on, due_on)
+      ELSE end_on
+    END, facts.fixed_on);
+    SELECT coalesce((
+      SELECT (e.payload->>'from')::uuid FROM app.entity_event e
+      WHERE e.application_id = NEW.application_id AND e.type = 'application.owner_reassigned'
+        AND e.occurred_at >= ((earned_on + 1)::timestamp AT TIME ZONE 'Europe/Kyiv')
+      ORDER BY e.occurred_at, e.id LIMIT 1
+    ), facts.owner_id) INTO recipient;
+    IF facts.fixed_on IS NULL OR NEW.earned_on IS DISTINCT FROM earned_on
+       OR earned_on > today
+       OR (CASE WHEN facts.status = 'PASSED' THEN today ELSE closed_on END) < due_on
+       OR (NEW.kind = 'PASS' AND facts.status <> 'PASSED')
+       OR NEW.recipient_id IS DISTINCT FROM recipient OR NEW.recipient_is_admin
+       OR EXISTS (
+         SELECT FROM app.user_role r WHERE r.user_id = recipient AND r.role = 'ADMIN'
+       ) THEN
+      RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'BONUS_PART_EARNING';
+    END IF;
+    IF TG_OP = 'UPDATE' AND OLD.kind = 'DAY_30' AND OLD.state = 'CANCELLED'
+       AND OLD.recipient_is_admin
+       AND (OLD.cancelled_at AT TIME ZONE 'Europe/Kyiv')::date >= due_on THEN
+      RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'BONUS_PART_EARNING';
+    END IF;
   END IF;
   IF TG_OP = 'INSERT' THEN
     IF NEW.state = 'PAID' THEN
