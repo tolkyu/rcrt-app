@@ -27,6 +27,13 @@ import {
   CANDIDATE_SOURCE_CHANNELS,
 } from '../../lib/candidate-options';
 import {
+  BONUS_AMOUNT_MAX_MINOR,
+  BONUS_CHANGE_MODES,
+  BONUS_CHANGE_STATUSES,
+  BONUS_REASON_MAX,
+  BONUS_SCHEMES,
+} from '../../lib/bonus-options';
+import {
   COMMENT_BODY_MAX,
   PRIVATE_NOTE_BODY_MAX,
 } from '../../lib/comment-options';
@@ -71,6 +78,10 @@ const timestamps = () => ({
   updatedAt: instant('updated_at').notNull().defaultNow(),
 });
 const version = () => integer('version').notNull().default(1);
+const sqlList = (values: readonly string[]) =>
+  sql.raw(values.map((value) => `'${value}'`).join(','));
+const bonusAmountRule = (column: AnyPgColumn) =>
+  sql`${column} > 0 and ${column} % 100 = 0 and ${column} <= ${sql.raw(String(BONUS_AMOUNT_MAX_MINOR))}`;
 const bytes = customType<{ data: Buffer; driverData: Buffer }>({
   dataType: () => 'bytea',
 });
@@ -706,6 +717,8 @@ export const position = app
       nameKey: text('name_key').notNull(),
       isActive: boolean('is_active').notNull().default(true),
       version: version(),
+      bonusAmountMinor: bigint('bonus_amount_minor', { mode: 'bigint' }),
+      bonusScheme: text('bonus_scheme', { enum: BONUS_SCHEMES }),
       createdBy: uuid('created_by')
         .notNull()
         .references(() => appUser.id, { onDelete: 'restrict' }),
@@ -713,6 +726,15 @@ export const position = app
     },
     (t) => [
       unique('position_id_vertical_uq').on(t.id, t.verticalId),
+      check('position_bonus_amount_chk', bonusAmountRule(t.bonusAmountMinor)),
+      check(
+        'position_bonus_scheme_chk',
+        sql`${t.bonusScheme} IN (${sqlList(BONUS_SCHEMES)})`,
+      ),
+      check(
+        'position_bonus_scheme_required_chk',
+        sql`${t.bonusAmountMinor} is null or ${t.bonusScheme} is not null`,
+      ),
       uniqueIndex('position_name_uq').on(t.verticalId, t.nameKey),
       check('position_name_chk', sql`length(trim(${t.name})) > 0`),
       check('position_version_chk', sql`${t.version} > 0`),
@@ -774,12 +796,19 @@ export const vacancy = app
       }),
       deleteReason: text('delete_reason'),
       tlPriorityOverride: smallint('tl_priority_override'),
+      bonusOverride: boolean('bonus_override').notNull().default(false),
+      bonusAmountMinor: bigint('bonus_amount_minor', { mode: 'bigint' }),
       version: version(),
       ...timestamps(),
     },
     (t) => [
       unique('vacancy_public_no_uq').on(t.publicNo),
       unique('vacancy_id_vertical_uq').on(t.id, t.verticalId),
+      check('vacancy_bonus_amount_chk', bonusAmountRule(t.bonusAmountMinor)),
+      check(
+        'vacancy_bonus_override_chk',
+        sql`${t.bonusAmountMinor} is null or ${t.bonusOverride}`,
+      ),
       foreignKey({
         columns: [t.positionId, t.verticalId],
         foreignColumns: [position.id, position.verticalId],
@@ -1994,9 +2023,6 @@ export const offerTemplate = app
   )
   .enableRLS();
 
-const sqlList = (values: readonly string[]) =>
-  sql.raw(values.map((value) => `'${value}'`).join(','));
-
 export const offer = app
   .table(
     'offer',
@@ -2215,6 +2241,108 @@ export const probation = app
       index('probation_failed_closed_idx')
         .on(t.closedAt, t.applicationId)
         .where(sql`${t.status} = 'FAILED'`),
+    ],
+  )
+  .enableRLS();
+
+export const bonusChange = app
+  .table(
+    'bonus_change',
+    {
+      id: uuid('id').primaryKey().defaultRandom(),
+      verticalId: uuid('vertical_id').notNull(),
+      positionId: uuid('position_id'),
+      vacancyId: uuid('vacancy_id'),
+      mode: text('mode', { enum: BONUS_CHANGE_MODES }).notNull(),
+      amountMinor: bigint('amount_minor', { mode: 'bigint' }),
+      scheme: text('scheme', { enum: BONUS_SCHEMES }),
+      baseOverride: boolean('base_override').notNull(),
+      baseAmountMinor: bigint('base_amount_minor', { mode: 'bigint' }),
+      baseScheme: text('base_scheme', { enum: BONUS_SCHEMES }),
+      reason: text('reason').notNull(),
+      correctsId: uuid('corrects_id'),
+      status: text('status', { enum: BONUS_CHANGE_STATUSES }).notNull(),
+      requestedBy: uuid('requested_by')
+        .notNull()
+        .references(() => appUser.id, { onDelete: 'restrict' }),
+      requestedAt: instant('requested_at').notNull(),
+      decidedBy: uuid('decided_by').references(() => appUser.id, {
+        onDelete: 'restrict',
+      }),
+      decidedAt: instant('decided_at'),
+      declineReason: text('decline_reason'),
+    },
+    (t) => [
+      unique('bonus_change_id_vacancy_uq').on(t.id, t.vacancyId),
+      foreignKey({
+        name: 'bonus_change_position_fk',
+        columns: [t.positionId, t.verticalId],
+        foreignColumns: [position.id, position.verticalId],
+      }).onDelete('restrict'),
+      foreignKey({
+        name: 'bonus_change_vacancy_fk',
+        columns: [t.vacancyId, t.verticalId],
+        foreignColumns: [vacancy.id, vacancy.verticalId],
+      }).onDelete('restrict'),
+      foreignKey({
+        name: 'bonus_change_corrects_fk',
+        columns: [t.correctsId, t.vacancyId],
+        foreignColumns: [t.id, t.vacancyId],
+      }).onDelete('restrict'),
+      check(
+        'bonus_change_target_chk',
+        sql`num_nonnulls(${t.positionId}, ${t.vacancyId}) = 1`,
+      ),
+      check(
+        'bonus_change_mode_chk',
+        sql`${t.mode} IN (${sqlList(BONUS_CHANGE_MODES)}) and (${t.mode} <> 'INHERIT' or ${t.vacancyId} is not null)`,
+      ),
+      check(
+        'bonus_change_set_amount_chk',
+        sql`(${t.mode} = 'SET') = (${t.amountMinor} is not null)`,
+      ),
+      check('bonus_change_amount_chk', bonusAmountRule(t.amountMinor)),
+      check('bonus_change_base_amount_chk', bonusAmountRule(t.baseAmountMinor)),
+      check(
+        'bonus_change_scheme_chk',
+        sql`${t.scheme} is null or (${t.scheme} IN (${sqlList(BONUS_SCHEMES)}) and ${t.positionId} is not null)`,
+      ),
+      check(
+        'bonus_change_base_scheme_chk',
+        sql`${t.baseScheme} IN (${sqlList(BONUS_SCHEMES)})`,
+      ),
+      check(
+        'bonus_change_reason_chk',
+        sql`length(trim(${t.reason})) > 0 and length(${t.reason}) <= ${sql.raw(String(BONUS_REASON_MAX))}`,
+      ),
+      check(
+        'bonus_change_corrects_chk',
+        sql`${t.correctsId} is null or ${t.vacancyId} is not null`,
+      ),
+      check(
+        'bonus_change_status_chk',
+        sql`${t.status} IN (${sqlList(BONUS_CHANGE_STATUSES)})`,
+      ),
+      check(
+        'bonus_change_decided_chk',
+        sql`(${t.status} = 'PENDING') = (${t.decidedBy} is null) and (${t.status} = 'PENDING') = (${t.decidedAt} is null)`,
+      ),
+      check(
+        'bonus_change_decline_chk',
+        sql`(${t.status} = 'DECLINED') = (${t.declineReason} is not null)`,
+      ),
+      uniqueIndex('bonus_change_position_pending_uq')
+        .on(t.positionId)
+        .where(sql`${t.status} = 'PENDING'`),
+      uniqueIndex('bonus_change_vacancy_pending_uq')
+        .on(t.vacancyId)
+        .where(sql`${t.status} = 'PENDING'`),
+      index('bonus_change_vacancy_approved_idx')
+        .on(t.vacancyId, t.decidedAt.desc())
+        .where(sql`${t.status} = 'APPROVED'`),
+      index('bonus_change_pending_idx')
+        .on(t.requestedAt.desc(), t.id)
+        .where(sql`${t.status} = 'PENDING'`),
     ],
   )
   .enableRLS();

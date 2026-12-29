@@ -27,6 +27,7 @@ const FOLDER_ORDER = [
   'Audit',
   'Vacancies',
   'Positions',
+  'Bonuses',
 ];
 const postmanDir = resolve(root, 'tests/postman');
 const source = readFileSync(input, 'utf8');

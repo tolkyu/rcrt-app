@@ -4,17 +4,13 @@ import {
   BONUS_PART_KINDS,
   BONUS_SCHEMES,
   BONUS_TARGETS,
+  isBonusAmount,
 } from '../../lib/bonus-options';
 
 const id = z.uuid();
 const recipientIds = z.array(id).min(1).max(500);
 const addressed = { recipientUserIds: recipientIds.optional() };
-const amount = z
-  .string()
-  .regex(/^[1-9]\d{0,8}$/)
-  .refine(
-    (value) => BigInt(value) % 100n === 0n && BigInt(value) <= 1_000_000_00n,
-  );
+const amount = z.string().refine(isBonusAmount);
 const partAmount = z.string().regex(/^[1-9]\d{0,8}$/);
 const scheme = z.enum(BONUS_SCHEMES);
 const positionTerms = z

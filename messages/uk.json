@@ -2121,7 +2121,8 @@
           "created": "Створено посаду",
           "renamed": "Перейменовано посаду",
           "deactivated": "Деактивовано посаду",
-          "reactivated": "Відновлено посаду"
+          "reactivated": "Відновлено посаду",
+          "bonus_changed": "Змінено бонус посади"
         },
         "application": {
           "created": "Кандидата додано до вакансії",
@@ -2202,6 +2203,8 @@
         "priority": "Пріоритет",
         "teamLead": "Тімлід",
         "versionNo": "Версія",
+        "bonusAmountUsd": "Сума бонусу, USD",
+        "bonusScheme": "Схема виплати",
         "fields": "Змінені поля",
         "changedFields": "Змінені поля"
       },

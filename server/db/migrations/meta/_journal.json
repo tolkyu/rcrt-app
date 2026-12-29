@@ -344,6 +344,13 @@
       "when": 1798489956103,
       "tag": "0050_application_closed_stage_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1798534287812,
+      "tag": "0051_bonus_amounts",
+      "breakpoints": true
     }
   ]
 }
