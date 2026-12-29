@@ -3,6 +3,7 @@ import { idempotencyKeySchema } from '../../lib/idempotency';
 import {
   bonusPositionListQuerySchema,
   createBonusChangeSchema,
+  createBonusTargetSchema,
   type BonusChange,
   type BonusPositionList,
   type BonusPositionListQuery,
@@ -20,6 +21,7 @@ import { changeRefusal } from '../domain/bonus/changes';
 import type { BonusSnapshot } from '../domain/bonus/types';
 import { appendEvent } from '../events';
 import { ConflictError, ForbiddenError, ValidationError } from '../http/errors';
+import { assertBonusWriteRight } from './shared/bonus-change';
 import {
   findBonusChange,
   insertBonusChange,
@@ -67,6 +69,16 @@ export async function listPositionBonuses(
   };
 }
 
+const targetSchema = createBonusTargetSchema.catch({ target: null });
+
+export function assertMayChangeBonusTarget(
+  auth: AuthContext,
+  body: unknown,
+): void {
+  if (targetSchema.parse(body).target?.type === 'POSITION')
+    assertBonusWriteRight(auth, 'settings.bonus_schemes.manage');
+}
+
 export async function changeBonus(
   ctx: RequestContext,
   input: CreateBonusChangeInput,
@@ -91,7 +103,7 @@ async function changePositionBonus(
   body: ParsedBonusChange,
   attempt: ChangeAttempt,
 ): Promise<BonusChange> {
-  requireBonusAccess(ctx.auth, ['settings.bonus_schemes.manage']);
+  assertBonusWriteRight(ctx.auth, 'settings.bonus_schemes.manage');
   const { changeId, now } = attempt;
   const positionId = body.target.id;
 

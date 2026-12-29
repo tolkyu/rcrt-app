@@ -47,6 +47,7 @@ export interface RouteSpec<
   readonly permission?: PermissionCode;
   readonly requireGrant?: PermissionCode | readonly PermissionCode[];
   readonly hideUnless?: (auth: AuthContext) => boolean;
+  readonly beforeBody?: (auth: AuthContext, body: unknown) => void;
   readonly summary: string;
   readonly tags: readonly string[];
   readonly params?: P;
@@ -90,6 +91,15 @@ export interface RouteLogEntry {
   readonly ms: number;
   readonly userId: string | null;
   readonly error?: unknown;
+}
+
+function guardBody(
+  guard: ((auth: AuthContext, body: unknown) => void) | undefined,
+  auth: AuthContext,
+  body: unknown,
+): unknown {
+  guard?.(auth, body);
+  return body;
 }
 
 function parsePart<S extends AnyObject | z.ZodType | undefined>(
@@ -240,7 +250,11 @@ export function createRouteFactory(deps: RouteFactoryDependencies) {
           body: UNSAFE_METHODS.has(spec.method)
             ? (parsePart(
                 spec.body,
-                await readJsonBody(request),
+                guardBody(
+                  spec.beforeBody,
+                  ctx.auth,
+                  await readJsonBody(request),
+                ),
                 'body',
               ) as Output<B>)
             : (undefined as Output<B>),

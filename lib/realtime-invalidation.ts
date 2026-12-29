@@ -51,7 +51,11 @@ function candidateFilters({ entityId, kind }: ChangeEvent) {
 
 function vacancyFilters({ entityId, kind }: ChangeEvent) {
   const own = [
-    ...filters(queryKeys.vacancy(entityId), queryKeys.vacanciesAll()),
+    ...filters(
+      queryKeys.vacancy(entityId),
+      queryKeys.vacanciesAll(),
+      queryKeys.vacancyBonusAll(entityId),
+    ),
     routingGroupQueries,
   ];
   if (VACANCY_ONLY.includes(kind)) return own;

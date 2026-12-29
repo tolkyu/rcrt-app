@@ -57,6 +57,7 @@ export function VacancyBonusBlock({
   const tEdit = useTranslations('settings.polygraphPlaces');
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const positionId = vacancy.position?.id ?? null;
   const query = useQuery(vacancyBonusQuery(vacancy.id, positionId));
   const canChange = mayChangeVacancyBonus(viewer);
@@ -93,7 +94,12 @@ export function VacancyBonusBlock({
 
   return (
     <section aria-labelledby={HEADING_ID} className="flex flex-col gap-2">
-      <h2 id={HEADING_ID} className="text-sm font-semibold">
+      <h2
+        ref={headingRef}
+        id={HEADING_ID}
+        tabIndex={-1}
+        className="text-sm font-semibold focus:outline-none"
+      >
         {t('vacancy.title')}
       </h2>
       {bonus ? (
@@ -128,7 +134,7 @@ export function VacancyBonusBlock({
             onClose={() => setOpen(false)}
             onCloseAutoFocus={(event) => {
               event.preventDefault();
-              buttonRef.current?.focus();
+              (buttonRef.current ?? headingRef.current)?.focus();
             }}
           />
         </LazyDialog>

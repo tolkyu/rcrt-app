@@ -1,8 +1,15 @@
 import { IDEMPOTENCY_TTL_MS } from '../../../lib/idempotency';
 import type { BonusChange } from '../../../lib/schemas/bonus';
+import { hasAnyGrant } from '../../authz/can';
+import type { AuthContext } from '../../authz/context';
+import type { PermissionCode } from '../../authz/permissions';
 import type { RequestContext } from '../../context/request-context';
 import type { DbExecutor } from '../../db';
-import { ConflictError } from '../../http/errors';
+import {
+  ConflictError,
+  ForbiddenError,
+  UnauthenticatedError,
+} from '../../http/errors';
 import type { BonusChangeRow } from '../../repositories/bonus';
 import { claimIdempotencyKey } from '../../repositories/idempotency';
 
@@ -10,6 +17,22 @@ const CHANGE_OPERATION = 'bonus.change';
 
 export const money = (value: bigint | null) => value?.toString() ?? null;
 export const dollars = (value: bigint | null) => money(value && value / 100n);
+
+export function assertStepUpNotNeeded(
+  auth: AuthContext,
+  code: PermissionCode,
+): void {
+  if (!hasAnyGrant(auth, code) && auth.mfaWithheld.has(code))
+    throw new UnauthenticatedError('MFA_REQUIRED');
+}
+
+export function assertBonusWriteRight(
+  auth: AuthContext,
+  code: PermissionCode,
+): void {
+  assertStepUpNotNeeded(auth, code);
+  if (!hasAnyGrant(auth, code)) throw new ForbiddenError();
+}
 
 export function toChange(row: BonusChangeRow): BonusChange {
   return {

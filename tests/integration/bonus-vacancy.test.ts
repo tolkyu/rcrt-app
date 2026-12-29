@@ -520,6 +520,78 @@ describe('who reads a vacancy bonus [D302]', () => {
   });
 });
 
+describe('rights that are not a vacancy assignment [D302]', () => {
+  async function ownedByRecB() {
+    const candidateId = randomUUID();
+    const owner = world.users.recB;
+    await db.insert(schema.candidate).values({
+      id: candidateId,
+      verticalId: world.verticals.v1,
+      fullName: 'Кандидат власника',
+      email: `${candidateId}@fixture.test`,
+      sourcerId: owner,
+      ownerId: owner,
+      sourcerSince: NOW,
+      lastActivityAt: NOW,
+    });
+    await db.insert(schema.application).values({
+      candidateId,
+      vacancyId,
+      verticalId: world.verticals.v1,
+      positionId: world.positions.p1,
+      teamLeadId: world.users.tlA,
+      ownerId: owner,
+      sourcerId: owner,
+      sourceType: 'DIRECT',
+      stage: 'NEW',
+      maxStageReached: 1,
+      stageEnteredAt: NOW,
+      lastActivityAt: NOW,
+    });
+  }
+
+  it('hides the bonus from a Recruiter who only owns an application', async () => {
+    await ownedByRecB();
+    await change(input('SET'));
+    await expect(read(context('recB'))).rejects.toMatchObject({ status: 404 });
+    await expect(
+      change(input('REMOVE', own('150000')), context('recB')),
+    ).rejects.toMatchObject({ status: 404 });
+    const { items } = await listVacancyHistoryPage(
+      context('recB'),
+      vacancyId,
+      {},
+    );
+    expect(items.map((item) => item.type)).not.toContain(
+      'vacancy.bonus_changed',
+    );
+  });
+
+  it.each([
+    ['became a Head Recruiter', 'HEAD_RECRUITER', 403],
+    ['lost every role', null, 404],
+  ])('refuses the replay of an Admin who %s', async (_name, role, status) => {
+    const key = randomUUID();
+    await change(input('SET'), context(), key);
+    const roles = role ? [{ role, verticalId: world.verticals.v1 }] : [];
+    await expect(
+      change(input('SET'), context('admin', { roles }), key),
+    ).rejects.toMatchObject({ status });
+    expect(await writes()).toEqual({ changes: 1, events: 1, audits: 1 });
+  });
+
+  it('asks an Admin with another role for the second factor', async () => {
+    const roles = [
+      { role: 'ADMIN', verticalId: null },
+      { role: 'HEAD_RECRUITER', verticalId: world.verticals.v1 },
+    ];
+    await expect(
+      change(input('SET'), context('admin', { aal: 'aal1', roles })),
+    ).rejects.toMatchObject({ status: 401, code: 'MFA_REQUIRED' });
+    expect(await writes()).toEqual(NOTHING);
+  });
+});
+
 describe('vacancy history [BONUS-16, D302]', () => {
   const types = async (ctx: RequestContext) =>
     (await listVacancyHistoryPage(ctx, vacancyId, {})).items.map(

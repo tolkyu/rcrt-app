@@ -68,6 +68,8 @@ const forAdmin: VacancyBonus = {
   editing,
 };
 
+let closeVacancy: () => void;
+
 function show(viewer: BonusViewer, answer: VacancyBonus) {
   api.request.mockImplementation((path: string) =>
     path.endsWith('/bonus')
@@ -77,17 +79,22 @@ function show(viewer: BonusViewer, answer: VacancyBonus) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return render(
+  const tree = (current: VacancyDetail) =>
     createElement(NextIntlClientProvider, {
       locale: 'uk',
       timeZone: 'Europe/Kyiv',
       messages: appClientMessages(messages),
       children: createElement(QueryClientProvider, {
         client,
-        children: createElement(VacancyBonusSection, { vacancy, viewer }),
+        children: createElement(VacancyBonusSection, {
+          vacancy: current,
+          viewer,
+        }),
       }),
-    }),
-  );
+    });
+  const view = render(tree(vacancy));
+  closeVacancy = () => view.rerender(tree({ ...vacancy, status: 'FILLED' }));
+  return view;
 }
 
 const editButton = () =>
@@ -236,6 +243,26 @@ describe('vacancy bonus dialog [BONUS-16, D317]', () => {
     expect(screen.getByText(t.errors.schemeMissing)).toBeTruthy();
     expect(radio(t.none).hasAttribute('disabled')).toBe(true);
     expect(radio(t.vacancy.asPosition).hasAttribute('disabled')).toBe(false);
+  });
+
+  it('focuses the block heading once the edit button is gone', async () => {
+    await open();
+    await userEvent.click(radio(t.none));
+    await userEvent.type(reason(), 'Причина');
+    api.request.mockImplementation((path: string) =>
+      path === '/bonus/changes'
+        ? Promise.reject(new ApiError(409, 'VACANCY_NOT_OPEN'))
+        : Promise.resolve(forAdmin),
+    );
+    await userEvent.click(save(t.remove));
+    await screen.findByText('Вакансію закрито.');
+    closeVacancy();
+    await userEvent.click(save(messages.settings.common.cancel));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('heading', { name: t.vacancy.title }),
+      ),
+    );
   });
 
   it.each([

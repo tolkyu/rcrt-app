@@ -36,7 +36,12 @@ describe('change feed key mapping [ADR-007, ADR-024 §12]', () => {
     ['calendar'],
     ['vacancy', 'candidate-lists'],
   ];
-  const own = [['vacancy', ID], ['vacancies'], ['routing-groups']];
+  const own = [
+    ['vacancy', ID],
+    ['vacancies'],
+    ['bonus', 'vacancy', ID],
+    ['routing-groups'],
+  ];
   const counted = [...own, ['dashboard', 'kpi'], ['global-search']];
   const opened = [...counted, ['positions']];
   const vacancy = [

@@ -79,7 +79,6 @@ export function VacancyBonusDialog({
 }) {
   const t = useTranslations('bonus');
   const tCommon = useTranslations('common');
-  const tSettings = useTranslations('settings');
   const tSaving = useTranslations('settings.common');
   const tPlaces = useTranslations('settings.polygraphPlaces');
   const tPositions = useTranslations('positions.errors');
@@ -351,7 +350,7 @@ export function VacancyBonusDialog({
           </p>
           {banner?.kind === 'mfa' && (
             <MfaRequiredAlert
-              message={tSettings('mfaRequired')}
+              message={tVacancy('deleteDialog.error.mfaRequired')}
               next={`/vacancies/${vacancy.id}`}
             />
           )}

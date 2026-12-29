@@ -16,7 +16,7 @@ import {
 } from '../domain/bonus/changes';
 import { resolveVacancyBonus } from '../domain/bonus/terms';
 import { appendEvent, emitVacancyChange } from '../events';
-import { ConflictError, ForbiddenError, NotFoundError } from '../http/errors';
+import { ConflictError, NotFoundError } from '../http/errors';
 import { uuidOf } from '../http/params';
 import {
   findBonusChange,
@@ -28,6 +28,8 @@ import {
   setVacancyBonus,
 } from '../repositories/bonus';
 import {
+  assertBonusWriteRight,
+  assertStepUpNotNeeded,
   claimChange,
   dollars,
   money,
@@ -104,6 +106,8 @@ export async function changeVacancyBonus(
   const { changeId, now } = attempt;
   const vacancyId = body.target.id;
 
+  assertStepUpNotNeeded(ctx.auth, 'vacancy.bonus.update');
+
   return ctx.db.transaction(async (tx) => {
     const claim = await claimChange(tx, ctx, attempt);
     const current = await lockVacancyBonusRow(
@@ -112,8 +116,7 @@ export async function changeVacancyBonus(
       vacancyId,
     );
     if (!current) throw new NotFoundError();
-    if (!hasAnyGrant(ctx.auth, 'vacancy.bonus.update'))
-      throw new ForbiddenError();
+    assertBonusWriteRight(ctx.auth, 'vacancy.bonus.update');
     if (claim.replayed)
       return toChange((await findBonusChange(tx, claim.resourceId))!);
 

@@ -40,6 +40,10 @@ export const bonusPositionListSchema = z
   .meta({ id: 'BonusPositionList' });
 export type BonusPositionList = z.infer<typeof bonusPositionListSchema>;
 
+export const createBonusTargetSchema = z.object({
+  target: z.object({ type: z.enum(BONUS_TARGETS) }).nullable(),
+});
+
 const changeFields = {
   target: z.object({ type: z.enum(BONUS_TARGETS), id: uuid }).strict(),
   reason: multilineReason(BONUS_REASON_MAX),
