@@ -123,11 +123,12 @@ export const bonusPartScope: ScopeAdapter<'bonus_part'> = {
   VERTICAL: ({ verticalIds }) =>
     inArray(bonusPart.verticalId, [...verticalIds]),
   OWN: ({ me, verticalIds }) =>
-    and(
-      inArray(bonusPart.verticalId, [...verticalIds]),
-      or(
-        eq(bonusPart.recipientId, me),
-        and(eq(bonusPart.state, 'PLANNED'), eq(application.ownerId, me)),
+    or(
+      eq(bonusPart.recipientId, me),
+      and(
+        inArray(bonusPart.verticalId, [...verticalIds]),
+        eq(bonusPart.state, 'PLANNED'),
+        eq(application.ownerId, me),
       ),
     )!,
 };

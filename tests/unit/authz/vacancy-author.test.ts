@@ -358,6 +358,7 @@ const VACANCY_TABLE_MODULES = [
   'server/db/seed/polygraph-demo.ts',
   'server/db/seed/vacancies.ts',
   'server/repositories/application-bonus.ts',
+  'server/repositories/bonus-part-list.ts',
   'server/repositories/application.ts',
   'server/repositories/application-board.ts',
   'server/repositories/application-routing.ts',
