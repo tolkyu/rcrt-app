@@ -9,13 +9,15 @@ import {
   insertApplication,
 } from '../../repositories/application';
 import { incrementStageCount } from '../../repositories/vacancy-stage-count';
+import { fixedBonusFor } from './fixed-bonus';
 
 export async function insertPipelineApplication(
   tx: DbExecutor,
   ctx: WriteContext,
   values: typeof application.$inferInsert,
 ) {
-  const created = await insertApplication(tx, values).catch(
+  const bonus = await fixedBonusFor(tx, values.vacancyId, ctx.clock.now());
+  const created = await insertApplication(tx, { ...values, ...bonus }).catch(
     (error: unknown) => {
       if (error instanceof ActiveApplicationInGroupError)
         throw new ConflictError('ACTIVE_APPLICATION_IN_GROUP');

@@ -17,6 +17,7 @@ import {
 } from '../../server/db/seed/perf';
 import { listVacancyApplications } from '../../server/repositories/vacancy-application';
 import { countVisibleByStage } from '../../server/repositories/vacancy-stage-count';
+import { allowHandMadeApplications } from '../support/hand-made-applications';
 import { createTemporaryDatabase } from './temporary-database';
 
 const PAGE = 26;
@@ -28,6 +29,7 @@ let hotVacancyId: string;
 beforeAll(async () => {
   db = await createTemporaryDatabase();
   await seedPerf(db.source);
+  await allowHandMadeApplications(db.admin);
   const [vacancy] = await db.admin`select v.id from app.vacancy v
     where v.vertical_id = ${perfVerticalId(0)} and v.status = 'OPEN' and v.deleted_at is null
     order by v.public_no limit 1`;

@@ -139,10 +139,10 @@ describe('routing constraints [ROUTE-01, ROUTE-02]', () => {
       tx`insert into app.application (id, candidate_id, vacancy_id, vertical_id,
           position_id, team_lead_id, stage, max_stage_reached, owner_id, sourcer_id,
           source_type, routed_from_application_id, closed_at, stage_entered_at,
-          last_activity_at)
+          last_activity_at, bonus_amount_minor, bonus_scheme, bonus_fixed_at)
         select ${randomUUID()}, ${candidateId}, vacancy_id, vertical_id, position_id,
           team_lead_id, 'WITHDRAWN', 3, owner_id, sourcer_id, 'ROUTED', id,
-          now(), now(), now()
+          now(), now(), now(), bonus_amount_minor, bonus_scheme, bonus_fixed_at
         from app.application where id = ${source!.id}`;
 
     let inserted!: () => void;

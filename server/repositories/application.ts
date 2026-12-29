@@ -163,12 +163,19 @@ export async function moveApplicationRows(
     readonly vacancyId: string;
     readonly teamLeadId: string | null;
     readonly now: Date;
+    readonly bonus: Required<
+      Pick<
+        typeof application.$inferInsert,
+        'bonusAmountMinor' | 'bonusScheme' | 'bonusFixedAt'
+      >
+    > | null;
   },
 ) {
   try {
     return await db
       .update(application)
       .set({
+        ...move.bonus,
         vacancyId: move.vacancyId,
         teamLeadId: move.teamLeadId,
         lastActivityAt: move.now,
