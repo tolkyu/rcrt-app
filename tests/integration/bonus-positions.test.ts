@@ -14,7 +14,7 @@ import {
 } from '../support/vacancy-world';
 import { createTemporaryDatabase } from './temporary-database';
 
-const NOW = new Date('2026-11-16T08:00:00Z');
+const NOW = new Date();
 let database: Awaited<ReturnType<typeof createTemporaryDatabase>>;
 let client: ReturnType<typeof postgres>;
 let db: RequestContext['db'];
@@ -246,6 +246,29 @@ describe('direct Admin change of a position bonus [BONUS-01, BONUS-18, D301]', (
     expect(await writes()).toEqual(before);
   });
 
+  it.each([
+    ['became a Head Recruiter', () => context(roles.head()), 403, 'FORBIDDEN'],
+    ['lost every role', () => context([]), 404, 'NOT_FOUND'],
+    [
+      'has no second factor',
+      () => context(roles.admin(), 'aal1'),
+      401,
+      'MFA_REQUIRED',
+    ],
+  ])(
+    'refuses the replay of an actor who %s',
+    async (_name, actor, status, code) => {
+      const key = randomUUID();
+      await change(setInput(), key);
+      const before = await writes();
+      await expect(change(setInput(), key, actor())).rejects.toMatchObject({
+        status,
+        code,
+      });
+      expect(await writes()).toEqual(before);
+    },
+  );
+
   it('lets one of two concurrent edits win', async () => {
     const before = await writes();
     const results = await Promise.allSettled([
@@ -438,5 +461,99 @@ describe('database guards of migration 0051 [ADR-032 §3.1]', () => {
     await expect(insert('FULL')).rejects.toMatchObject({
       constraint_name: 'bonus_change_scheme_chk',
     });
+  });
+
+  async function row(values: Record<string, string | number | null> = {}) {
+    await database.runtime`insert into app.bonus_change ${database.runtime({
+      vertical_id: world.verticals.v1,
+      vacancy_id: vacancyId,
+      mode: 'INHERIT',
+      base_override: true,
+      reason: 'Причина',
+      status: 'APPROVED',
+      requested_by: world.users.admin,
+      requested_at: NOW.toISOString(),
+      decided_by: world.users.admin,
+      decided_at: NOW.toISOString(),
+      ...values,
+    })}`;
+  }
+
+  it('refuses a correction of a change of another vacancy', async () => {
+    const id = randomUUID();
+    await row({ id });
+    await expect(
+      row({ vacancy_id: await world.addVacancy(), corrects_id: id }),
+    ).rejects.toMatchObject({ constraint_name: 'bonus_change_corrects_fk' });
+    await expect(row({ corrects_id: id })).resolves.toBeUndefined();
+  });
+
+  it('refuses a row that corrects itself', async () => {
+    const id = randomUUID();
+    await expect(row({ id, corrects_id: id })).rejects.toMatchObject({
+      constraint_name: 'bonus_change_corrects_chk',
+    });
+  });
+
+  it.each([
+    ['vacancy', 'bonus_change_vacancy_fk'],
+    ['position', 'bonus_change_position_fk'],
+  ])('refuses a %s of another vertical', async (target, constraint) => {
+    await expect(
+      row({
+        vertical_id: world.verticals.v2,
+        ...(target === 'position'
+          ? {
+              vacancy_id: null,
+              position_id: world.positions.p1,
+              mode: 'REMOVE',
+            }
+          : {}),
+      }),
+    ).rejects.toMatchObject({ constraint_name: constraint });
+  });
+
+  it.each([
+    ['bonus_change_decided_chk', 'decider missing', { decided_by: null }],
+    ['bonus_change_decided_chk', 'time missing', { decided_at: null }],
+    ['bonus_change_decided_chk', 'pending decided', { status: 'PENDING' }],
+    ['bonus_change_decline_chk', 'no comment', { status: 'DECLINED' }],
+    ['bonus_change_decline_chk', 'comment', { decline_reason: 'Ні' }],
+    [
+      'bonus_change_decline_reason_chk',
+      'blank comment',
+      { status: 'DECLINED', decline_reason: '   ' },
+    ],
+    [
+      'bonus_change_decline_reason_chk',
+      'long comment',
+      { status: 'DECLINED', decline_reason: 'а'.repeat(501) },
+    ],
+  ])('refuses %s: %s', async (constraint, _name, values) => {
+    await expect(row(values)).rejects.toMatchObject({
+      constraint_name: constraint,
+    });
+  });
+
+  const offset = (minutes: number) =>
+    new Date(NOW.getTime() + minutes * 60_000).toISOString();
+
+  it.each([
+    ['backdated by two days', -2 * 24 * 60],
+    ['dated in the future', 60],
+  ])('refuses a decision %s', async (_name, minutes) => {
+    const refused = { code: 'P0001', message: 'BONUS_CHANGE_DECIDED_AT' };
+    await expect(row({ decided_at: offset(minutes) })).rejects.toMatchObject(
+      refused,
+    );
+    const id = randomUUID();
+    await row({ id, status: 'PENDING', decided_by: null, decided_at: null });
+    await expect(
+      database.runtime`update app.bonus_change set status = 'WITHDRAWN',
+        decided_by = requested_by, decided_at = ${offset(minutes)}
+        where id = ${id}`,
+    ).rejects.toMatchObject(refused);
+    await database.admin`update app.bonus_change set status = 'WITHDRAWN',
+      decided_by = requested_by, decided_at = ${offset(0)} where id = ${id}`;
   });
 });
