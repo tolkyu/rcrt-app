@@ -2,12 +2,14 @@
 
 > Earlier checkpoints: [archive](archive/handoff-log.md). Verify GitHub before continuing.
 
-## Checkpoint - 2026-12-29 (phase 3 built)
+## Checkpoint - 2026-12-29 (phase 4.1 in work)
 
 - Claude coordinates; Codex is on pause. Agents: Sonnet, effort medium. Only Claude edits this file.
-- Merged: PR 90 to 178. Part 3.7 is complete: closed stage guard (PR 175), clone suggestions (PR 176), Admin force move (PR 177).
-- Next: the owner reads the phase 3 report. Phase 4 starts only after the owner's «go».
-- Next free: decision D301, question Q-285, capture 492, migration 0051.
+- Merged: PR 90 to 181. Phase 3 is complete. Phase 4 has the owner's «go»; bonuses (4.1) first, then statistics.
+- 4.1 slices are in [ADR-032](adr/032-bonuses-phase-4-1.md) §12. Done here: a1 to a4, d1, d2, Team Lead home. In work on separate branches: b (vacancy amount, reviewed), c1 (requests API), e (bonus parts, migration 0053). Next: c2, f, g, h, i.
+- Next free: decision D319, question Q-296, capture 496 (496 to 498 belong to slice b), migration 0054.
+- A new migration must have a later journal time than the one before it and a snapshot built on the final previous one: run `node scripts/check-migrations.mjs` after every merge of branches.
+- Full redesign: after phase 6, before phase 7. Until then only usability defects.
 - Demo clicks and deployment notes: closing entries of 3.6 and 3.7 in [PROGRESS](PROGRESS.md). Design: [ADR-030](adr/030-probation-phase-3-6.md), [ADR-031](adr/031-admin-force-move.md); stories: [phase-3-7](stories/phase-3-7.md).
 - Moved to Phase 5: notices to people, settings screen for the reason lists (D298). A force move already stores its addressees (D300).
 - `p3-s11-pr` holds the shared `node_modules`: never delete it.
