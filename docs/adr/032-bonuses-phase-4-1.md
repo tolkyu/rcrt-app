@@ -60,7 +60,7 @@ All money: `bigint` USD minor units; amounts are whole dollars: `amount > 0 AND 
 | `(vacancy_id, decided_at DESC) WHERE status='APPROVED'`                           | 2-month limit, history      |
 | `(requested_at DESC, id) WHERE status='PENDING'`                                  | Admin queue                 |
 
-Grants: `SELECT, INSERT` + `UPDATE(status, scheme, decided_by, decided_at, decline_reason)` on `bonus_change`; `UPDATE(bonus_amount_minor, bonus_scheme)` on `position`; `UPDATE(bonus_override, bonus_amount_minor)` on `vacancy`.
+Grants: `SELECT, INSERT` + `UPDATE(status, scheme, decided_by, decided_at, decline_reason)` on `bonus_change`; `UPDATE(bonus_amount_minor, bonus_scheme)` on `position`; `UPDATE(bonus_override, bonus_amount_minor)` on `vacancy`. Revoke from `PUBLIC`, `anon`, `authenticated`, `service_role`, the same list as `bonus_part` (§3.3).
 
 ### 3.2 Migration 0052: amount fixed on the application
 
@@ -71,32 +71,39 @@ Grants: `SELECT, INSERT` + `UPDATE(status, scheme, decided_by, decided_at, decli
 | `application` | `bonus_fixed_at`     | null = added before launch; amount must then be null        |
 | `app_setting` | `bonus_launched_at`  | null until the launch action (§9); ensure the singleton row |
 
-- Trigger `application_bonus_guard`: when `OLD.bonus_fixed_at IS NOT NULL`, the three columns change only together with `vacancy_id`. Code `BONUS_TERMS_IMMUTABLE`.
+- Trigger `application_bonus_guard`, `BEFORE INSERT OR UPDATE`, code `BONUS_TERMS_IMMUTABLE`:
+  - when `OLD.bonus_fixed_at IS NOT NULL`, the three columns change only together with `vacancy_id`;
+  - terms written with a changed `vacancy_id` equal the effective terms (§4.1) of the target vacancy;
+  - on an existing row, `bonus_fixed_at` goes from null to a value only at launch or with such a move;
+  - on `INSERT`: all three null before launch; after launch `bonus_fixed_at` is set and the terms equal the effective terms of the vacancy.
+- Trigger on `app_setting`: `bonus_launched_at` changes only from null to a value, once.
 - Not in `applicationColumns`, so no existing DTO can leak it.
 - Grants: `UPDATE` of the three columns on `application`, of `bonus_launched_at` on `app_setting`.
 
 ### 3.3 Migration 0053: `bonus_part`
 
-| Column                          | Rule                                                            |
-| ------------------------------- | --------------------------------------------------------------- |
-| `id`                            | uuid PK                                                         |
-| `application_id`, `vertical_id` | composite FK to `application(id, vertical_id)`, restrict        |
-| `kind`                          | `DAY_30`, `PASS`; UQ `(application_id, kind)`                   |
-| `amount_minor`                  | `> 0` (cents allowed here)                                      |
-| `state`                         | `PLANNED`, `EARNED`, `PAID`, `CANCELLED`                        |
-| `expected_on`                   | date NN                                                         |
-| `earned_on`, `recipient_id`     | `earned_on` only `EARNED`/`PAID`; recipient null only `PLANNED` |
-| `cancelled_at`                  | only `CANCELLED`                                                |
-| `payout_month`, `paid_at/by`    | only `PAID`; month is day 1                                     |
-| `created_at`, `updated_at`      |                                                                 |
+| Column                          | Rule                                                                                     |
+| ------------------------------- | ---------------------------------------------------------------------------------------- |
+| `id`                            | uuid PK                                                                                  |
+| `application_id`, `vertical_id` | composite FK to `application(id, vertical_id)`, restrict                                 |
+| `kind`                          | `DAY_30`, `PASS`; UQ `(application_id, kind)`                                            |
+| `amount_minor`                  | `> 0` (cents allowed here)                                                               |
+| `state`                         | `PLANNED`, `EARNED`, `PAID`, `CANCELLED`                                                 |
+| `expected_on`                   | date NN                                                                                  |
+| `earned_on`, `recipient_id`     | `earned_on` only `EARNED`/`PAID`; `CHECK ((state = 'PLANNED') = (recipient_id IS NULL))` |
+| `cancelled_at`                  | only `CANCELLED`                                                                         |
+| `payout_month`, `paid_at/by`    | set exactly when `PAID` (CHECK); month is day 1                                          |
+| `created_at`, `updated_at`      |                                                                                          |
 
 `CHECK (paid_by IS DISTINCT FROM recipient_id)`.
 
-| Trigger rule              | Allowed                                                                                                                                          |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `DELETE`                  | only `PLANNED` (a projection, not history)                                                                                                       |
-| State                     | `PLANNED` → `EARNED`, `CANCELLED`; `CANCELLED` → `PLANNED`, `EARNED`; `EARNED` ↔ `PAID`; `EARNED` → `PLANNED` only for `PASS` (pass undo, Q-287) |
-| Frozen in `EARNED`/`PAID` | `application_id`, `kind`, `amount_minor`; `recipient_id` and `earned_on` too, except the clear on `EARNED` → `PLANNED`                           |
+| Trigger rule              | Allowed                                                                                                                                                                                             |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DELETE`                  | only `PLANNED` (a projection, not history)                                                                                                                                                          |
+| `INSERT`                  | `BEFORE INSERT` refuses `PAID`                                                                                                                                                                      |
+| Amount                    | `amount_minor` equals the §4.1 split of the application's amount: checked on insert and on every update, except that an `EARNED`/`PAID` row keeps its frozen amount                                 |
+| State                     | `PLANNED` → `EARNED`, `CANCELLED`; `CANCELLED` → `PLANNED`, `EARNED`; `EARNED` ↔ `PAID`; `EARNED` → `PLANNED` only for `PASS` and only by a probation undo (the probation is `ACTIVE` again, Q-287) |
+| Frozen in `EARNED`/`PAID` | `application_id`, `kind`, `amount_minor`; `recipient_id` and `earned_on` too, except the clear on `EARNED` → `PLANNED`                                                                              |
 
 | Index                                                                                                        | Serves                  |
 | ------------------------------------------------------------------------------------------------------------ | ----------------------- |
@@ -231,7 +238,7 @@ Parts are synced under the existing row locks, in the same transaction.
 
 | Item        | Decision                                                                                                                                                                                       |
 | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Route, cron | `/api/cron/bonus-earn`, `0 2 * * *` UTC in `vercel.json`; `runJob` + `drainDue`, `job_run`                                                                                                     |
+| Route, cron | `/api/cron/bonus-earn`, `0 2 * * *` UTC in `vercel.json`; `runJob` + `drainDue`, `job_run`; 404 without the cron secret                                                                        |
 | Selection   | due `PLANNED DAY_30`; `PLANNED` of a closed application; terms set and accepted offer or probation but no parts; `PLANNED` of a flagged former employee. Keyset by `application_id`, batch 500 |
 | Unit        | one transaction per application                                                                                                                                                                |
 | Lock order  | candidate → vacancy (`FOR SHARE`) → application (`FOR UPDATE SKIP LOCKED`) → offer → probation → parts (same as the write shell)                                                               |
@@ -241,22 +248,24 @@ Parts are synced under the existing row locks, in the same transaction.
 
 ## 7. Amount changes
 
-| Case                                     | Behaviour                                                                                                               |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Admin                                    | row written `APPROVED` and applied in one transaction; open request → `SUPERSEDED` («Неактуальний»)                     |
-| Head Recruiter                           | `PENDING`; amount only (scheme is the Admin's, BONUS-18). Current values apply                                          |
-| Approve, position without bonus          | Admin picks the scheme in the approve call                                                                              |
-| Second open request                      | 409 `BONUS_REQUEST_PENDING`                                                                                             |
-| Approve a stale request                  | current values ≠ `base_*` → 409 `BONUS_REQUEST_STALE`; Admin declines                                                   |
-| Concurrent direct edits                  | target row locked; body `expected` ≠ current → 409 `STALE_STATE`. No `version` bump                                     |
-| 2-month limit                            | checked at request and again at approval → 409 `BONUS_CHANGE_TOO_SOON` with the next date                               |
-| Position of the vacancy changes          | override stays; scheme comes from the new position                                                                      |
-| `FILLED`, `CANCELLED`, deleted vacancy   | 409 `VACANCY_NOT_OPEN`; `DRAFT`, `OPEN`, `ON_HOLD` allow. An open request is shown as «Неактуальний» (derived, no hook) |
-| Withdraw                                 | the author only, while `PENDING` (Q-294)                                                                                |
-| Vacancy request, position without scheme | 409 `POSITION_SCHEME_MISSING` (Q-292)                                                                                   |
-| Clone                                    | the vacancy override is not copied                                                                                      |
-| Admin queue                              | list on «Бонуси» and a computed row in «Мої задачі»                                                                     |
-| Lock order                               | vacancy (`FOR NO KEY UPDATE`) or position (`FOR UPDATE`) → `bonus_change`                                               |
+| Case                                            | Behaviour                                                                                                                                                                  |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Admin                                           | row written `APPROVED` and applied in one transaction; open request → `SUPERSEDED` («Неактуальний»)                                                                        |
+| Head Recruiter                                  | `PENDING`; amount only (scheme is the Admin's, BONUS-18). Current values apply                                                                                             |
+| Approve, position without bonus                 | Admin picks the scheme in the approve call                                                                                                                                 |
+| Second open request                             | 409 `BONUS_REQUEST_PENDING`                                                                                                                                                |
+| Approve a stale request                         | current values ≠ `base_*` → 409 `BONUS_REQUEST_STALE`; Admin declines                                                                                                      |
+| Concurrent direct edits                         | target row locked; body `expected` ≠ current → 409 `STALE_STATE`. No `version` bump                                                                                        |
+| 2-month limit                                   | checked at request and again at approval → 409 `BONUS_CHANGE_TOO_SOON` with the next date                                                                                  |
+| Position of the vacancy changes                 | override stays; scheme comes from the new position                                                                                                                         |
+| `DRAFT`, `FILLED`, `CANCELLED`, deleted vacancy | 409 `VACANCY_NOT_OPEN` for everyone, Admin included; `OPEN`, `ON_HOLD` allow. An open request on a closed or deleted vacancy is shown as «Неактуальний» (derived, no hook) |
+| Change that changes nothing                     | 409 `NOTHING_CHANGED`: same amount and scheme, `REMOVE` when already removed, `INHERIT` without an override                                                                |
+| Request that carries a scheme                   | 400 `SCHEME_NOT_ALLOWED`                                                                                                                                                   |
+| Withdraw                                        | the author only, while `PENDING` (Q-294)                                                                                                                                   |
+| Vacancy request, position without scheme        | 409 `POSITION_SCHEME_MISSING` (Q-292)                                                                                                                                      |
+| Clone                                           | the vacancy override is not copied                                                                                                                                         |
+| Admin queue                                     | list on «Бонуси» and a computed row in «Мої задачі»                                                                                                                        |
+| Lock order                                      | vacancy (`FOR NO KEY UPDATE`) or position (`FOR UPDATE`) → `bonus_change`                                                                                                  |
 
 ## 8. Authorization
 
@@ -276,18 +285,27 @@ Parts are synced under the existing row locks, in the same transaction.
 
 Remove: `vacancy.bonus_scheme.override`, `application.bonus_split.set`, `bonus.approve`, `bonus.hold`, `bonus.release`, `bonus.clawback.settle`, `bonus.adjust`, `bonus.self_referral.approve`, `bonus.payout_report.read`, `splitRecipientIds`. Resource `bonus_tranche` → `bonus_part`. Head HR, HR and Team Lead get no bonus code. Finance grants already need aal2 (D63).
 
+Launch: `GET` and `POST /bonus/launch` need `settings.bonus_schemes.manage` (Admin, aal2).
+
+Denied status follows `requirePermission`: no grant → 404; grant withheld for lack of aal2 → 401 `MFA_REQUIRED`; with a grant, an object outside the read scope → 404 and a visible object with a refused action → 403.
+
+`audit_log` gets a row for every direct change, request decision, mark paid, undo and launch (launch: with the number of fixed applications).
+
 ### 8.2 Leak control
 
-| Channel                                          | Rule                                                                              |
-| ------------------------------------------------ | --------------------------------------------------------------------------------- |
-| Card, board, list, vacancy and position payloads | **no bonus field**; separate endpoints only                                       |
-| Events                                           | every bonus event is `sensitivity = 'BONUS'`; `appendEvent` enforces it           |
-| Candidate history, search, notifications         | keep the `GENERAL` filter                                                         |
-| Vacancy history (BONUS-16)                       | adds `vacancy.bonus_changed` of this vacancy only for `bonus.amount.read` holders |
-| Realtime                                         | existing `application`/`vacancy` change rows, no payload; Finance stays excluded  |
-| Finance DTO and CSV                              | name, candidate number; no contacts, salary, card or vacancy link (D21)           |
-| Audit viewer, logs                               | Admin only; no amounts in pino                                                    |
-| Out of scope                                     | 404; a readable application without bonus rights is also 404 on the bonus route   |
+| Channel                                          | Rule                                                                                                                                                                        |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Card, board, list, vacancy and position payloads | **no bonus field**; separate endpoints only                                                                                                                                 |
+| Events                                           | every bonus event is `sensitivity = 'BONUS'`; `appendEvent` enforces it                                                                                                     |
+| Candidate history, search, notifications         | keep the `GENERAL` filter                                                                                                                                                   |
+| Vacancy history (BONUS-16)                       | adds `vacancy.bonus_changed` of this vacancy only for `bonus.amount.read` holders                                                                                           |
+| Realtime                                         | existing `application`/`vacancy` change rows, no payload; Finance stays excluded                                                                                            |
+| Finance DTO and CSV                              | name, candidate number; no contacts, salary, card or vacancy link (D21). The `GET /bonus/parts` DTO for Finance carries no candidate, application or vacancy id and no link |
+| `GET /applications/{id}/bonus`                   | Finance 404. `parts[]` filtered with the `bonus_part` scope. `terms` only for Admin, the Head Recruiter of the vertical and the current owner                               |
+| `pendingChange`, `nextChangeFrom`                | only for holders of `bonus.amount.request` or `bonus.amount.decide`                                                                                                         |
+| `GET /bonus/changes`                             | the `ASSIGNED` scope is excluded                                                                                                                                            |
+| Audit viewer, logs                               | Admin only; no amounts in pino                                                                                                                                              |
+| Out of scope                                     | 404; a readable application without bonus rights is also 404 on the bonus route                                                                                             |
 
 ### 8.3 Events
 
@@ -305,38 +323,40 @@ Amounts are unknown at migration time, so this is a one-time Admin action, not a
 | After           | 409 `BONUS_ALREADY_LAUNCHED`; finished applications untouched                                                                                     |
 | Parts           | the response is followed by the job (same selection) for accepted offers and probations                                                           |
 
+`GET` and `POST /bonus/launch` are gated as in §8.1. The apply writes an `audit_log` row with the count.
+
 Dev and perf seeds set `bonus_launched_at` and fixed terms.
 
 ## 10. API (`/api/v1`, Zod, OpenAPI)
 
 `Money` = integer minor units (string in JSON, as existing money), multiple of 100.
 
-| Route                               | Input                                                                                                                      | Output / errors                                                                                         |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `GET /bonus/positions`              | `verticalId?`                                                                                                              | positions with `amountMinor`, `scheme`, `pendingChange`; 403                                            |
-| `POST /bonus/changes`               | `target{type,id}`, `mode`, `amountMinor?`, `scheme?`, `reason`, `expected{override,amountMinor,scheme}`; `Idempotency-Key` | 201 change (`PENDING` or `APPROVED` by caller's right); 400, 403, 404, 409 §7                           |
-| `GET /bonus/changes`                | `status?`, `cursor`                                                                                                        | page; scope: Admin all, HREC vertical                                                                   |
-| `POST /bonus/changes/{id}/approve`  | `scheme?`                                                                                                                  | change; 400 `scheme_required`, 409 `BONUS_REQUEST_DECIDED`/`STALE`, `BONUS_CHANGE_TOO_SOON`             |
-| `POST /bonus/changes/{id}/decline`  | `reason`                                                                                                                   | change; 409 `BONUS_REQUEST_DECIDED`                                                                     |
-| `POST /bonus/changes/{id}/withdraw` | —                                                                                                                          | change; 403 not the author; 409 `BONUS_REQUEST_DECIDED`                                                 |
-| `GET /vacancies/{id}/bonus`         | —                                                                                                                          | `terms`, `source` (`POSITION`,`VACANCY`,`REMOVED`,`NONE`), `nextChangeFrom`, `pendingChange`; 404       |
-| `GET /applications/{id}/bonus`      | —                                                                                                                          | `terms`, `parts[]`; 404                                                                                 |
-| `GET /bonus/parts`                  | `state?`, `recipientId?`, `verticalId?`, `payoutMonth?`, `cursor`, `limit≤50`                                              | rows + totals per state; 403                                                                            |
-| `POST /bonus/parts/mark-paid`       | `partIds[1..200]`, `payoutMonth?` (`YYYY-MM`, default Kyiv month, at most next month); key                                 | updated rows; all or nothing; 404, 403 `SELF_BENEFIT_FORBIDDEN`, 409 `INVALID_TRANSITION`/`STALE_STATE` |
-| `POST /bonus/parts/undo-paid`       | `partIds`, `reason`; key                                                                                                   | same errors                                                                                             |
-| `GET /bonus/parts/export`           | list filters                                                                                                               | CSV; 400 `TOO_MANY_ROWS` above 10 000; audited                                                          |
-| `GET`, `POST /bonus/launch`         | `POST` `{confirm: true}`                                                                                                   | counts; 403, 409 `BONUS_ALREADY_LAUNCHED`                                                               |
+| Route                               | Input                                                                                                                               | Output / errors                                                                                                                                  |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /bonus/positions`              | `verticalId?`                                                                                                                       | positions with `amountMinor`, `scheme`, `pendingChange`; 404 without the grant                                                                   |
+| `POST /bonus/changes`               | `target{type,id}`, `mode`, `amountMinor?`, `scheme?`, `reason`, `expected{override,amountMinor,scheme}`; `Idempotency-Key`          | 201 change (`PENDING` or `APPROVED` by caller's right); 400, 403, 404, 409 §7                                                                    |
+| `GET /bonus/changes`                | `status?`, `cursor`                                                                                                                 | page; scope: Admin all, HREC vertical; no `ASSIGNED`                                                                                             |
+| `POST /bonus/changes/{id}/approve`  | `scheme?`                                                                                                                           | change; 400 `scheme_required`, 409 `BONUS_REQUEST_DECIDED`/`STALE`, `BONUS_CHANGE_TOO_SOON`                                                      |
+| `POST /bonus/changes/{id}/decline`  | `reason`                                                                                                                            | change; 409 `BONUS_REQUEST_DECIDED`                                                                                                              |
+| `POST /bonus/changes/{id}/withdraw` | —                                                                                                                                   | change; 403 not the author; 409 `BONUS_REQUEST_DECIDED`                                                                                          |
+| `GET /vacancies/{id}/bonus`         | —                                                                                                                                   | `terms`, `source` (`POSITION`,`VACANCY`,`REMOVED`,`NONE`), `nextChangeFrom`, `pendingChange`; `nextChangeFrom` and `pendingChange` per §8.2; 404 |
+| `GET /applications/{id}/bonus`      | —                                                                                                                                   | `terms`, `parts[]` filtered per §8.2; 404 (Finance included)                                                                                     |
+| `GET /bonus/parts`                  | `state?`, `recipientId?`, `verticalId?`, `payoutMonth?`, `cursor`, `limit≤50`                                                       | rows + totals per state; 404 without the grant; Finance DTO per §8.2                                                                             |
+| `POST /bonus/parts/mark-paid`       | `partIds[1..200]`, `payoutMonth?` (`YYYY-MM`, default Kyiv month, not before the month of any `earned_on`, at most next month); key | updated rows; all or nothing; 404, 403 `SELF_BENEFIT_FORBIDDEN`, 409 `INVALID_TRANSITION`/`STALE_STATE`                                          |
+| `POST /bonus/parts/undo-paid`       | `partIds`, `reason`; key                                                                                                            | same errors                                                                                                                                      |
+| `GET /bonus/parts/export`           | list filters                                                                                                                        | CSV; 400 `TOO_MANY_ROWS` above 10 000; audited                                                                                                   |
+| `GET`, `POST /bonus/launch`         | `POST` `{confirm: true}`                                                                                                            | counts; 404 without the grant, 409 `BONUS_ALREADY_LAUNCHED`                                                                                      |
 
 ### CSV
 
-| Item      | Rule                                                                                                                                |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Encoding  | UTF-8 with BOM, CRLF                                                                                                                |
-| Separator | `;`, decimal comma, dates `dd.MM.yyyy`, month `MM.yyyy`                                                                             |
-| Quoting   | every field quoted, `"` doubled                                                                                                     |
-| Formulas  | a text field starting with `=`, `+`, `-`, `@`, tab, CR or LF gets a leading `'`                                                     |
-| Columns   | recruiter, candidate, candidate number, position, vacancy (with number), part, amount USD, earned date, state, payout month (Q-293) |
-| Purged    | candidate = «Кандидат №N (видалено)»                                                                                                |
+| Item      | Rule                                                                                                                                                    |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Encoding  | UTF-8 with BOM, CRLF                                                                                                                                    |
+| Separator | `;`, decimal comma, dates `dd.MM.yyyy`, month `MM.yyyy`                                                                                                 |
+| Quoting   | every field quoted, `"` doubled                                                                                                                         |
+| Formulas  | a text field whose first character, or first one after leading whitespace, is `=`, `+`, `-`, `@`, or that starts with tab, CR or LF, gets a leading `'` |
+| Columns   | recruiter, candidate, candidate number, position, vacancy (with number), part, amount USD, earned date, state, payout month (Q-293)                     |
+| Purged    | candidate = «Кандидат №N (видалено)»                                                                                                                    |
 
 ## 11. UI and performance
 

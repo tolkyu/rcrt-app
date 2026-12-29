@@ -100,6 +100,7 @@ export const verticalScope: ScopeAdapter<'vertical'> = {
 export const positionScope: ScopeAdapter<'vertical'> = {
   resource: 'vertical',
   VERTICAL: ({ verticalIds }) => inArray(position.verticalId, [...verticalIds]),
+  ASSIGNED: () => sql`false`,
 };
 
 export const userDirectoryScope: ScopeAdapter<'user'> = {

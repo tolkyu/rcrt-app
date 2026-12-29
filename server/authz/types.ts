@@ -1,5 +1,6 @@
-import type { PartState } from '../domain/bonus/types';
+import type { BONUS_PART_STATES } from '../../lib/bonus-options';
 
+export type PartState = (typeof BONUS_PART_STATES)[number];
 export type UserId = string & { readonly __brand: 'UserId' };
 export type VerticalId = string & { readonly __brand: 'VerticalId' };
 

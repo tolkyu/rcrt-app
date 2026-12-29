@@ -178,7 +178,6 @@ describe('catalog page gate: «Довідник посад» is 404 without posi
 });
 
 describe('position.manage invariant [SEC-POS-06, ADR-013]', () => {
-  /** The manager list counts live vacancies, so managing a vertical must come with reading its catalog and its vacancies. */
   const covers = (held: Grant, needed: Grant) =>
     held.scope.kind === 'GLOBAL' || held.scope.kind === needed.scope.kind;
 
@@ -215,8 +214,22 @@ describe('positionScope adapter [ADR-013, SEC-CORE-05]', () => {
     const needed = new Set([
       ...PERMISSIONS['position.read'].scopes,
       ...PERMISSIONS['position.manage'].scopes,
+      ...PERMISSIONS['bonus.amount.read'].scopes,
+      ...PERMISSIONS['bonus.amount.request'].scopes,
+      ...PERMISSIONS['bonus.amount.decide'].scopes,
     ]);
     expect(new Set(supportedScopes(positionScope))).toEqual(needed);
+  });
+
+  it('gives a Recruiter no position amount, only the Head Recruiter vertical', () => {
+    const amounts = (ctx: ReturnType<typeof roleContext>) =>
+      render(scopeWhere(ctx, 'bonus.amount.read', positionScope));
+    expect(amounts(roleContext('RECRUITER')).sql).toBe('false');
+    const mixed = contextFor([
+      { role: 'HEAD_RECRUITER', verticalId: GAMBLING },
+      { role: 'RECRUITER', verticalId: CRYPTO },
+    ]);
+    expect(amounts(mixed).params).toEqual([GAMBLING]);
   });
 
   it('detail fetches use position.read: 404 without a row, and write permissions are refused', async () => {

@@ -5,6 +5,7 @@ import {
   BONUS_SCHEMES,
   BONUS_TARGETS,
 } from '../../lib/bonus-options';
+import { multilineReason } from '../../lib/schemas/reason';
 
 const id = z.uuid();
 const recipientIds = z.array(id).min(1).max(500);
@@ -90,7 +91,7 @@ export const BONUS_EVENT_PAYLOADS = {
     .strict(),
 } as const satisfies Record<string, z.ZodType<Record<string, unknown>>>;
 
-const reasonPii = z.strictObject({ reason: z.string().min(1).max(500) });
+const reasonPii = z.strictObject({ reason: multilineReason(500) });
 
 const REASONED_TYPES: ReadonlySet<string> = new Set<
   keyof typeof BONUS_EVENT_PAYLOADS

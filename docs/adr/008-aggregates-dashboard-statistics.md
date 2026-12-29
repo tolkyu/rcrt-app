@@ -40,10 +40,9 @@
 | `stat_vacancy_daily`   | day, vertical, vacancy, position, team_lead                                            | stage entries per stage, TL accepts/declines, TL response time, reschedule requests, TL no-shows, interview→offer, time-in-stage (per stage), time-to-fill (vacancy open → probation start)                                                               | `vertical_id`, `team_lead_id`                 |
 | `stat_hr_daily`        | day, vertical, hr_user                                                                 | polygraphs assigned/scheduled/results (pass/fail), Head HR reviews (confirmed / not confirmed), retakes, attempts per hire, offers drafted/sent/accepted/declined/expired, first days confirmed, probations closed                                        | `vertical_id`, `hr_user_id`                   |
 | `stat_rejection_daily` | day, vertical, recruiter, team_lead, position, stage, reason_code                      | count                                                                                                                                                                                                                                                     | `vertical_id`, `recruiter_id`, `team_lead_id` |
-| `stat_bonus_monthly`   | month (payout period or due month), vertical, recruiter, currency                      | amount_minor + count per tranche status: planned, eligible, approved, paid, clawed back                                                                                                                                                                   | `vertical_id`, `recruiter_id`                 |
 
 - Writes: `stats.record(tx, deltas[])` → `INSERT … ON CONFLICT (grain) DO UPDATE SET metric = metric + EXCLUDED.metric`. Deltas are produced by the pipeline service from the `TransitionPlan` (no separate event bus).
-- Bonus table moves amounts between status columns on each tranche transition.
+- Bonus totals are not pre-aggregated here: they read `bonus_part` ([ADR-032](032-bonuses-phase-4-1.md) §11).
 - Averages = `sum_seconds / n` over the period; medians/percentiles are **not** supported in v1 ⚠ OPEN (PRD STAT-03 doesn't say which statistic; default: average).
 - "Who brought whom to which vacancy" (STAT-01) is a scoped, cursor-paginated list over `application` (index `(sourcer_id, created_at)`), not an aggregate.
 - STAT-04 hires per source channel: from `stat_recruiter_daily.source_channel`.
@@ -69,11 +68,11 @@
 
 ## Hot path & budget
 
-| Query                                  | Plan                                                                                             | Target  |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------ | ------- |
-| Vacancy grid page (50) with funnels    | index on `(vertical_id, status, updated_at)` + PK lookups into `vacancy_stage_count`             | < 40 ms |
-| Statistics funnel, 1 vertical, 90 days | index scan on `stat_vacancy_daily (vertical_id, day)` ≈ 2k vacancies × 90 days worst case, `SUM` | < 80 ms |
-| Bonus tab, 12 months                   | `stat_bonus_monthly (vertical_id, month)`                                                        | < 20 ms |
+| Query                                  | Plan                                                                                             | Target   |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------ | -------- |
+| Vacancy grid page (50) with funnels    | index on `(vertical_id, status, updated_at)` + PK lookups into `vacancy_stage_count`             | < 40 ms  |
+| Statistics funnel, 1 vertical, 90 days | index scan on `stat_vacancy_daily (vertical_id, day)` ≈ 2k vacancies × 90 days worst case, `SUM` | < 80 ms  |
+| Bonus tab                              | `bonus_part` (ADR-032 §11)                                                                       | < 150 ms |
 
 ## Consequences
 

@@ -47,6 +47,7 @@ const change = (
 ): ProposedChange => ({
   intent: 'DIRECT',
   mode: 'SET',
+  amountMinor: 150000n,
   scheme: null,
   expected,
   ...patch,
@@ -78,7 +79,7 @@ describe('nextVacancyChangeOn [BONUS-16, D16]', () => {
 });
 
 describe('changeRefusal [BONUS-16, 17, 18, ADR-032 §7]', () => {
-  it.each(['DRAFT', 'OPEN', 'ON_HOLD'] as const)(
+  it.each(['OPEN', 'ON_HOLD'] as const)(
     'allows a %s vacancy',
     (status: VacancyStatus) => {
       expect(codeOf(vacancy({ status }), change(vacancyNow))).toBeNull();
@@ -86,6 +87,7 @@ describe('changeRefusal [BONUS-16, 17, 18, ADR-032 §7]', () => {
   );
 
   it.each<[string, Partial<VacancyFacts>]>([
+    ['draft', { status: 'DRAFT' }],
     ['filled', { status: 'FILLED' }],
     ['cancelled', { status: 'CANCELLED' }],
     ['deleted', { deleted: true }],
@@ -134,11 +136,89 @@ describe('changeRefusal [BONUS-16, 17, 18, ADR-032 §7]', () => {
     ['direct set with a scheme', { scheme: 'FULL' }, null],
     ['approval with a scheme', { intent: 'APPROVE', scheme: 'FULL' }, null],
     ['request, the Admin picks later', { intent: 'REQUEST' }, null],
-    ['removal', { mode: 'REMOVE' }, null],
   ])('position without a scheme: %s', (_case, patch, expected) => {
     expect(codeOf(position({ current: bare }), change(bare, patch))).toBe(
       expected,
     );
+  });
+
+  const own: BonusSnapshot = {
+    override: true,
+    amountMinor: 150000n,
+    scheme: null,
+  };
+  const removed: BonusSnapshot = { ...own, amountMinor: null };
+
+  it.each<[string, ChangeFacts, Partial<ProposedChange>, string | null]>([
+    [
+      'position, same amount',
+      position(),
+      { amountMinor: 100000n },
+      'NOTHING_CHANGED',
+    ],
+    [
+      'position, same amount and scheme',
+      position(),
+      { amountMinor: 100000n, scheme: 'FULL' },
+      'NOTHING_CHANGED',
+    ],
+    [
+      'position, another scheme',
+      position(),
+      { amountMinor: 100000n, scheme: 'SPLIT_30_70' },
+      null,
+    ],
+    ['position, another amount', position(), {}, null],
+    ['position, removal', position(), { mode: 'REMOVE' }, null],
+    [
+      'position, already removed',
+      position({ current: bare }),
+      { mode: 'REMOVE' },
+      'NOTHING_CHANGED',
+    ],
+    [
+      'vacancy, same own amount',
+      vacancy({ current: own }),
+      {},
+      'NOTHING_CHANGED',
+    ],
+    [
+      'vacancy, another amount',
+      vacancy({ current: own }),
+      { amountMinor: 200000n },
+      null,
+    ],
+    ['vacancy, own removal', vacancy(), { mode: 'REMOVE' }, null],
+    [
+      'vacancy, already removed',
+      vacancy({ current: removed }),
+      { mode: 'REMOVE' },
+      'NOTHING_CHANGED',
+    ],
+    [
+      'vacancy, inherit without override',
+      vacancy(),
+      { mode: 'INHERIT' },
+      'NOTHING_CHANGED',
+    ],
+    [
+      'vacancy, back to the position',
+      vacancy({ current: own }),
+      { mode: 'INHERIT' },
+      null,
+    ],
+  ])('%s', (_case, facts, patch, expected) => {
+    expect(codeOf(facts, change(facts.current, patch))).toBe(expected);
+  });
+
+  it('refuses a request that carries a scheme', () => {
+    for (const facts of [position(), vacancy()])
+      expect(
+        codeOf(
+          facts,
+          change(facts.current, { intent: 'REQUEST', scheme: 'FULL' }),
+        ),
+      ).toBe('SCHEME_NOT_ALLOWED');
   });
 
   it('keeps the stored scheme of a position', () => {
@@ -150,8 +230,16 @@ describe('changeRefusal [BONUS-16, 17, 18, ADR-032 §7]', () => {
     ['REMOVE', 'POSITION_SCHEME_MISSING'],
     ['INHERIT', null],
   ])('vacancy of a position without a scheme: %s', (mode, expected) => {
+    const current: BonusSnapshot = {
+      override: true,
+      amountMinor: 100000n,
+      scheme: null,
+    };
     expect(
-      codeOf(vacancy({ positionScheme: null }), change(vacancyNow, { mode })),
+      codeOf(
+        vacancy({ positionScheme: null, current }),
+        change(current, { mode }),
+      ),
     ).toBe(expected);
   });
 
