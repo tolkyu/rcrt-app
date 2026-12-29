@@ -525,9 +525,14 @@ describe('transition paths [hook 4, STORY-BONUS-07-1 rows 4, 5, 13]', () => {
   });
 });
 
-const reassignTo = (ownerId: string, date: string, version: number) =>
+const reassignTo = (
+  ownerId: string,
+  date: string,
+  version: number,
+  actor: Actor = 'head',
+) =>
   reassignApplicationOwners(
-    at('head', date),
+    at(actor, date),
     {
       items: [{ applicationId: w.app.id, expectedVersion: version, ownerId }],
       reason: 'Зміна відповідального',
@@ -596,11 +601,38 @@ describe('own probation pass [owner decision 2026-12-29]', () => {
 
   it('never lets a pass through for the person a reassignment makes the owner', async () => {
     await working();
-    const results = await Promise.allSettled([
-      reassignTo(w.users.head.id, DAY_45, 2),
-      pass('headHr', DAY_45, 2, 'Підтверджено'),
-    ]);
-    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    await w.db.admin`insert into app.user_role (user_id, role, vertical_id)
+      values (${w.users.headHr.id}, 'RECRUITER', ${w.app.verticalId})`;
+    try {
+      const results = await Promise.allSettled([
+        reassignTo(w.users.headHr.id, DAY_45, 2),
+        pass('headHr', DAY_45, 2, 'Підтверджено'),
+      ]);
+      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      const reassigned = results[0]!.status === 'fulfilled';
+      expect(await ownerOf()).toBe(
+        reassigned ? w.users.headHr.id : w.users.owner.id,
+      );
+      expect(await states()).toEqual([
+        'EARNED',
+        reassigned ? 'PLANNED' : 'EARNED',
+      ]);
+      expect(results[reassigned ? 1 : 0]).toMatchObject({
+        status: 'rejected',
+        reason: { status: 409, code: 'STALE_STATE' },
+      });
+      if (!reassigned) {
+        await undo(DAY_45);
+        await reassignTo(w.users.headHr.id, DAY_45, 4);
+      }
+      await expect(
+        pass('headHr', DAY_45, reassigned ? 3 : 5),
+      ).rejects.toMatchObject(refused);
+    } finally {
+      await w.db
+        .admin`delete from app.user_role where user_id = ${w.users.headHr.id}
+        and role = 'RECRUITER' and vertical_id = ${w.app.verticalId}`;
+    }
   });
 });
 
@@ -819,8 +851,16 @@ describe('earning and terms guards against direct SQL [ADR-032 §3.3]', () => {
   const refused = (message: string) => ({ message });
   const earn = (earnedOn: string, recipient: string, kind = 'DAY_30') =>
     w.db.runtime.unsafe(`update app.bonus_part set state = 'EARNED',
-      earned_on = '${earnedOn}', recipient_id = '${recipient}'
+      earned_on = '${earnedOn}', recipient_id = '${recipient}',
+      recipient_is_admin = false, cancelled_at = null
       where application_id = '${w.app.id}' and kind = '${kind}'`);
+  const reopen = (kind = 'DAY_30') =>
+    w.db.admin.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update app.bonus_part set state = 'PLANNED', earned_on = null,
+        recipient_id = null, recipient_is_admin = false, cancelled_at = null
+        where application_id = ${w.app.id} and kind = ${kind}`;
+    });
 
   it('needs a probation, a reached day and an owner who is not an Admin', async () => {
     await accepted();
@@ -842,6 +882,143 @@ describe('earning and terms guards against direct SQL [ADR-032 §3.3]', () => {
     await expect(earn(DAY_31, admin)).rejects.toMatchObject(
       refused('BONUS_PART_EARNING'),
     );
+  });
+
+  it('accepts only the actual day-31 earning date, including on insert', async () => {
+    await working();
+    for (const date of [DAY_30, DAY_40])
+      await expect(earn(date, w.users.owner.id)).rejects.toMatchObject(
+        refused('BONUS_PART_EARNING'),
+      );
+    await w.db.runtime`delete from app.bonus_part
+      where application_id = ${w.app.id} and kind = 'DAY_30'`;
+    const insert = (date: string) =>
+      w.db.runtime`insert into app.bonus_part (application_id, vertical_id,
+        kind, amount_minor, state, expected_on, earned_on, recipient_id)
+        values (${w.app.id}, ${w.app.verticalId}, 'DAY_30', 30000,
+          'EARNED', ${DAY_31}, ${date}, ${w.users.owner.id})`;
+    await expect(insert(DAY_30)).rejects.toMatchObject(
+      refused('BONUS_PART_EARNING'),
+    );
+    await insert(DAY_31);
+    expect((await parts())[0]).toMatchObject({
+      state: 'EARNED',
+      earned: DAY_31,
+    });
+  });
+
+  it('cannot earn day 31 after probation failed before that boundary', async () => {
+    await working();
+    await fail(DAY_20);
+    await expect(earn(DAY_31, w.users.owner.id)).rejects.toMatchObject(
+      refused('BONUS_PART_EARNING'),
+    );
+  });
+
+  it('uses the Kyiv fixed date when terms were fixed after day 31', async () => {
+    await working();
+    await pass('admin', DAY_20, 2, 'Достроково');
+    await w.db.admin.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update app.application set bonus_fixed_at = '2026-09-10T21:30:00Z'
+        where id = ${w.app.id}`;
+    });
+    for (const kind of ['DAY_30', 'PASS']) {
+      for (const date of [DAY_31, '2026-09-10', DAY_45])
+        await expect(earn(date, w.users.owner.id, kind)).rejects.toMatchObject(
+          refused('BONUS_PART_EARNING'),
+        );
+      await earn(DAY_40, w.users.owner.id, kind);
+    }
+    expect(await parts()).toMatchObject([
+      { earned: DAY_40 },
+      { earned: DAY_40 },
+    ]);
+  });
+
+  it('earns an early override pass only on day 31', async () => {
+    await working();
+    await pass('admin', DAY_20, 2, 'Достроково');
+    for (const date of [DAY_20, DAY_45])
+      await expect(earn(date, w.users.owner.id, 'PASS')).rejects.toMatchObject(
+        refused('BONUS_PART_EARNING'),
+      );
+    await earn(DAY_31, w.users.owner.id, 'PASS');
+    expect((await parts())[1]).toMatchObject({
+      state: 'EARNED',
+      earned: DAY_31,
+    });
+  });
+
+  it('earns a late pass only on its actual end', async () => {
+    await working();
+    await pass('lead', AFTER_END);
+    await reopen('PASS');
+    await expect(
+      earn(AFTER_END, w.users.owner.id, 'PASS'),
+    ).rejects.toMatchObject(refused('BONUS_PART_EARNING'));
+    await earn(END, w.users.owner.id, 'PASS');
+    expect((await parts())[1]).toMatchObject({ state: 'EARNED', earned: END });
+  });
+
+  it('selects the owner on the earned day from the complete reassignment history', async () => {
+    await working();
+    await reassign(DAY_20, 2);
+    await reassignTo(w.users.head.id, DAY_30, 3, 'admin');
+    await reassignTo(other, DAY_40, 4, 'admin');
+    await reopen();
+    for (const user of [w.users.owner.id, other])
+      await expect(earn(DAY_31, user)).rejects.toMatchObject(
+        refused('BONUS_PART_EARNING'),
+      );
+    await earn(DAY_31, w.users.head.id);
+    expect((await parts())[0]).toMatchObject({ recipient: w.users.head.id });
+  });
+
+  it('uses Kyiv days and excludes reassignments on the earning day itself', async () => {
+    await working();
+    for (const [instant, ownerId, version] of [
+      ['2026-09-01T21:30:00Z', other, 2],
+      ['2026-09-02T21:30:00Z', w.users.head.id, 3],
+    ] satisfies [string, string, number][]) {
+      await reassignApplicationOwners(
+        { ...at('admin', DAY_31), clock: { now: () => new Date(instant) } },
+        {
+          items: [
+            { applicationId: w.app.id, expectedVersion: version, ownerId },
+          ],
+          reason: 'Зміна власника',
+        },
+        randomUUID(),
+      );
+    }
+    await reopen();
+    for (const user of [w.users.owner.id, w.users.head.id])
+      await expect(earn(DAY_31, user)).rejects.toMatchObject(
+        refused('BONUS_PART_EARNING'),
+      );
+    await earn(DAY_31, other);
+    expect((await parts())[0]).toMatchObject({ recipient: other });
+  });
+
+  it('refuses an Admin flag and preserves a day-31 part already lost under an Admin', async () => {
+    await working();
+    await expect(
+      w.db
+        .runtime`update app.bonus_part set state = 'EARNED', earned_on = ${DAY_31},
+        recipient_id = ${w.users.owner.id}, recipient_is_admin = true
+        where application_id = ${w.app.id} and kind = 'DAY_30'`,
+    ).rejects.toMatchObject(refused('BONUS_PART_EARNING'));
+    await w.db.admin`update app.application set owner_id = ${admin}
+      where id = ${w.app.id}`;
+    await reassign(DAY_45, 2);
+    await expect(earn(DAY_31, other)).rejects.toMatchObject(
+      refused('BONUS_PART_EARNING'),
+    );
+    expect((await parts())[0]).toMatchObject({
+      state: 'CANCELLED',
+      recipient: admin,
+    });
   });
 
   it('freezes paid and cancelled rows and the terms behind them', async () => {
