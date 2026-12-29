@@ -5,6 +5,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { createElement, createRef, Fragment, useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Select } from '@/components/ui/select';
+import SelectContent from '@/components/ui/select-content';
 import { Tooltip } from '@/components/ui/tooltip';
 import {
   useFocusHold,
@@ -149,5 +150,42 @@ describe('lazy Select and Tooltip keep keyboard focus through the swap', () => {
     );
     expect(own.current).toBe(screen.getByText('Дія'));
     expect(document.activeElement).toBe(screen.getByText('Дія'));
+  });
+});
+
+describe('a list asked for while its trigger is being replaced [UI foundation F3, WCAG 2.1.1]', () => {
+  const view = (open: boolean) =>
+    createElement(NextIntlClientProvider, {
+      locale: 'uk',
+      messages,
+      children: createElement(SelectContent, {
+        id: 'late',
+        'aria-label': 'Етап',
+        options: [
+          { value: 'one', label: 'Перший' },
+          { value: 'two', label: 'Другий' },
+        ],
+        value: '',
+        onValueChange: () => undefined,
+        open,
+        openedBy: 'keyboard',
+        refocus: false,
+        focusHeld: { current: false },
+      }),
+    });
+
+  it('opens when the request arrives after the closed trigger is mounted, and stays closed after Escape', async () => {
+    const { rerender } = render(view(false));
+    expect(screen.queryByRole('listbox')).toBeNull();
+    rerender(view(true));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('option', { name: 'Перший' }),
+      ),
+    );
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+    rerender(view(true));
+    expect(screen.queryByRole('listbox')).toBeNull();
   });
 });

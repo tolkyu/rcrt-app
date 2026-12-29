@@ -88,6 +88,7 @@ test.describe('Admin force move [PIPE-02, PIPE-03, D297, D299]', () => {
     await openDialog(page);
     await expect(confirm(page)).toHaveAttribute('aria-disabled', 'true');
     await expect(dialogOf(page)).toContainText(force.needStage);
+    await page.mouse.move(0, 0);
     await stageSelect(page).press('Enter');
     await expect(page.getByRole('option')).toHaveText([
       stages.SUBMITTED_TO_TL,
