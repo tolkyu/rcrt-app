@@ -123,6 +123,8 @@ export const PERMISSIONS = {
   'bonus.mark_paid': guarded(['bonus_part'], [G], MFA),
   'bonus.payout_report.export': read(['statistics'], [G, V, O]),
 
+  'dashboard.kpi.read': read(['vertical'], [G, V]),
+
   'statistics.funnel.read': read(['statistics'], [G, V, O]),
   'statistics.hr.read': read(['statistics'], [G, V]),
   'statistics.bonus.read': read(['statistics'], [G, V, O]),

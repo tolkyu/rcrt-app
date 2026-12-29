@@ -42,6 +42,7 @@ export default async function HomePage() {
   const queryClient = getQueryClient();
   const hasRoleTasks = hasTaskScopes(ctx.auth);
   const showQueue = hasPolygraphQueue(ctx.auth);
+  const showKpi = hasAnyGrant(ctx.auth, 'dashboard.kpi.read');
   const [decisionMessages, queueMessages] = await Promise.all([
     canDecideTasks(ctx.auth)
       ? getMessages().then(teamLeadHomeMessages)
@@ -54,10 +55,12 @@ export default async function HomePage() {
           queryFn: () => listPolygraphQueue(ctx),
         })
       : undefined,
-    queryClient.prefetchQuery({
-      queryKey: dashboardKpiQuery().queryKey,
-      queryFn: () => getDashboardKpi(ctx),
-    }),
+    showKpi
+      ? queryClient.prefetchQuery({
+          queryKey: dashboardKpiQuery().queryKey,
+          queryFn: () => getDashboardKpi(ctx),
+        })
+      : undefined,
     queryClient.prefetchQuery({
       queryKey: myTasksQuery().queryKey,
       queryFn: () => listMyTasks(ctx),
@@ -78,7 +81,7 @@ export default async function HomePage() {
         })}
       >
         <div className="flex flex-col gap-6">
-          <KpiRow />
+          {showKpi && <KpiRow />}
           {(showTasks || showQueue) && (
             <div className="order-first grid grid-cols-[minmax(0,1fr)] gap-6 lg:order-none lg:grid-cols-12">
               <div className="flex min-w-0 flex-col gap-6 lg:col-span-5">

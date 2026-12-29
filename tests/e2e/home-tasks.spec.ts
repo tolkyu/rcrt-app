@@ -258,7 +258,7 @@ test.describe('team lead', () => {
     });
     await expect(
       page.getByRole('list', { name: messages.dashboard.kpiLabel }),
-    ).toBeVisible();
+    ).toHaveCount(0);
     await waitForHydration(page);
     failing = false;
     await page.getByRole('button', { name: messages.common.retry }).click();

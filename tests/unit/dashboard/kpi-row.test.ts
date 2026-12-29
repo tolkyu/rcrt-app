@@ -13,8 +13,9 @@ import {
 import { NextIntlClientProvider } from 'next-intl';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { KpiRow } from '@/components/dashboard/kpi-row';
+import { KpiRow, KpiRowLoading } from '@/components/dashboard/kpi-row';
 import type { DashboardKpi } from '@/lib/schemas/dashboard';
+import { queryKeys } from '@/lib/query-keys';
 import messages from '@/messages/uk.json';
 
 const source = vi.hoisted(() => ({
@@ -111,5 +112,31 @@ describe('KPI row tiles [STORY-UI-01-1, D155]', () => {
     );
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     expect(await screen.findByRole('list', { name: t.kpiLabel })).toBeTruthy();
+  });
+});
+
+describe('KPI row route skeleton [D311]', () => {
+  const loading = (permissions: readonly string[]) => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { staleTime: Infinity } },
+    });
+    client.setQueryData(queryKeys.me(), {
+      grants: permissions.map((permission) => ({ permission })),
+    });
+    return render(
+      createElement(QueryClientProvider, {
+        client,
+        children: createElement(KpiRowLoading),
+      }),
+    );
+  };
+
+  it('shows the skeleton to a viewer who has the row', () => {
+    loading(['dashboard.kpi.read']);
+    expect(screen.getByRole('status')).toBeTruthy();
+  });
+
+  it('renders nothing for a viewer without the row', () => {
+    expect(loading(['application.read']).container.innerHTML).toBe('');
   });
 });

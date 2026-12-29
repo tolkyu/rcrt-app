@@ -97,6 +97,7 @@ Clone (VAC-05) = `vacancy.read` on source **and** `vacancy.create` in the vertic
 | Permission                                                                                                      | ADM | HREC     | REC   | HHR | HR  | TL  | FIN | PRD                                                                              |
 | --------------------------------------------------------------------------------------------------------------- | --- | -------- | ----- | --- | --- | --- | --- | -------------------------------------------------------------------------------- |
 | `application.read`                                                                                              | G   | V        | own   | V≥P | V≥P | sub | —   | §2.3                                                                             |
+| `dashboard.kpi.read`                                                                                            | G   | V        | V     | V   | V   | —   | —   | D311                                                                             |
 | `application.create` (add / propose / submit to position)                                                       | G   | V        | V ⁴   | —   | —   | —   | —   | CAND-03, ROUTE-02/08                                                             |
 | `application.reactivate`                                                                                        | G   | V        | own ⚠ | —   | —   | —   | —   | ARCH-01, ROUTE-11, D188                                                          |
 | `application.route` (next Team Lead: options and pick)                                                          | G   | V        | own   | —   | —   | —   | —   | ROUTE-08, ADR-026 §7                                                             |
@@ -193,6 +194,8 @@ Interview/polygraph/offer/probation sub-objects are always read through `applica
 | `statistics.export` (same scope as the section read)                                       | G   | V    | own                  | —   | —   | —   | G   |
 
 Head HR, HR and Team Lead have no statistics (D311).
+
+`dashboard.kpi.read` (KPI row on «Головна», `GET /dashboard/kpi`, D311): ADM `G`; HREC, REC, HHR, HR `V`; TL and FIN 404. It is only the gate: the four counts use the read scopes of the roles that hold this code, so a Team Lead grant of the same person adds nothing.
 
 Finance rows (Q-23, owner): candidate-level rows in payout reports / who-brought-whom show **only the candidate's full name + application ID** (purged → stub). No contacts, no other candidate fields, no links to cards. Counts follow Q-15: only objects the viewer can open (ADR-008).
 
@@ -391,6 +394,7 @@ export type PermissionCode =
   | 'settings.retention.manage'
   | 'settings.jobs.run'
   | 'audit.read'
+  | 'dashboard.kpi.read'
   | 'user.directory.read';
 
 export type Scope =

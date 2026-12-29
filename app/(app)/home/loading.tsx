@@ -1,5 +1,5 @@
-import { KpiRowSkeleton } from '@/components/dashboard/kpi-row';
+import { KpiRowLoading } from '@/components/dashboard/kpi-row';
 
 export default function Loading() {
-  return <KpiRowSkeleton />;
+  return <KpiRowLoading />;
 }

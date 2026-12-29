@@ -134,8 +134,6 @@ const reach = (verticals: string[]) =>
 
 const own = (me: string) => `(a.owner_id = '${me}' or a.sourcer_id = '${me}')`;
 const polygraph = 'a.max_stage_reached >= 5';
-const submitted = (me: string) =>
-  `a.team_lead_id = '${me}' and a.max_stage_reached >= 3`;
 
 const CASES: Case[] = [
   {
@@ -193,15 +191,6 @@ const CASES: Case[] = [
     candidate: throughApplication(polygraph, [V0]),
     vacancy: `v.vertical_id = '${V0}'`,
   })),
-  {
-    label: 'Team Lead',
-    role: 'TEAM_LEAD',
-    userId: lead,
-    verticals: [V0],
-    application: `${reach([V0])} and ${submitted(lead)}`,
-    candidate: throughApplication(submitted(lead), [V0]),
-    vacancy: `v.vertical_id = '${V0}' and v.team_lead_id = '${lead}'`,
-  },
 ];
 
 async function expected(who: Case): Promise<DashboardKpi> {
@@ -264,6 +253,39 @@ describe('dashboard KPI counts stay inside the viewer scope [STORY-UI-01-1, D155
     expect(row!.n).toBe(2);
   });
 
+  it('refuses a user whose only role is Team Lead with 404 [D311]', async () => {
+    await expect(
+      getDashboardKpi(contextOf('TEAM_LEAD', lead, [V0])),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    await expect(
+      getDashboardKpi(contextOf('TEAM_LEAD', lead, [V0, V1])),
+    ).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it.each(['RECRUITER', 'HR', 'HEAD_RECRUITER'] as const)(
+    'counts a Team Lead who is also %s only over that role [D311]',
+    async (role) => {
+      const me = role === 'RECRUITER' ? recruiter : lead;
+      const alone = contextOf(role, me, [V0]);
+      const mixed = {
+        ...alone,
+        auth: buildAuthContext({
+          userId: me as UserId,
+          roles: [
+            { role, verticalId: V0 },
+            { role: 'TEAM_LEAD', verticalId: V0 },
+            { role: 'TEAM_LEAD', verticalId: V1 },
+          ],
+          aal: 'aal2',
+          timezone: 'Europe/Kyiv',
+        }),
+      };
+      expect(await getDashboardKpi(mixed)).toEqual(
+        await getDashboardKpi(alone),
+      );
+    },
+  );
+
   it('refuses Finance, an Admin without a second factor and a user with no role', async () => {
     await expect(
       getDashboardKpi(contextOf('FINANCE', perfUserId(0, 'ADMIN'), [])),
@@ -300,7 +322,6 @@ describe('dashboard KPI plan at PERF-01 volume [PERF-05, STORY-UI-01-1]', () => 
     'Recruiter without work': 32_000,
     'Head HR': 29_000,
     HR: 29_000,
-    'Team Lead': 89_000,
   };
   it.each(CASES)(
     '$label reads all four tiles in one statement within budget',
