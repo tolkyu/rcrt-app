@@ -295,17 +295,20 @@ export async function decideBonusChange(
   return row!;
 }
 
+export const staleBonusRequest = and(
+  eq(bonusChange.status, 'PENDING'),
+  isNotNull(bonusChange.vacancyId),
+  sql`(${vacancy.deletedAt} is not null or ${vacancy.status} not in ('OPEN', 'ON_HOLD'))`,
+)!;
+
 export async function listBonusChanges(
   db: DbExecutor,
   scope: SQL,
   status: (typeof BONUS_CHANGE_STATUSES)[number] | undefined,
   cursor: TimeUuidCursor | null,
+  requestsOnly = false,
 ) {
-  const stale = and(
-    eq(bonusChange.status, 'PENDING'),
-    isNotNull(bonusChange.vacancyId),
-    sql`(${vacancy.deletedAt} is not null or ${vacancy.status} not in ('OPEN', 'ON_HOLD'))`,
-  )!;
+  const stale = staleBonusRequest;
   const byStatus =
     status === undefined
       ? undefined
@@ -331,6 +334,9 @@ export async function listBonusChanges(
       and(
         scope,
         byStatus,
+        requestsOnly
+          ? sql`not (${bonusChange.status} = 'APPROVED' and ${bonusChange.requestedBy} = ${bonusChange.decidedBy})`
+          : undefined,
         cursor
           ? or(
               lt(bonusChange.requestedAt, cursor.at),

@@ -192,7 +192,8 @@
         "PROBATION_ENDING": "Випробування закінчується",
         "PROBATION_OVERDUE": "Завершіть випробування",
         "VACANCY_REOPEN": "Відкрити знову?",
-        "VACANCY_FILLED_CHECK": "Вакансію заповнено: перевірте кандидатуру"
+        "VACANCY_FILLED_CHECK": "Вакансію заповнено: перевірте кандидатуру",
+        "BONUS_REQUEST": "Розгляньте запит на бонус"
       },
       "probationPlanned": "Планований перший день: {date}",
       "probationDaysLeft": "Залишилось {n} дн.",
@@ -210,7 +211,8 @@
         "TL_SILENT": "З {date}",
         "PROBATION_ENDING": "Випробування до {date}",
         "VACANCY_REOPEN": "{date}",
-        "VACANCY_FILLED_CHECK": "{date}"
+        "VACANCY_FILLED_CHECK": "{date}",
+        "BONUS_REQUEST": "{date}"
       },
       "decide": {
         "accept": "Прийняти",
@@ -961,7 +963,11 @@
         "vacancyMovedFrom": "Переведено з вакансії {from}",
         "vacancyMovedTo": "Переведено на вакансію {to}",
         "vacancyMovedBare": "Переведено на іншу вакансію",
-        "bonusChanged": "Змінено бонус вакансії"
+        "bonusChanged": "Змінено бонус вакансії",
+        "bonusRequested": "Запит на зміну бонусу",
+        "bonusApproved": "Запит на зміну бонусу: затверджено",
+        "bonusDeclined": "Запит на зміну бонусу: відхилено",
+        "bonusWithdrawn": "Запит на зміну бонусу: відкликано"
       },
       "bonus": {
         "asPosition": "Як у посади",

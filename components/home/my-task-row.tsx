@@ -2,6 +2,7 @@ import {
   AlarmClock,
   ArrowRightLeft,
   AtSign,
+  Banknote,
   CalendarCheck,
   CalendarClock,
   CalendarPlus,
@@ -101,6 +102,7 @@ const DATED_KINDS = [
   'PROBATION_ENDING',
   'VACANCY_REOPEN',
   'VACANCY_FILLED_CHECK',
+  'BONUS_REQUEST',
 ] as const;
 const isDated = (
   kind: TaskItem['kind'],
@@ -108,6 +110,7 @@ const isDated = (
   (DATED_KINDS as readonly string[]).includes(kind);
 
 const hrefOf = (item: TaskItem) => {
+  if (item.kind === 'BONUS_REQUEST') return '/settings/bonuses';
   if (item.kind === 'VACANCY_REOPEN') return `/vacancies/${item.vacancyId}`;
   const card = `/candidates/${item.candidateId}?app=${item.applicationId}`;
   if (item.kind === 'MENTION') return `${card}&tab=comments`;
@@ -116,6 +119,8 @@ const hrefOf = (item: TaskItem) => {
 
 function look(item: TaskItem): { icon: LucideIcon; tint: string } {
   switch (item.kind) {
+    case 'BONUS_REQUEST':
+      return { icon: Banknote, tint: TINT.offer };
     case 'TL_DECISION':
       return { icon: UserCheck, tint: TINT.submitted };
     case 'TL_RECORDED':
@@ -184,8 +189,13 @@ export function MyTaskRow({
   const pairId = useId();
   const vacancyId = useId();
   const { icon: Icon, tint } = look(item);
-  const candidate = item.candidateName ?? t('noName');
-  const pair = t('pair', { candidate, vacancy: item.vacancyTitle });
+  const candidate =
+    item.kind === 'BONUS_REQUEST'
+      ? item.targetName
+      : (item.candidateName ?? t('noName'));
+  const vacancyTitle =
+    item.kind === 'BONUS_REQUEST' ? item.requestedByName : item.vacancyTitle;
+  const pair = t('pair', { candidate, vacancy: vacancyTitle });
   const date =
     item.at === null || !isDated(item.kind)
       ? null
@@ -305,7 +315,7 @@ export function MyTaskRow({
       {isDecisionTask(item) && (
         <div className="flex gap-2 px-4 pb-3 md:hidden">
           <span id={vacancyId} hidden>
-            {item.vacancyTitle}
+            {vacancyTitle}
           </span>
           {DECISIONS[item.kind]!.map((kind) => (
             <Button

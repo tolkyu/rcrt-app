@@ -171,6 +171,29 @@ function bonusChanged(
   };
 }
 
+function bonusRequested(
+  data: NonNullable<
+    Extract<VacancyHistoryEvent, { type: 'bonus.change_requested' }>['data']
+  >,
+  { t }: VacancyHistoryTranslators,
+): VacancyHistoryText {
+  const proposed =
+    data.mode === 'INHERIT'
+      ? t('history.bonus.asPosition')
+      : data.amountMinor === null
+        ? t('history.bonus.none')
+        : t('history.bonus.amount', {
+            amount: formatBonusDollars(data.amountMinor),
+          });
+  return {
+    sentence: t('history.events.bonusRequested'),
+    details: [
+      proposed,
+      ...(data.reason ? [t('history.reason', { reason: data.reason })] : []),
+    ],
+  };
+}
+
 function statusSentence(
   from: keyof Status,
   to: keyof Status,
@@ -206,6 +229,21 @@ export function describeVacancyHistoryEvent(
       return event.data
         ? bonusChanged(event.data, translators)
         : only(t('history.events.bonusChanged'));
+    case 'bonus.change_requested':
+      return event.data
+        ? bonusRequested(event.data, translators)
+        : only(t('history.events.bonusRequested'));
+    case 'bonus.change_approved':
+      return only(t('history.events.bonusApproved'));
+    case 'bonus.change_declined':
+      return {
+        sentence: t('history.events.bonusDeclined'),
+        details: event.data
+          ? [t('history.reason', { reason: event.data.reason })]
+          : [],
+      };
+    case 'bonus.change_withdrawn':
+      return only(t('history.events.bonusWithdrawn'));
     case 'vacancy.status_changed':
       return event.data
         ? {

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { BONUS_CHANGE_MODES } from '../bonus-options';
 import { movedVacancyNumbersSchema } from './moved-vacancy';
 import { probationFactsSchema } from './probation-history';
 import { PROBATION_HISTORY_TYPES } from '../candidate-history';
@@ -70,6 +71,26 @@ export const vacancyHistoryEventSchema = z
           reason: z.string().optional(),
         })
         .optional(),
+    }),
+    z.object({
+      ...eventBase,
+      type: z.literal('bonus.change_requested'),
+      data: z
+        .object({
+          mode: z.enum(BONUS_CHANGE_MODES),
+          amountMinor: z.string().nullable(),
+          reason: z.string().optional(),
+        })
+        .optional(),
+    }),
+    z.object({
+      ...eventBase,
+      type: z.literal('bonus.change_declined'),
+      data: z.object({ reason: z.string() }).optional(),
+    }),
+    z.object({
+      ...eventBase,
+      type: z.enum(['bonus.change_approved', 'bonus.change_withdrawn']),
     }),
     z.object({
       ...eventBase,

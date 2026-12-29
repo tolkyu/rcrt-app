@@ -495,12 +495,14 @@ export async function listBonusChangeRequests(
   input: BonusChangeListQuery,
 ): Promise<BonusChangeList> {
   requireBonusAccess(ctx.auth);
-  const { status, cursor } = bonusChangeListQuerySchema.parse(input);
+  const { status, cursor, requestsOnly } =
+    bonusChangeListQuerySchema.parse(input);
   const rows = await listBonusChanges(
     ctx.db,
     scopeWhere(ctx.auth, 'bonus.amount.read', bonusChangeScope),
     status,
     cursor ? decodeTimeUuidCursor(cursor) : null,
+    requestsOnly === 'true',
   );
   const page = rows.slice(0, BONUS_CHANGE_PAGE);
   const last = page.at(-1);

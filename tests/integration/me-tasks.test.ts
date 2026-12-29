@@ -1,3 +1,4 @@
+import { applicationTasks } from '../support/application-tasks';
 import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -36,7 +37,8 @@ const FRI_EARLY = '2026-11-19T22:30:00Z';
 const RECORDED = new Date('2026-11-16T10:00:00Z');
 
 const kinds = (body: MyTasks | null) =>
-  body?.items.map((item) => [item.kind, item.applicationId]);
+  body &&
+  applicationTasks(body.items).map((item) => [item.kind, item.applicationId]);
 
 describe('GET /api/v1/me/tasks: Team Lead [UI-01, PIPE-09, PIPE-08]', () => {
   it('shows own pending decisions with the overdue flag on the second working day and nothing of another Team Lead', async () => {
@@ -95,11 +97,9 @@ describe('GET /api/v1/me/tasks: Team Lead [UI-01, PIPE-09, PIPE-08]', () => {
       });
       await at(args, TUE);
       const { body } = await tasksRoute(args, w.teamLead.identity)();
-      expect(body?.items.map((item) => item.applicationId)).toEqual([
-        early.id,
-        late.id,
-        fresh.id,
-      ]);
+      expect(
+        applicationTasks(body!.items).map((item) => item.applicationId),
+      ).toEqual([early.id, late.id, fresh.id]);
     });
   });
 
@@ -321,9 +321,11 @@ describe('GET /api/v1/me/tasks: Admin, HR, Finance [UI-01]', () => {
         'TL_SILENT',
         'TL_SILENT',
       ]);
-      expect(body?.items.map((item) => item.applicationId).sort()).toEqual(
-        [own.id, foreign.id].sort(),
-      );
+      expect(
+        applicationTasks(body!.items)
+          .map((item) => item.applicationId)
+          .sort(),
+      ).toEqual([own.id, foreign.id].sort());
     });
   });
 

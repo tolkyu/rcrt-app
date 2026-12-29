@@ -1,3 +1,4 @@
+import { applicationTasks } from '../support/application-tasks';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { myTasksSchema, type TaskKind } from '../../lib/schemas/tasks';
 import type { BuiltinRole } from '../../server/authz/types';
@@ -58,7 +59,7 @@ const rows = async (actor: Actor, now = NOW) => {
       clock: fixedClock(new Date(now)),
     }),
   );
-  return result.items.filter(
+  return applicationTasks(result.items).filter(
     (item) =>
       item.applicationId === subject.id &&
       (OFFER_KINDS as readonly string[]).includes(item.kind),

@@ -126,6 +126,9 @@ export type BonusChange = z.infer<typeof bonusChangeSchema>;
 
 export const bonusChangeListQuerySchema = z.object({
   status: z.enum(BONUS_CHANGE_STATUSES).optional(),
+  requestsOnly: z.enum(['true']).optional().meta({
+    description: 'Leaves out the direct Admin changes.',
+  }),
   cursor: timeUuidCursorSchema.optional(),
 });
 export type BonusChangeListQuery = z.input<typeof bonusChangeListQuerySchema>;

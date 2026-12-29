@@ -5443,6 +5443,26 @@
           {
             "type": "object",
             "properties": {
+              "at": { "type": "string", "format": "date-time" },
+              "kind": { "type": "string", "enum": ["BONUS_REQUEST"] },
+              "source": { "type": "string", "enum": ["SYSTEM"] },
+              "changeId": { "type": "string", "format": "uuid" },
+              "targetName": { "type": "string" },
+              "requestedByName": { "type": "string" }
+            },
+            "required": [
+              "at",
+              "kind",
+              "source",
+              "changeId",
+              "targetName",
+              "requestedByName"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
               "applicationId": { "type": "string", "format": "uuid" },
               "candidateId": { "type": "string", "format": "uuid" },
               "candidateName": { "type": ["string", "null"] },
@@ -8195,6 +8215,80 @@
                   "reason": { "type": "string" }
                 },
                 "required": ["from", "to"]
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "type"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"]
+              },
+              "type": { "type": "string", "enum": ["bonus.change_requested"] },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "enum": ["SET", "REMOVE", "INHERIT"]
+                  },
+                  "amountMinor": { "type": ["string", "null"] },
+                  "reason": { "type": "string" }
+                },
+                "required": ["mode", "amountMinor"]
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "type"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"]
+              },
+              "type": { "type": "string", "enum": ["bonus.change_declined"] },
+              "data": {
+                "type": "object",
+                "properties": { "reason": { "type": "string" } },
+                "required": ["reason"]
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "type"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"]
+              },
+              "type": {
+                "type": "string",
+                "enum": ["bonus.change_approved", "bonus.change_withdrawn"]
               }
             },
             "required": ["id", "occurredAt", "actor", "type"]
@@ -21485,6 +21579,17 @@
             },
             "required": false,
             "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["true"],
+              "description": "Leaves out the direct Admin changes."
+            },
+            "required": false,
+            "description": "Leaves out the direct Admin changes.",
+            "name": "requestsOnly",
             "in": "query"
           },
           {

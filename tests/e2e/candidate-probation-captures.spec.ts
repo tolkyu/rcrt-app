@@ -1,3 +1,4 @@
+import { applicationTasks } from '../support/application-tasks';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import messages from '../../messages/uk.json' with { type: 'json' };
 import type { TaskItem } from '../../lib/schemas/tasks';
@@ -519,7 +520,7 @@ async function captureTasks(
   );
   await forEachTheme(page, async (theme) => {
     await page.goto('/home');
-    for (const item of items)
+    for (const item of applicationTasks(items))
       await expect(
         page.getByRole('link').filter({ hasText: item.candidateName! }),
       ).toBeVisible();

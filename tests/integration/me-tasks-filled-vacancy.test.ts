@@ -1,3 +1,4 @@
+import { applicationTasks } from '../support/application-tasks';
 import { randomUUID } from 'node:crypto';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -131,7 +132,7 @@ const rows = async (
   at = NEXT_DAY,
   app: App = w.app,
 ) =>
-  (await listOf(actor, at)).items.filter(
+  applicationTasks((await listOf(actor, at)).items).filter(
     (item) => item.kind === kind && item.applicationId === app.id,
   );
 
@@ -243,7 +244,7 @@ describe('several failed people on one vacancy [VAC-02]', () => {
     const list = await listOf('head', NEXT_DAY);
     expect(list.total).toBe(list.items.length);
     expect(
-      list.items
+      applicationTasks(list.items)
         .filter((item) => item.kind === 'VACANCY_REOPEN')
         .map((item) => item.applicationId)
         .sort(),

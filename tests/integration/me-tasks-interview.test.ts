@@ -1,3 +1,4 @@
+import { applicationTasks } from '../support/application-tasks';
 import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -217,7 +218,9 @@ async function read(
 }
 
 const pairs = (body: MyTasks) =>
-  body.items.map((item) => `${item.kind}:${item.applicationId}`).sort();
+  applicationTasks(body.items)
+    .map((item) => `${item.kind}:${item.applicationId}`)
+    .sort();
 const expected = (...tasks: [TaskKind, Placed][]) =>
   tasks.map(([kind, application]) => `${kind}:${application.id}`).sort();
 const owner = (args: Args) => ({ identity: args.identity });
@@ -357,7 +360,9 @@ describe('GET /api/v1/me/tasks: interview tasks by role [UI-01-2, D200-18, D202-
       await at(args, NOW);
       const { body, text } = await tasksRoute(args, args.identity)();
       const item = (application: Placed) =>
-        body!.items.find((i) => i.applicationId === application.id);
+        applicationTasks(body!.items).find(
+          (i) => i.applicationId === application.id,
+        );
       expect(item(s.missed)).toMatchObject({ noShowBy: 'CANDIDATE' });
       expect(item(s.held)).toMatchObject({ overdue: true, at: STARTED });
       expect(item(s.asked)).toMatchObject({ overdue: false, at: AHEAD });

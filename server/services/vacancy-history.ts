@@ -168,6 +168,27 @@ function present(row: VacancyHistoryRow, names: Names): VacancyHistoryEvent {
         },
       };
     }
+    case 'bonus.change_requested': {
+      const payload = payloadOf(row, type);
+      const reason = z.object({ reason: z.string() }).safeParse(row.side)
+        .data?.reason;
+      return {
+        ...base,
+        type,
+        data: payload && {
+          mode: payload.mode,
+          amountMinor: payload.amountMinor,
+          ...(reason ? { reason } : {}),
+        },
+      };
+    }
+    case 'bonus.change_declined': {
+      const side = z.object({ reason: z.string() }).safeParse(row.side);
+      return { ...base, type, data: side.data };
+    }
+    case 'bonus.change_approved':
+    case 'bonus.change_withdrawn':
+      return { ...base, type };
     case 'vacancy.urgency_changed':
       return { ...base, type, data: payloadOf(row, type) };
     case 'vacancy.priority_override_changed':

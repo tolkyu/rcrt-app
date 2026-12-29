@@ -304,19 +304,19 @@ Denied status follows `requirePermission`: no grant → 404; grant withheld for 
 
 ### 8.2 Leak control
 
-| Channel                                          | Rule                                                                                                                                                                        |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Card, board, list, vacancy and position payloads | **no bonus field**; separate endpoints only                                                                                                                                 |
-| Events                                           | every bonus event is `sensitivity = 'BONUS'`; `appendEvent` enforces it                                                                                                     |
-| Candidate history, search, notifications         | keep the `GENERAL` filter                                                                                                                                                   |
-| Vacancy history (BONUS-16)                       | adds `vacancy.bonus_changed` of this vacancy only for `bonus.amount.read` holders                                                                                           |
-| Realtime                                         | existing `application`/`vacancy` change rows, no payload; Finance stays excluded                                                                                            |
-| Finance DTO and CSV                              | name, candidate number; no contacts, salary, card or vacancy link (D21). The `GET /bonus/parts` DTO for Finance carries no candidate, application or vacancy id and no link |
-| `GET /applications/{id}/bonus`                   | Finance 404. `parts[]` filtered with the `bonus_part` scope. `terms` only for Admin, the Head Recruiter of the vertical and the current owner                               |
-| `pendingChange`, `nextChangeFrom`                | only for holders of `bonus.amount.request` or `bonus.amount.decide`                                                                                                         |
-| `GET /bonus/changes`                             | the `ASSIGNED` scope is excluded                                                                                                                                            |
-| Audit viewer, logs                               | Admin only; no amounts in pino                                                                                                                                              |
-| Out of scope                                     | 404; a readable application without bonus rights is also 404 on the bonus route                                                                                             |
+| Channel                                          | Rule                                                                                                                                                                                     |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Card, board, list, vacancy and position payloads | **no bonus field**; separate endpoints only                                                                                                                                              |
+| Events                                           | every bonus event is `sensitivity = 'BONUS'`; `appendEvent` enforces it                                                                                                                  |
+| Candidate history, search, notifications         | keep the `GENERAL` filter                                                                                                                                                                |
+| Vacancy history (BONUS-16, BONUS-17)             | adds `vacancy.bonus_changed` of this vacancy for `bonus.amount.read` holders, and `bonus.change_*` of this vacancy only for `bonus.amount.request` or `.decide` holders; filtered in SQL |
+| Realtime                                         | existing `application`/`vacancy` change rows, no payload; Finance stays excluded                                                                                                         |
+| Finance DTO and CSV                              | name, candidate number; no contacts, salary, card or vacancy link (D21). The `GET /bonus/parts` DTO for Finance carries no candidate, application or vacancy id and no link              |
+| `GET /applications/{id}/bonus`                   | Finance 404. `parts[]` filtered with the `bonus_part` scope. `terms` only for Admin, the Head Recruiter of the vertical and the current owner                                            |
+| `pendingChange`, `nextChangeFrom`                | only for holders of `bonus.amount.request` or `bonus.amount.decide`                                                                                                                      |
+| `GET /bonus/changes`                             | the `ASSIGNED` scope is excluded                                                                                                                                                         |
+| Audit viewer, logs                               | Admin only; no amounts in pino                                                                                                                                                           |
+| Out of scope                                     | 404; a readable application without bonus rights is also 404 on the bonus route                                                                                                          |
 
 ### 8.3 Events
 
@@ -384,7 +384,8 @@ Dev and perf seeds set `bonus_launched_at` and fixed terms.
 | Superseding                              | the direct change marks the row `SUPERSEDED`; no event type of its own, `supersededChangeId` is in the payload of `*.bonus_changed` |
 | Vacancy request and position scheme      | a changed position scheme does not make the request stale; override and own amount do                                               |
 | Decline and withdraw on a closed vacancy | allowed while the stored row is `PENDING`                                                                                           |
-| Task row in «Мої задачі»                 | with slice c2, together with its rendering                                                                                          |
+| Task row in «Мої задачі»                 | built in slice c2: kind `BONUS_REQUEST`, decide holders, open requests only                                                         |
+| `GET /bonus/changes`                     | `requestsOnly=true` (slice c2) leaves out direct Admin changes for the «Запити» block                                               |
 | Change DTO                               | adds `declineReason`; the list adds vertical, target name, author name, `own`, base values                                          |
 
 ## 11. UI and performance

@@ -1,3 +1,4 @@
+import { applicationTasks } from '../support/application-tasks';
 import { randomUUID } from 'node:crypto';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -987,7 +988,7 @@ describe('no new exposure outside the command [D242, HIST-02]', () => {
           },
           async () => {
             const tasks = await listMyTasks(ctx());
-            const own = tasks.items.filter(
+            const own = applicationTasks(tasks.items).filter(
               (item) =>
                 item.applicationId === app.id &&
                 item.kind.startsWith('POLYGRAPH_'),
@@ -999,7 +1000,9 @@ describe('no new exposure outside the command [D242, HIST-02]', () => {
               waiting ? [waiting] : [],
             );
             return {
-              items: tasks.items.filter((item) => !own.includes(item)),
+              items: tasks.items.filter(
+                (item) => !(own as readonly unknown[]).includes(item),
+              ),
               total: tasks.total - own.length,
             };
           },
