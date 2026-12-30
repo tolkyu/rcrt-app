@@ -1168,5 +1168,368 @@
     "name": "Finance reads filter options",
     "as": "finance",
     "status": 200
+  },
+  {
+    "operation": "listBonusParts",
+    "name": "Finance selects an earned payout part",
+    "as": "finance",
+    "query": {
+      "state": "EARNED"
+    },
+    "status": 200,
+    "script": "bonus-payout-start"
+  },
+  {
+    "operation": "markBonusPaid",
+    "name": "no token cannot write payment marks",
+    "as": null,
+    "body": {
+      "partIds": ["{{bonus_payout_part_id}}"]
+    },
+    "headers": {
+      "Idempotency-Key": "{{bonus_run}}_payout_denied"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "markBonusPaid",
+    "name": "admin_aal1 cannot write payment marks",
+    "as": "admin_aal1",
+    "body": {
+      "partIds": ["{{bonus_payout_part_id}}"]
+    },
+    "headers": {
+      "Idempotency-Key": "{{bonus_run}}_payout_denied"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "markBonusPaid",
+    "name": "head_recruiter_gambling cannot write payment marks",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "partIds": ["{{bonus_payout_part_id}}"]
+    },
+    "headers": {
+      "Idempotency-Key": "{{bonus_run}}_payout_denied"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "markBonusPaid",
+    "name": "recruiter_gambling cannot write payment marks",
+    "as": "recruiter_gambling",
+    "body": {
+      "partIds": ["{{bonus_payout_part_id}}"]
+    },
+    "headers": {
+      "Idempotency-Key": "{{bonus_run}}_payout_denied"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "markBonusPaid",
+    "name": "tl_vasyl cannot write payment marks",
+    "as": "tl_vasyl",
+    "body": {
+      "partIds": ["{{bonus_payout_part_id}}"]
+    },
+    "headers": {
+      "Idempotency-Key": "{{bonus_run}}_payout_denied"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "markBonusPaid",
+    "name": "hr cannot write payment marks",
+    "as": "hr",
+    "body": {
+      "partIds": ["{{bonus_payout_part_id}}"]
+    },
+    "headers": {
+      "Idempotency-Key": "{{bonus_run}}_payout_denied"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "markBonusPaid",
+    "name": "head_hr cannot write payment marks",
+    "as": "head_hr",
+    "body": {
+      "partIds": ["{{bonus_payout_part_id}}"]
+    },
+    "headers": {
+      "Idempotency-Key": "{{bonus_run}}_payout_denied"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "markBonusPaid",
+    "name": "Idempotency key is required",
+    "as": "finance",
+    "body": {
+      "partIds": ["{{bonus_payout_part_id}}"]
+    },
+    "headers": {
+      "Idempotency-Key": null
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "markBonusPaid",
+    "name": "Empty selection is refused",
+    "as": "finance",
+    "body": {
+      "partIds": []
+    },
+    "headers": {
+      "Idempotency-Key": "{{bonus_run}}_payout_empty"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "undoBonusPaid",
+    "name": "no token cannot write payment marks",
+    "as": null,
+    "body": {
+      "partIds": ["{{bonus_payout_part_id}}"],
+      "reason": "Payment entry corrected"
+    },
+    "headers": {
+      "Idempotency-Key": "{{bonus_run}}_payout_denied"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "undoBonusPaid",
+    "name": "admin_aal1 cannot write payment marks",
+    "as": "admin_aal1",
+    "body": {
+      "partIds": ["{{bonus_payout_part_id}}"],
+      "reason": "Payment entry corrected"
+    },
+    "headers": {
+      "Idempotency-Key": "{{bonus_run}}_payout_denied"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "undoBonusPaid",
+    "name": "head_recruiter_gambling cannot write payment marks",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "partIds": ["{{bonus_payout_part_id}}"],
+      "reason": "Payment entry corrected"
+    },
+    "headers": {
+      "Idempotency-Key": "{{bonus_run}}_payout_denied"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "undoBonusPaid",
+    "name": "recruiter_gambling cannot write payment marks",
+    "as": "recruiter_gambling",
+    "body": {
+      "partIds": ["{{bonus_payout_part_id}}"],
+      "reason": "Payment entry corrected"
+    },
+    "headers": {
+      "Idempotency-Key": "{{bonus_run}}_payout_denied"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "undoBonusPaid",
+    "name": "tl_vasyl cannot write payment marks",
+    "as": "tl_vasyl",
+    "body": {
+      "partIds": ["{{bonus_payout_part_id}}"],
+      "reason": "Payment entry corrected"
+    },
+    "headers": {
+      "Idempotency-Key": "{{bonus_run}}_payout_denied"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "undoBonusPaid",
+    "name": "hr cannot write payment marks",
+    "as": "hr",
+    "body": {
+      "partIds": ["{{bonus_payout_part_id}}"],
+      "reason": "Payment entry corrected"
+    },
+    "headers": {
+      "Idempotency-Key": "{{bonus_run}}_payout_denied"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "undoBonusPaid",
+    "name": "head_hr cannot write payment marks",
+    "as": "head_hr",
+    "body": {
+      "partIds": ["{{bonus_payout_part_id}}"],
+      "reason": "Payment entry corrected"
+    },
+    "headers": {
+      "Idempotency-Key": "{{bonus_run}}_payout_denied"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "undoBonusPaid",
+    "name": "Idempotency key is required",
+    "as": "finance",
+    "body": {
+      "partIds": ["{{bonus_payout_part_id}}"],
+      "reason": "Payment entry corrected"
+    },
+    "headers": {
+      "Idempotency-Key": null
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "undoBonusPaid",
+    "name": "Empty selection is refused",
+    "as": "finance",
+    "body": {
+      "partIds": [],
+      "reason": "Payment entry corrected"
+    },
+    "headers": {
+      "Idempotency-Key": "{{bonus_run}}_payout_empty"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "markBonusPaid",
+    "name": "Finance marks an earned part paid",
+    "as": "finance",
+    "body": {
+      "partIds": ["{{bonus_payout_part_id}}"]
+    },
+    "headers": {
+      "Idempotency-Key": "{{bonus_run}}_payout_paid"
+    },
+    "status": 200,
+    "snapshot": "bonus_payout_paid",
+    "script": "bonus-payout-paid"
+  },
+  {
+    "operation": "markBonusPaid",
+    "name": "Double submit returns the same payment",
+    "as": "finance",
+    "body": {
+      "partIds": ["{{bonus_payout_part_id}}"]
+    },
+    "headers": {
+      "Idempotency-Key": "{{bonus_run}}_payout_paid"
+    },
+    "status": 200,
+    "sameAs": "bonus_payout_paid"
+  },
+  {
+    "operation": "markBonusPaid",
+    "name": "A fresh key refuses an already paid part",
+    "as": "admin",
+    "body": {
+      "partIds": ["{{bonus_payout_part_id}}"]
+    },
+    "headers": {
+      "Idempotency-Key": "{{bonus_run}}_payout_stale"
+    },
+    "status": 409,
+    "code": "INVALID_TRANSITION"
+  },
+  {
+    "operation": "undoBonusPaid",
+    "name": "Undo requires a reason",
+    "as": "finance",
+    "body": {
+      "partIds": ["{{bonus_payout_part_id}}"],
+      "reason": "   "
+    },
+    "headers": {
+      "Idempotency-Key": "{{bonus_run}}_payout_reason"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "undoBonusPaid",
+    "name": "Admin undoes the mark with a reason",
+    "as": "admin",
+    "body": {
+      "partIds": ["{{bonus_payout_part_id}}"],
+      "reason": "Payment entry corrected"
+    },
+    "headers": {
+      "Idempotency-Key": "{{bonus_run}}_payout_undo"
+    },
+    "status": 200,
+    "snapshot": "bonus_payout_undone",
+    "script": "bonus-payout-undone"
+  },
+  {
+    "operation": "undoBonusPaid",
+    "name": "Undo replay returns the same rows",
+    "as": "admin",
+    "body": {
+      "partIds": ["{{bonus_payout_part_id}}"],
+      "reason": "Payment entry corrected"
+    },
+    "headers": {
+      "Idempotency-Key": "{{bonus_run}}_payout_undo"
+    },
+    "status": 200,
+    "sameAs": "bonus_payout_undone"
+  },
+  {
+    "operation": "markBonusPaid",
+    "name": "Original payment replay survives undo",
+    "as": "finance",
+    "body": {
+      "partIds": ["{{bonus_payout_part_id}}"]
+    },
+    "headers": {
+      "Idempotency-Key": "{{bonus_run}}_payout_paid"
+    },
+    "status": 200,
+    "sameAs": "bonus_payout_paid"
+  },
+  {
+    "operation": "undoBonusPaid",
+    "name": "Changed reason cannot reuse the undo key",
+    "as": "admin",
+    "body": {
+      "partIds": ["{{bonus_payout_part_id}}"],
+      "reason": "Another reason"
+    },
+    "headers": {
+      "Idempotency-Key": "{{bonus_run}}_payout_undo"
+    },
+    "status": 409,
+    "code": "IDEMPOTENCY_KEY_REUSED"
   }
 ]
