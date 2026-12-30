@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api-client';
 import { BONUS_PART_STATES } from '@/lib/bonus-options';
 import { bonusPartFilters } from '@/lib/bonus-part-filters';
-import { formatBonusDollars } from '@/lib/bonus-amount';
+import { formatBonusMoney } from '@/lib/bonus-amount';
 import {
   bonusPartsQuery,
   bonusPartOptionsQuery,
@@ -70,7 +70,7 @@ export function BonusPartsView({ ownOnly }: { ownOnly: boolean }) {
                 {t(`states.${state}`)}
               </dt>
               <dd className="mt-2 text-2xl font-semibold tabular-nums">
-                {formatBonusDollars(totals[state].amountMinor)}{' '}
+                {formatBonusMoney(totals[state].amountMinor)}{' '}
                 <span className="text-sm">{t('currency')}</span>
               </dd>
               <dd className="text-muted-foreground mt-1 text-xs">

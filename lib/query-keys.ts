@@ -154,6 +154,18 @@ export const queryKeys = {
       positionId,
       sourceApplicationId?.toLowerCase() ?? null,
     ] as const,
+  candidateBonus: (
+    candidateId: string,
+    applicationId: string,
+    version: number,
+  ) =>
+    [
+      'candidate',
+      candidateId.toLowerCase(),
+      'bonus',
+      applicationId.toLowerCase(),
+      version,
+    ] as const,
   candidate: (id: string) => ['candidate', id.toLowerCase()] as const,
   candidatePolygraph: (candidateId: string, applicationId: string) =>
     [

@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { BonusPartList } from '@/lib/schemas/bonus-parts';
-import { formatBonusDollars } from '@/lib/bonus-amount';
+import { formatBonusMoney } from '@/lib/bonus-amount';
 const dateFormat = new Intl.DateTimeFormat('uk-UA', {
   timeZone: 'Europe/Kyiv',
 });
@@ -44,7 +44,7 @@ export function BonusPartsRows({
       )}
     </span>,
     `${t(`kinds.${item.kind}`)} · ${item.share}%`,
-    formatBonusDollars(item.amountMinor),
+    formatBonusMoney(item.amountMinor),
     t(`states.${item.state}`),
     dateFormat.format(
       new Date(`${item.earnedOn ?? item.expectedOn}T12:00:00Z`),

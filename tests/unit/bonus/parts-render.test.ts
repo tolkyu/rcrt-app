@@ -46,6 +46,7 @@ function render(
   ownOnly: boolean,
   items?: BonusPartList['items'],
   error?: Error,
+  sumTotals = totals,
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -54,7 +55,10 @@ function render(
     client.setQueryData(
       bonusPartsQuery(bonusPartFilters(new URLSearchParams(), ownOnly))
         .queryKey,
-      { pages: [{ items, totals, nextCursor: null }], pageParams: [null] },
+      {
+        pages: [{ items, totals: sumTotals, nextCursor: null }],
+        pageParams: [null],
+      },
     );
   client.setQueryData(bonusPartOptionsQuery().queryKey, {
     positions: [],
@@ -101,6 +105,15 @@ describe('bonus list render and nested messages [BONUS-14, D21]', () => {
       expect(html).toContain(label);
     expect(html).toContain('<table');
     expect(html).toContain('<dl');
+  });
+  it('preserves cents in both list rows and filtered totals', () => {
+    const html = render(false, [{ ...row, amountMinor: '30' }], undefined, {
+      ...totals,
+      PLANNED: { count: 1, amountMinor: '30' },
+      EARNED: { count: 1, amountMinor: '70' },
+    });
+    expect(html.match(/0,30/g)).toHaveLength(3);
+    expect(html).toContain('0,70');
   });
   it('renders permitted application link and hides recipient controls for own-only viewers', () => {
     const html = render(true, [
