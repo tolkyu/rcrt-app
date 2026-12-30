@@ -80,6 +80,7 @@ test('keyboard opening moves focus into navigation, Escape restores its trigger,
     messages.nav.vacancies,
     messages.nav.candidates,
     messages.nav.calendar,
+    messages.nav.statistics,
     messages.nav.profile,
     messages.nav.settings,
   ]);

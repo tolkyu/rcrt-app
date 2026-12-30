@@ -112,7 +112,8 @@
     "calendar": "Календар",
     "invitations": "Запрошення",
     "profile": "Профіль",
-    "settings": "Налаштування"
+    "settings": "Налаштування",
+    "statistics": "Статистика"
   },
   "theme": {
     "label": "Тема оформлення",
@@ -4347,5 +4348,46 @@
       "YEAR": "рік"
     },
     "probationDays": "{days, plural, one {# день} few {# дні} many {# днів} other {# дня}}"
+  },
+  "bonusParts": {
+    "currency": "USD",
+    "title": "Статистика",
+    "tab": "Бонуси",
+    "loading": "Завантаження бонусів…",
+    "empty": "Бонусів поки немає",
+    "error": "Не вдалося завантажити бонуси",
+    "retry": "Повторити",
+    "more": "Показати ще",
+    "filters": "Фільтри бонусів",
+    "all": "Усі",
+    "unpaid": "Очікується та зароблено",
+    "state": "Стан",
+    "verticalId": "Вертикаль",
+    "positionId": "Посада",
+    "recipientId": "Рекрутер",
+    "payoutMonth": "Місяць виплати",
+    "sort": "Сортування",
+    "dateSort": "Найближча дата",
+    "recipientSort": "За рекрутером",
+    "candidate": "Кандидат",
+    "vacancy": "Вакансія / посада",
+    "part": "Частина",
+    "amount": "Сума, USD",
+    "date": "Дата очікування / зароблення",
+    "recipient": "Отримувач",
+    "inactive": "Деактивовано",
+    "deleted": "Видалений кандидат",
+    "noMonth": "—",
+    "count": "{count, plural, one {# частина} few {# частини} many {# частин} other {# частини}}",
+    "states": {
+      "PLANNED": "Очікується",
+      "EARNED": "Зароблено",
+      "PAID": "Виплачено",
+      "CANCELLED": "Скасовано"
+    },
+    "kinds": {
+      "DAY_30": "30-й день",
+      "PASS": "Завершення випробування"
+    }
   }
 }

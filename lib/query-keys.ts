@@ -29,6 +29,9 @@ export const queryKeys = {
     audience
       ? (['rejection-reasons', audience] as const)
       : (['rejection-reasons'] as const),
+  bonusParts: (filters: Readonly<Record<string, string | undefined>>) =>
+    ['bonus', 'parts', filters] as const,
+  bonusPartOptions: () => ['bonus', 'part-options'] as const,
   bonusAll: () => ['bonus'] as const,
   bonusPositions: () => ['bonus', 'positions'] as const,
   bonusLaunch: () => ['bonus', 'launch'] as const,

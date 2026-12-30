@@ -15,6 +15,7 @@ import * as schema from '../../server/db/schema';
 import { fixedClock } from '../../server/domain/clock';
 import {
   getApplicationBonus,
+  listBonusPartOptions,
   listBonusPartsFor,
 } from '../../server/services/bonus-parts';
 import {
@@ -345,6 +346,119 @@ describe('the scoped parts list [BONUS-14, BONUS-20, D28]', () => {
           .toString(),
       });
     }
+  });
+
+  it.each(['admin', 'head', 'finance', 'recA'] as const)(
+    'pages by recipient for %s without loss or duplicates',
+    async (name) => {
+      const ctx = context(name);
+      const all = await listBonusPartsFor(ctx, { sort: 'recipient' });
+      const seen: string[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await listBonusPartsFor(ctx, {
+          sort: 'recipient',
+          limit: 1,
+          ...(cursor && { cursor }),
+        });
+        expect(page.totals).toEqual(all.totals);
+        seen.push(...page.items.map((item) => item.id));
+        cursor = page.nextCursor ?? undefined;
+      } while (cursor && seen.length <= all.items.length);
+      expect(cursor).toBeUndefined();
+      expect(seen).toEqual(all.items.map((item) => item.id));
+      expect(new Set(seen).size).toBe(seen.length);
+      const names = all.items.map((item) => item.recruiter.fullName);
+      expect(names).toEqual([...names].sort());
+    },
+  );
+
+  it('pages equal recipient names by holder, date and part ID', async () => {
+    const users = await database.admin<
+      { id: string; full_name: string }[]
+    >`select id, full_name from app.app_user where id in (${world.users.recA}, ${world.users.recB})`;
+    try {
+      await database.admin`update app.app_user set full_name = 'Recipient tie' where id in (${world.users.recA}, ${world.users.recB})`;
+      const all = await listBonusPartsFor(context('admin'), {
+        sort: 'recipient',
+      });
+      const tied = all.items.filter(
+        (item) =>
+          item.recruiter.id === world.users.recA ||
+          item.recruiter.id === world.users.recB,
+      );
+      const expected = [...tied].sort(
+        (a, b) =>
+          a.recruiter.id.localeCompare(b.recruiter.id) ||
+          (a.earnedOn ?? a.expectedOn).localeCompare(
+            b.earnedOn ?? b.expectedOn,
+          ) ||
+          a.id.localeCompare(b.id),
+      );
+      expect(tied.map((item) => item.id)).toEqual(
+        expected.map((item) => item.id),
+      );
+      const seen: string[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await listBonusPartsFor(context('admin'), {
+          sort: 'recipient',
+          limit: 1,
+          ...(cursor && { cursor }),
+        });
+        seen.push(...page.items.map((item) => item.id));
+        cursor = page.nextCursor ?? undefined;
+      } while (cursor && seen.length <= all.items.length);
+      expect(seen).toEqual(all.items.map((item) => item.id));
+      expect(cursor).toBeUndefined();
+    } finally {
+      for (const user of users)
+        await database.admin`update app.app_user set full_name = ${user.full_name} where id = ${user.id}`;
+    }
+  });
+
+  it.each(actors)(
+    'restricts filter options to the parts readable by %s',
+    async (_name, actor) => {
+      const ctx = actor();
+      const rows = await everything(ctx);
+      const options = await listBonusPartOptions(ctx);
+      expect(options.recruiters.map((item) => item.id).sort()).toEqual(
+        [...new Set(rows.map((item) => item.recruiter.id))].sort(),
+      );
+      expect(options.verticals.map((item) => item.id).sort()).toEqual(
+        [...new Set(rows.map((item) => item.verticalId))].sort(),
+      );
+      expect(options.positions.map((item) => item.name).sort()).toEqual(
+        [
+          ...new Set(
+            rows.flatMap((item) =>
+              item.positionName ? [item.positionName] : [],
+            ),
+          ),
+        ].sort(),
+      );
+    },
+  );
+
+  it.each(['tlA', 'hr', 'nobody'] as const)(
+    'denies filter options to %s',
+    async (name) => {
+      await expect(listBonusPartOptions(context(name))).rejects.toMatchObject({
+        status: 404,
+        code: 'NOT_FOUND',
+      });
+    },
+  );
+  it('denies Head HR and a Finance session without MFA filter options', async () => {
+    await expect(
+      listBonusPartOptions(
+        context('nobody', { roles: [role('HEAD_HR', 'v1')] }),
+      ),
+    ).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
+    await expect(
+      listBonusPartOptions(context('finance', { aal: 'aal1' })),
+    ).rejects.toMatchObject({ status: 401, code: 'MFA_REQUIRED' });
   });
 
   it('pages in a fixed order, ties by id', async () => {

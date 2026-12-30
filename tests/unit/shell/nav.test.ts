@@ -152,6 +152,7 @@ describe('visibleNavItems: sections follow permission codes, never role names [U
       'vacancies',
       'candidates',
       'calendar',
+      'statistics',
       'profile',
       'settings',
     ]);
@@ -162,6 +163,7 @@ describe('visibleNavItems: sections follow permission codes, never role names [U
         'vacancies',
         'candidates',
         'calendar',
+        ...(role === 'RECRUITER' ? ['statistics'] : []),
         'profile',
       ]);
     expect(ids(roleContext('HEAD_HR', 'aal1'))).toEqual([
@@ -177,6 +179,7 @@ describe('visibleNavItems: sections follow permission codes, never role names [U
       'vacancies',
       'candidates',
       'calendar',
+      'statistics',
       'invitations',
       'profile',
       'settings',
@@ -310,6 +313,7 @@ describe('mobileNav: up to 4 bar slots + «Ще» (screens.md §1, A-46)', () =>
       vacanciesItem,
       candidatesItem,
       calendarItem,
+      statisticsItem,
       profileItem,
       settingsItem,
     ] = visibleNavItems(permissionsOf(roleContext('ADMIN', 'aal2')));
@@ -318,7 +322,7 @@ describe('mobileNav: up to 4 bar slots + «Ще» (screens.md §1, A-46)', () =>
       mobileNav(visibleNavItems(permissionsOf(roleContext('ADMIN', 'aal2')))),
     ).toEqual({
       bar: [main, vacanciesItem, candidatesItem, calendarItem],
-      more: [profileItem, settingsItem],
+      more: [statisticsItem, profileItem, settingsItem],
     });
   });
 
@@ -349,7 +353,7 @@ describe('mobileNav: up to 4 bar slots + «Ще» (screens.md §1, A-46)', () =>
     ['HEAD_RECRUITER', 'aal1', '/vacancies'],
     ['RECRUITER', 'aal1', '/vacancies'],
     ['TEAM_LEAD', 'aal1', '/vacancies'],
-    ['FINANCE', 'aal2', '/profile'],
+    ['FINANCE', 'aal2', '/statistics/bonuses'],
   ])('lands %s (%s) on %s [UI-01, D88, D252]', (role, aal, path) => {
     expect(landingOf(roleContext(role, aal))).toBe(path);
   });
