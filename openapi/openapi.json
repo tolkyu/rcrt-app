@@ -41,6 +41,11 @@
               "properties": {
                 "id": { "type": "string", "format": "uuid" },
                 "kind": { "type": "string", "enum": ["DAY_30", "PASS"] },
+                "share": {
+                  "type": "number",
+                  "enum": [30],
+                  "description": "Percent of the amount that this part pays."
+                },
                 "state": {
                   "type": "string",
                   "enum": ["PLANNED", "EARNED", "PAID", "CANCELLED"]
@@ -67,6 +72,7 @@
               "required": [
                 "id",
                 "kind",
+                "share",
                 "state",
                 "amountMinor",
                 "expectedOn",
@@ -2537,6 +2543,47 @@
         "required": ["confirm"],
         "additionalProperties": false
       },
+      "BonusPartOptions": {
+        "type": "object",
+        "properties": {
+          "positions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "name": { "type": "string" }
+              },
+              "required": ["id", "name"]
+            }
+          },
+          "recruiters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "fullName": { "type": "string" },
+                "isActive": { "type": "boolean" }
+              },
+              "required": ["id", "fullName", "isActive"]
+            }
+          },
+          "verticals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "name": { "type": "string" }
+              },
+              "required": ["id", "name"]
+            }
+          }
+        },
+        "required": ["positions", "recruiters", "verticals"],
+        "description": "Filter values that occur in the readable parts."
+      },
       "BonusPartList": {
         "type": "object",
         "properties": {
@@ -2547,6 +2594,11 @@
               "properties": {
                 "id": { "type": "string", "format": "uuid" },
                 "kind": { "type": "string", "enum": ["DAY_30", "PASS"] },
+                "share": {
+                  "type": "number",
+                  "enum": [30],
+                  "description": "Percent of the amount that this part pays."
+                },
                 "state": {
                   "type": "string",
                   "enum": ["PLANNED", "EARNED", "PAID", "CANCELLED"]
@@ -2600,6 +2652,7 @@
               "required": [
                 "id",
                 "kind",
+                "share",
                 "state",
                 "amountMinor",
                 "expectedOn",
@@ -2654,7 +2707,7 @@
           "nextCursor": { "type": ["string", "null"] }
         },
         "required": ["items", "totals", "nextCursor"],
-        "description": "Nearest date first: `earnedOn`, else `expectedOn`."
+        "description": "The date of a row is `earnedOn`, else `expectedOn`."
       },
       "BonusPositionList": {
         "type": "object",
@@ -22058,6 +22111,47 @@
         }
       }
     },
+    "/bonus/parts/options": {
+      "get": {
+        "operationId": "listBonusPartOptions",
+        "summary": "Positions, recipients and verticals that occur in the bonus parts the caller may read (BONUS-14, STAT-06). 404 without the grant",
+        "tags": ["Bonuses"],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BonusPartOptions" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bonus/parts": {
       "get": {
         "operationId": "listBonusParts",
@@ -22118,12 +22212,23 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 64,
-              "pattern": "^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z)_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$",
-              "description": "Opaque `nextCursor` from the previous page."
+              "enum": ["date", "recipient"],
+              "default": "date",
+              "description": "`date`: nearest date first. `recipient`: by the name of the recipient, then date."
             },
             "required": false,
-            "description": "Opaque `nextCursor` from the previous page.",
+            "description": "`date`: nearest date first. `recipient`: by the name of the recipient, then date.",
+            "name": "sort",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 90,
+              "description": "Opaque `nextCursor` of the previous page with the same `sort`."
+            },
+            "required": false,
+            "description": "Opaque `nextCursor` of the previous page with the same `sort`.",
             "name": "cursor",
             "in": "query"
           }

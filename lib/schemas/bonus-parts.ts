@@ -7,6 +7,7 @@ import {
   BONUS_PART_STATES,
   BONUS_SCHEMES,
 } from '../bonus-options';
+import { decodeTimeUuidCursor } from './cursor';
 import { uuid } from './uuid';
 
 const day = z.iso.date();
@@ -58,10 +59,25 @@ export const bonusPartListQuerySchema = z.object({
     description:
       '`date`: nearest date first. `recipient`: by the name of the recipient, then date.',
   }),
-  cursor: z.string().max(90).optional().meta({
-    description:
-      'Opaque `nextCursor` of the previous page with the same `sort`.',
-  }),
+  cursor: z
+    .string()
+    .max(90)
+    .refine(
+      (value) => {
+        if (decodeTimeUuidCursor(value) !== null) return true;
+        const match = RECIPIENT_CURSOR.exec(value);
+        return (
+          match !== null &&
+          decodeTimeUuidCursor(`${match[1]}T00:00:00.000Z_${match[3]}`) !== null
+        );
+      },
+      { message: 'invalid_cursor' },
+    )
+    .optional()
+    .meta({
+      description:
+        'Opaque `nextCursor` of the previous page with the same `sort`.',
+    }),
 });
 export type BonusPartListQuery = z.input<typeof bonusPartListQuerySchema>;
 
