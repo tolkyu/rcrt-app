@@ -31,6 +31,7 @@ export const queryKeys = {
       : (['rejection-reasons'] as const),
   bonusAll: () => ['bonus'] as const,
   bonusPositions: () => ['bonus', 'positions'] as const,
+  bonusLaunch: () => ['bonus', 'launch'] as const,
   bonusRequestsAll: () => ['bonus', 'requests'] as const,
   bonusRequests: (mode: 'decide' | 'request') =>
     ['bonus', 'requests', mode] as const,

@@ -4,12 +4,13 @@ import {
   application,
   bonusPart,
   candidate,
+  entityEvent,
   offer,
   probation,
   userRole,
 } from '../db/schema';
 import type { StoredPart } from '../domain/bonus/part-events';
-import type { PartKind, PartRow } from '../domain/bonus/types';
+import type { PartKind, PartRow, Reassignment } from '../domain/bonus/types';
 
 export async function findBonusFacts(db: DbExecutor, applicationId: string) {
   const [row] = await db
@@ -34,6 +35,32 @@ export async function findBonusFacts(db: DbExecutor, applicationId: string) {
             ),
           ),
       )}`,
+      reassignments: sql<Reassignment[]>`(
+        select coalesce(json_agg(json_build_object(
+          'on', (e.occurred_at at time zone 'Europe/Kyiv')::date,
+          'from', e.payload->>'from',
+          'fromIsAdmin', exists (
+            select 1 from ${userRole} r
+            where r.user_id = (e.payload->>'from')::uuid and r.role = 'ADMIN')
+        ) order by e.occurred_at, e.id), '[]'::json)
+        from ${entityEvent} e
+        where e.application_id = ${application.id}
+          and e.type = 'application.owner_reassigned')`,
+      hasParts: sql<boolean>`${exists(
+        db
+          .select({ one: sql`1` })
+          .from(bonusPart)
+          .where(eq(bonusPart.applicationId, application.id)),
+      )}`,
+      priorProbationEndedOn: sql<string | null>`(
+        select max(prior.actual_end_date)::text
+        from ${application} earlier
+        join ${probation} prior on prior.application_id = earlier.id
+        where earlier.candidate_id = ${application.candidateId}
+          and earlier.created_at < ${application.createdAt}
+          and prior.status in ('PASSED', 'FAILED')
+          and prior.actual_end_date
+            <= (${application.createdAt} at time zone 'Europe/Kyiv')::date)`,
       formerEmployee: candidate.formerEmployee,
       formerEmployeeLeftOn: candidate.formerEmployeeLeftOn,
       offerStartOn: offer.confirmedStartDate,

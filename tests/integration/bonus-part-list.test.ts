@@ -2,7 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { BonusPartListQuery } from '../../lib/schemas/bonus-parts';
+import {
+  bonusPartListQuerySchema,
+  type BonusPartListQuery,
+} from '../../lib/schemas/bonus-parts';
+import { decodeTimeUuidCursor } from '../../lib/schemas/cursor';
 import { can } from '../../server/authz/can';
 import { buildAuthContext } from '../../server/authz/context';
 import type { UserId, VerticalId } from '../../server/authz/types';
@@ -359,18 +363,103 @@ describe('the scoped parts list [BONUS-14, BONUS-20, D28]', () => {
     expect(whole.nextCursor).toBeNull();
   });
 
-  it('gives Finance names and texts but no id of a card or vacancy', async () => {
-    const items = await everything(context('finance'));
-    expect(items.every((item) => item.link === undefined)).toBe(true);
-    const sent = JSON.stringify(items);
-    for (const application of Object.values(applications)) {
-      expect(sent).not.toContain(application.applicationId);
-      expect(sent).not.toContain(application.candidateId);
-      expect(sent).not.toContain(application.vacancyId);
-    }
-    expect(items[0]!.candidate.fullName).toMatch(/^Кандидат /);
-    expect(items[0]!.vacancyTitle).toContain(world.tag);
-    expect(items[0]!.positionName).toContain(world.tag);
+  it('keeps filtered totals across states and cursor pages', async () => {
+    const filters = {
+      recipientId: world.users.recA,
+      positionId: world.positions.p1,
+      verticalId: world.verticals.v1,
+    };
+    const first = await listBonusPartsFor(context('admin'), {
+      ...filters,
+      limit: 1,
+    });
+    expect(first.nextCursor).not.toBeNull();
+    const next = await listBonusPartsFor(context('admin'), {
+      ...filters,
+      cursor: first.nextCursor!,
+      limit: 1,
+    });
+    const paid = await listBonusPartsFor(context('admin'), {
+      ...filters,
+      state: 'PAID',
+    });
+    expect(next.totals).toEqual(first.totals);
+    expect(paid.totals).toEqual(first.totals);
+    expect(first.totals.PLANNED).toEqual({ count: 1, amountMinor: '70000' });
+    expect(first.totals.EARNED).toEqual({ count: 1, amountMinor: '30000' });
+    expect(first.totals.PAID).toEqual({ count: 1, amountMinor: '30000' });
+    expect(first.totals.CANCELLED).toEqual({ count: 0, amountMinor: '0' });
+    expect(first.items[0]!.id).toBe(parts.aEarned!.id);
+    expect(next.items[0]!.id).toBe(parts.aPlanned!.id);
+    expect(next.nextCursor).toBeNull();
+  });
+
+  it.each<[string, () => RequestContext]>([
+    ['Finance', () => context('finance')],
+    [
+      'Finance with a Recruiter role',
+      () =>
+        context('recA', {
+          roles: [role('FINANCE', null), role('RECRUITER', 'v1')],
+        }),
+    ],
+    [
+      'Finance with a Head Recruiter role',
+      () =>
+        context('head', {
+          roles: [role('FINANCE', null), role('HEAD_RECRUITER', 'v1')],
+        }),
+    ],
+  ])(
+    'gives %s names and texts but no id of a card or vacancy',
+    async (_name, actor) => {
+      const items = await everything(actor());
+      expect(items.every((item) => item.link === undefined)).toBe(true);
+      const sent = JSON.stringify(items);
+      for (const application of Object.values(applications)) {
+        expect(sent).not.toContain(application.applicationId);
+        expect(sent).not.toContain(application.candidateId);
+        expect(sent).not.toContain(application.vacancyId);
+      }
+      expect(items[0]!.candidate.fullName).toMatch(/^Кандидат /);
+      expect(items[0]!.vacancyTitle).toContain(world.tag);
+      expect(items[0]!.positionName).toContain(world.tag);
+    },
+  );
+
+  it.each(['0000-01-01T00:00:00.000Z', '2026-02-30T00:00:00.000Z'])(
+    'rejects the invalid cursor date %s before querying PostgreSQL',
+    async (at) => {
+      const cursor = `${at}_${parts.aEarned!.id}`;
+      expect(decodeTimeUuidCursor(cursor)).toBeNull();
+      expect(bonusPartListQuerySchema.safeParse({ cursor }).success).toBe(
+        false,
+      );
+      await expect(
+        listBonusPartsFor(context('admin'), { cursor }),
+      ).rejects.toMatchObject({
+        name: 'ZodError',
+        issues: expect.arrayContaining([
+          expect.objectContaining({
+            path: ['cursor'],
+            message: 'invalid_cursor',
+          }),
+        ]),
+      });
+    },
+  );
+
+  it('rejects a payout month in year zero and accepts the surrounding supported years', async () => {
+    expect(
+      bonusPartListQuerySchema.safeParse({ payoutMonth: '0000-01' }).success,
+    ).toBe(false);
+    for (const payoutMonth of ['0001-01', '9999-12'])
+      expect(bonusPartListQuerySchema.safeParse({ payoutMonth }).success).toBe(
+        true,
+      );
+    await expect(
+      listBonusPartsFor(context('admin'), { payoutMonth: '0000-01' }),
+    ).rejects.toMatchObject({ name: 'ZodError' });
   });
 
   it('links only what the viewer can open', async () => {
@@ -390,6 +479,74 @@ describe('the scoped parts list [BONUS-14, BONUS-20, D28]', () => {
     expect(
       moved.find((item) => keyOf(item.id) === 'aEarned')!.link,
     ).toBeUndefined();
+  });
+
+  it.each(['deleted', 'merged'] as const)(
+    'preserves the financial rows of a %s candidate without a name or link',
+    async (state) => {
+      const candidateId = applications.a!.candidateId;
+      await database.admin.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        if (state === 'deleted')
+          await tx`update app.candidate set deleted_at = now(), deleted_by = ${world.users.admin},
+            delete_reason = 'fixture' where id = ${candidateId}`;
+        else
+          await tx`update app.candidate set merged_into_id = ${applications.b!.candidateId}
+            where id = ${candidateId}`;
+      });
+      try {
+        const answer = await listBonusPartsFor(context('admin'), {});
+        const rows = answer.items.filter(
+          (item) =>
+            item.id === parts.aEarned!.id || item.id === parts.aPlanned!.id,
+        );
+        expect(rows).toHaveLength(2);
+        expect(
+          rows.every(
+            (item) =>
+              item.candidate.fullName === null && item.link === undefined,
+          ),
+        ).toBe(true);
+        expect(answer.totals.EARNED).toEqual({
+          count: 2,
+          amountMinor: '60000',
+        });
+        await expect(
+          getApplicationBonus(context('admin'), applications.a!.applicationId),
+        ).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
+      } finally {
+        await database.admin.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`update app.candidate set deleted_at = null, deleted_by = null,
+            delete_reason = null, merged_into_id = null where id = ${candidateId}`;
+        });
+      }
+    },
+  );
+
+  it('keeps frozen recipient parts after an application moves to another vacancy', async () => {
+    const targetId = await world.addVacancy({ title: `${world.tag} moved` }, [
+      world.users.recA,
+    ]);
+    const at = applications.a!;
+    const move = async (vacancyId: string) =>
+      database.admin.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update app.application set vacancy_id = ${vacancyId} where id = ${at.applicationId}`;
+      });
+    await move(targetId);
+    try {
+      const answer = await listBonusPartsFor(context('recA'), {});
+      const earned = answer.items.find(
+        (item) => item.id === parts.aEarned!.id,
+      )!;
+      expect(earned.vacancyTitle).toBe(`${world.tag} moved`);
+      expect(earned.recruiter.id).toBe(world.users.recA);
+      expect(earned.link?.vacancyId).toBe(targetId);
+      expect(answer.totals.PAID).toEqual({ count: 1, amountMinor: '30000' });
+    } finally {
+      await move(at.vacancyId);
+    }
   });
 
   it('marks a deactivated recruiter and hides a purged candidate', async () => {
@@ -436,6 +593,20 @@ describe('the bonus of one application [BONUS-02, BONUS-14, D28]', () => {
     expect(answer.parts.map((part) => keyOf(part.id))).toEqual(['bPaid']);
   });
 
+  it('preserves owner terms through an own bonus grant when a head grant belongs to another vertical', async () => {
+    const answer = await read(
+      context('recA', {
+        roles: [role('HEAD_RECRUITER', 'v2'), role('RECRUITER', 'v1')],
+      }),
+      'a',
+    );
+    expect(answer.terms).toEqual(terms);
+    expect(answer.parts.map((part) => keyOf(part.id))).toEqual([
+      'aEarned',
+      'aPlanned',
+    ]);
+  });
+
   it('gives the owner an empty answer without a bonus', async () => {
     expect(await read(context('recA'), 'bare')).toEqual({
       terms: null,
@@ -443,10 +614,49 @@ describe('the bonus of one application [BONUS-02, BONUS-14, D28]', () => {
     });
   });
 
+  it('keeps an earlier recipient part but hides terms after losing the own bonus grant in that vertical', async () => {
+    const actor = context('recA', {
+      roles: [role('HR', 'v1'), role('RECRUITER', 'v2')],
+    });
+    const answer = await read(actor, 'a');
+    expect(answer.terms).toBeNull();
+    expect(answer.parts.map((part) => keyOf(part.id))).toEqual(['aEarned']);
+    await expect(read(actor, 'bare')).rejects.toMatchObject({
+      status: 404,
+      code: 'NOT_FOUND',
+    });
+  });
+
+  it('does not use a Head Recruiter grant from another vertical to expose owner terms', async () => {
+    const actor = context('recA', {
+      roles: [role('HR', 'v1'), role('HEAD_RECRUITER', 'v2')],
+    });
+    await expect(read(actor, 'a')).rejects.toMatchObject({
+      status: 404,
+      code: 'NOT_FOUND',
+    });
+  });
+
   it.each<[string, () => RequestContext, string]>([
     ['a Recruiter who cannot open it', () => context('recD'), 'a'],
     ['a sourcer without a part', () => context('recD'), 'sourced'],
     ['Finance', () => context('finance'), 'a'],
+    [
+      'Finance and Recruiter',
+      () =>
+        context('recA', {
+          roles: [role('FINANCE', null), role('RECRUITER', 'v1')],
+        }),
+      'a',
+    ],
+    [
+      'Finance and Head Recruiter',
+      () =>
+        context('head', {
+          roles: [role('FINANCE', null), role('HEAD_RECRUITER', 'v1')],
+        }),
+      'a',
+    ],
     ['a Team Lead', () => context('tlA'), 'a'],
     ['HR', () => context('hr'), 'a'],
     ['a Head Recruiter of another vertical', () => context('head'), 'c'],

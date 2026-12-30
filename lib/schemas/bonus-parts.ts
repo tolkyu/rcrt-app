@@ -12,7 +12,7 @@ import { uuid } from './uuid';
 const day = z.iso.date();
 const month = z
   .string()
-  .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+  .regex(/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/)
   .meta({ description: 'Calendar month `YYYY-MM`.' });
 
 const ID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';

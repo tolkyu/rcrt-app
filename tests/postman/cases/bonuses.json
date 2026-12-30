@@ -1,5 +1,72 @@
 [
   {
+    "operation": "getBonusLaunch",
+    "name": "Admin previews the one-time launch",
+    "as": "admin",
+    "status": 200
+  },
+  {
+    "operation": "getBonusLaunch",
+    "name": "Admin without TOTP cannot preview",
+    "as": "admin_aal1",
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "getBonusLaunch",
+    "name": "Head Recruiter cannot preview launch",
+    "as": "head_recruiter_gambling",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "getBonusLaunch",
+    "name": "Team Lead has no launch access",
+    "as": "tl_vasyl",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "applyBonusLaunch",
+    "name": "no token cannot launch",
+    "as": null,
+    "body": { "confirm": true },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "applyBonusLaunch",
+    "name": "Admin without TOTP cannot launch",
+    "as": "admin_aal1",
+    "body": { "confirm": true },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "applyBonusLaunch",
+    "name": "Head Recruiter cannot launch",
+    "as": "head_recruiter_gambling",
+    "body": { "confirm": true },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "applyBonusLaunch",
+    "name": "confirmation is required",
+    "as": "admin",
+    "body": { "confirm": false },
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "applyBonusLaunch",
+    "name": "seeded launch cannot run twice",
+    "as": "admin",
+    "body": { "confirm": true },
+    "status": 409,
+    "code": "BONUS_ALREADY_LAUNCHED"
+  },
+  {
     "operation": "listBonusPositions",
     "name": "no token",
     "as": null,

@@ -5,11 +5,12 @@ import { can, requirePermission } from '../authz/can';
 import { applicationReadWhere } from '../authz/candidate-scope';
 import type { RequestContext } from '../context/request-context';
 import { probationProgress } from '../domain/probation/period';
-import { probationActions } from '../domain/probation/plan';
+import { isOwnPass, probationActions } from '../domain/probation/plan';
 import { NotFoundError } from '../http/errors';
 import { uuidOf } from '../http/params';
 import { liveApplicationWhere } from '../repositories/polygraph';
 import { findProbationCase } from '../repositories/probation';
+import { actorOf } from './shared/actor';
 import { applicationRef } from './shared/application-ref';
 import { acceptedOfferOf } from './shared/probation-step';
 
@@ -40,8 +41,13 @@ export async function getApplicationProbation(
   const { probation: current, application: facts } = found;
   const acceptedOffer = acceptedOfferOf(found.offer);
   const ref = applicationRef(id, facts);
+  const ownPass = isOwnPass(actorOf(ctx.auth), facts.ownerId);
   const granted = new Set(
-    ACTION_PERMISSIONS.filter((code) => can(ctx.auth, code, ref)),
+    ACTION_PERMISSIONS.filter(
+      (code) =>
+        can(ctx.auth, code, ref) &&
+        !(ownPass && code.startsWith('probation.pass')),
+    ),
   );
   const actions = probationActions(
     current,

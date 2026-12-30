@@ -1,6 +1,7 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres, { type ParameterOrJSON } from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { BonusPartListQuery } from '../../lib/schemas/bonus-parts';
 import { buildAuthContext } from '../../server/authz/context';
 import type { BuiltinRole, UserId } from '../../server/authz/types';
 import type { RequestContext } from '../../server/context/request-context';
@@ -8,6 +9,7 @@ import * as schema from '../../server/db/schema';
 import {
   perfUserId,
   perfVerticalId,
+  perfId,
   seedPerf,
 } from '../../server/db/seed/perf';
 import { fixedClock } from '../../server/domain/clock';
@@ -53,6 +55,7 @@ afterAll(async () => {
 
 const SUBJECTS: readonly [string, BuiltinRole, string, string | null][] = [
   ['Admin', 'ADMIN', perfUserId(0, 'ADMIN'), null],
+  ['Finance', 'FINANCE', perfUserId(0, 'ADMIN'), null],
   [
     'Head Recruiter',
     'HEAD_RECRUITER',
@@ -83,16 +86,34 @@ describe(`bonus parts plans with ${PARTS} parts [BONUS-14, PERF-02]`, () => {
         db: orm,
         clock: fixedClock(new Date('2026-12-29T10:00:00Z')),
       } as unknown as RequestContext;
-      const { items } = await listBonusPartsFor(ctx, {});
-      expect(items.length).toBeGreaterThan(0);
-      expect(statements).toHaveLength(2);
-      for (const { query, params } of statements) {
-        const [row] = await client.unsafe(
-          `explain (analyze, format json) ${query}`,
-          params as ParameterOrJSON<never>[],
-        );
-        const [plan] = row!['QUERY PLAN'] as { 'Execution Time': number }[];
-        expect(plan!['Execution Time']).toBeLessThan(BUDGET_MS);
+      let cursor: string | undefined;
+      const queries: readonly [string, BonusPartListQuery][] = [
+        ['default', { limit: 1 }],
+        ['cursor', {}],
+        ['payout month', { payoutMonth: '2026-12' }],
+        ['position', { positionId: perfId('position:0:0') }],
+        ['recipient', { recipientId: perfUserId(0, 'RECRUITER', 0) }],
+      ];
+      for (const [label, filters] of queries) {
+        statements.length = 0;
+        const { items, nextCursor } = await listBonusPartsFor(ctx, {
+          ...filters,
+          ...(label === 'cursor' && cursor ? { cursor } : {}),
+        });
+        if (label === 'default') {
+          expect(items.length).toBeGreaterThan(0);
+          expect(nextCursor).not.toBeNull();
+          cursor = nextCursor ?? undefined;
+        }
+        expect(statements, label).toHaveLength(2);
+        for (const { query, params } of statements) {
+          const [row] = await client.unsafe(
+            `explain (analyze, format json) ${query}`,
+            params as ParameterOrJSON<never>[],
+          );
+          const [plan] = row!['QUERY PLAN'] as { 'Execution Time': number }[];
+          expect(plan!['Execution Time'], label).toBeLessThan(BUDGET_MS);
+        }
       }
     },
     60_000,

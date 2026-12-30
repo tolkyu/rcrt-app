@@ -21,6 +21,8 @@ export const GLOBAL_ROLE_CODES = [
 export type RoleCode = BuiltinRole | `custom:${string}`;
 export const isAdminAssignment = (assignment: { readonly role: string }) =>
   assignment.role === 'ADMIN';
+export const isFinanceAssignment = (assignment: { readonly role: string }) =>
+  assignment.role === 'FINANCE';
 export const isTeamLeadAssignment = (assignment: { readonly role: string }) =>
   assignment.role === 'TEAM_LEAD';
 

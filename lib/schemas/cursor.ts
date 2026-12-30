@@ -55,7 +55,9 @@ export function decodeTimeUuidCursor(value: string): TimeUuidCursor | null {
   const match = UUID_CURSOR.exec(value);
   if (!match) return null;
   const at = new Date(match[1]!);
-  return Number.isNaN(at.getTime()) || at.toISOString() !== match[1]
+  return Number.isNaN(at.getTime()) ||
+    at.getUTCFullYear() === 0 ||
+    at.toISOString() !== match[1]
     ? null
     : { at, id: match[2]! };
 }
