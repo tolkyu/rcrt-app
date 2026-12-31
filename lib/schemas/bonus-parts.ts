@@ -81,6 +81,12 @@ export const bonusPartListQuerySchema = z.object({
 });
 export type BonusPartListQuery = z.input<typeof bonusPartListQuerySchema>;
 
+export const bonusPartExportQuerySchema = bonusPartListQuerySchema.omit({
+  cursor: true,
+  limit: true,
+});
+export type BonusPartExportQuery = z.input<typeof bonusPartExportQuerySchema>;
+
 const total = z.object({
   count: z.number().int().min(0),
   amountMinor: z.string(),

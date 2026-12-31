@@ -146,6 +146,7 @@ function responseSchema(
   const content = operation.responses[String(status)]?.content;
   if (content?.['text/calendar']) return 'calendar';
   if (content?.['application/pdf']) return 'pdf';
+  if (content?.['text/csv']) return 'csv';
   const media =
     content?.['application/json'] ?? content?.['application/problem+json'];
   if (!media)
@@ -162,8 +163,8 @@ function assertions(c: ApiCase, schema: unknown): string[] {
   const lines = [
     `pm.test('status ${c.status}', () => pm.response.to.have.status(${c.status}));`,
     `pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));`,
-    schema === 'calendar' || schema === 'pdf'
-      ? `pm.test('${schema} file', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('${schema === 'pdf' ? 'application/pdf' : 'text/calendar'}'));`
+    schema === 'calendar' || schema === 'pdf' || schema === 'csv'
+      ? `pm.test('${schema} file', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('${schema === 'pdf' ? 'application/pdf' : schema === 'csv' ? 'text/csv' : 'text/calendar'}'));`
       : `pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema(${JSON.stringify(schema)}));`,
   ];
   if (c.code === undefined) return lines;

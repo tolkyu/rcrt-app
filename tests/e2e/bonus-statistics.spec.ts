@@ -1,8 +1,89 @@
 import { expect, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 import messages from '../../messages/uk.json' with { type: 'json' };
 import { checkAccessibility } from '../support/accessibility';
 import { sessionFile } from '../support/e2e-session';
 const t = messages.bonusParts;
+
+test('Finance downloads the filtered Excel CSV [BONUS-13, STAT-07]', async ({
+  browser,
+}, testInfo) => {
+  const context = await browser.newContext({
+    storageState: sessionFile('finance@demo'),
+    viewport: testInfo.project.use.viewport,
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto('/statistics/bonuses?state=EARNED&sort=recipient');
+    await expect(
+      page.getByRole('heading', { name: t.tab, exact: true }),
+    ).toBeVisible();
+    const request = page.waitForRequest((request) =>
+      request.url().includes('/bonus/parts/export?'),
+    );
+    const downloaded = page.waitForEvent('download');
+    await page.getByRole('button', { name: t.csv.export, exact: true }).click();
+    const download = await downloaded;
+    const query = new URL((await request).url()).searchParams;
+    expect(Object.fromEntries(query)).toEqual({
+      state: 'EARNED',
+      sort: 'recipient',
+    });
+    expect(download.suggestedFilename()).toMatch(
+      /^bonuses-\d{4}-\d{2}-\d{2}\.csv$/,
+    );
+    const target = testInfo.outputPath('bonuses.csv');
+    await download.saveAs(target);
+    const bytes = await readFile(target);
+    expect(bytes.subarray(0, 3).toString('hex')).toBe('efbbbf');
+    const csv = bytes.toString('utf8');
+    expect(csv).toContain('"Рекрутер";"Кандидат";"Номер кандидата"');
+    expect(csv).toContain('\r\n');
+    expect(csv).not.toContain('/candidates/');
+    await expect(
+      page.getByRole('button', { name: t.csv.export }),
+    ).toBeEnabled();
+    await checkAccessibility(page, testInfo);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+  } finally {
+    await context.close();
+  }
+});
+
+test('CSV errors explain the row limit and permit a filtered retry [BONUS-13]', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    storageState: sessionFile('recruiter1.gambling@demo'),
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto('/statistics/bonuses');
+    await page.route('**/api/v1/bonus/parts/export?**', (route) =>
+      route.fulfill({
+        status: 400,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({ code: 'TOO_MANY_ROWS' }),
+      }),
+    );
+    await page.getByRole('button', { name: t.csv.export, exact: true }).click();
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText(
+      t.csv.limit,
+    );
+    await page.locator('#parts-month').fill('2026-12');
+    await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
+    await page.unroute('**/api/v1/bonus/parts/export?**');
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: t.csv.export, exact: true }).click();
+    expect((await download).suggestedFilename()).toMatch(/\.csv$/);
+  } finally {
+    await context.close();
+  }
+});
 
 test('Finance statistics has filters, four totals and only permitted navigation [BONUS-14, D21]', async ({
   browser,

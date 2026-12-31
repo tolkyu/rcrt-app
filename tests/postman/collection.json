@@ -62727,9 +62727,13 @@
                   "const { items } = pm.response.json();",
                   "pm.test('the selected part becomes PAID', () => {",
                   "  pm.expect(items).to.have.lengthOf(1);",
-                  "  pm.expect(items[0].id).to.equal(pm.collectionVariables.get('bonus_payout_part_id'));",
+                  "  pm.expect(items[0].id).to.equal(",
+                  "    pm.collectionVariables.get('bonus_payout_part_id'),",
+                  "  );",
                   "  pm.expect(items[0].state).to.equal('PAID');",
-                  "  pm.expect(JSON.stringify(items)).not.to.match(/candidateId|applicationId|vacancyId|reason/);",
+                  "  pm.expect(JSON.stringify(items)).not.to.match(",
+                  "    /candidateId|applicationId|vacancyId|reason/,",
+                  "  );",
                   "});",
                   "pm.collectionVariables.set('bonus_payout_paid', JSON.stringify(pm.response.json()));"
                 ]
@@ -63010,9 +63014,13 @@
                   "const { items } = pm.response.json();",
                   "pm.test('the selected part becomes EARNED', () => {",
                   "  pm.expect(items).to.have.lengthOf(1);",
-                  "  pm.expect(items[0].id).to.equal(pm.collectionVariables.get('bonus_payout_part_id'));",
+                  "  pm.expect(items[0].id).to.equal(",
+                  "    pm.collectionVariables.get('bonus_payout_part_id'),",
+                  "  );",
                   "  pm.expect(items[0].state).to.equal('EARNED');",
-                  "  pm.expect(JSON.stringify(items)).not.to.match(/candidateId|applicationId|vacancyId|reason/);",
+                  "  pm.expect(JSON.stringify(items)).not.to.match(",
+                  "    /candidateId|applicationId|vacancyId|reason/,",
+                  "  );",
                   "});",
                   "pm.collectionVariables.set('bonus_payout_undone', JSON.stringify(pm.response.json()));"
                 ]
@@ -63218,6 +63226,223 @@
                   "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
                   "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
                   "pm.test(\"problem IDEMPOTENCY_KEY_REUSED\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:idempotency-key-reused\",\"status\":409,\"code\":\"IDEMPOTENCY_KEY_REUSED\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "exportBonusParts — Finance exports filtered CSV",
+          "request": {
+            "name": "exportBonusParts — Finance exports filtered CSV",
+            "description": {},
+            "url": {
+              "path": ["bonus", "parts", "export"],
+              "host": ["{{baseUrl}}"],
+              "query": [{ "key": "state", "value": "EARNED" }],
+              "variable": [
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "text/csv" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_finance}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('csv file', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('text/csv'));",
+                  "pm.test('CSV approved header and Excel encoding', () => {",
+                  "  const csv = pm.response.text();",
+                  "  pm.expect(csv.charCodeAt(0)).to.equal(0xfeff);",
+                  "  pm.expect(csv).to.include('\"Рекрутер\";\"Кандидат\";\"Номер кандидата\"');",
+                  "  pm.expect(csv).to.include('\\r\\n');",
+                  "  pm.expect(csv).not.to.include('/candidates/');",
+                  "  pm.expect(pm.response.headers.get('Content-Disposition')).to.match(",
+                  "    /^attachment; filename=\"bonuses-\\d{4}-\\d{2}-\\d{2}\\.csv\"$/,",
+                  "  );",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "exportBonusParts — Recruiter exports own CSV",
+          "request": {
+            "name": "exportBonusParts — Recruiter exports own CSV",
+            "description": {},
+            "url": {
+              "path": ["bonus", "parts", "export"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "text/csv" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_recruiter_gambling}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('csv file', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('text/csv'));",
+                  "pm.test('CSV approved header and Excel encoding', () => {",
+                  "  const csv = pm.response.text();",
+                  "  pm.expect(csv.charCodeAt(0)).to.equal(0xfeff);",
+                  "  pm.expect(csv).to.include('\"Рекрутер\";\"Кандидат\";\"Номер кандидата\"');",
+                  "  pm.expect(csv).to.include('\\r\\n');",
+                  "  pm.expect(csv).not.to.include('/candidates/');",
+                  "  pm.expect(pm.response.headers.get('Content-Disposition')).to.match(",
+                  "    /^attachment; filename=\"bonuses-\\d{4}-\\d{2}-\\d{2}\\.csv\"$/,",
+                  "  );",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "exportBonusParts — Head exports vertical CSV",
+          "request": {
+            "name": "exportBonusParts — Head exports vertical CSV",
+            "description": {},
+            "url": {
+              "path": ["bonus", "parts", "export"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "text/csv" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_head_recruiter_gambling}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('csv file', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('text/csv'));",
+                  "pm.test('CSV approved header and Excel encoding', () => {",
+                  "  const csv = pm.response.text();",
+                  "  pm.expect(csv.charCodeAt(0)).to.equal(0xfeff);",
+                  "  pm.expect(csv).to.include('\"Рекрутер\";\"Кандидат\";\"Номер кандидата\"');",
+                  "  pm.expect(csv).to.include('\\r\\n');",
+                  "  pm.expect(csv).not.to.include('/candidates/');",
+                  "  pm.expect(pm.response.headers.get('Content-Disposition')).to.match(",
+                  "    /^attachment; filename=\"bonuses-\\d{4}-\\d{2}-\\d{2}\\.csv\"$/,",
+                  "  );",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "exportBonusParts — Team Lead cannot export",
+          "request": {
+            "name": "exportBonusParts — Team Lead cannot export",
+            "description": {},
+            "url": {
+              "path": ["bonus", "parts", "export"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "text/csv" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_tl_vasyl}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem NOT_FOUND\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:not-found\",\"status\":404,\"code\":\"NOT_FOUND\"}));",
                   "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
                 ]
               }

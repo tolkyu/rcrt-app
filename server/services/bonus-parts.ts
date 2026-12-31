@@ -1,7 +1,11 @@
 import { sql } from 'drizzle-orm';
 import { BONUS_PART_STATES } from '../../lib/bonus-options';
+import { bonusCsv } from '../../lib/bonus-csv';
+import { writeAudit } from '../audit';
 import {
   bonusPartListQuerySchema,
+  bonusPartExportQuerySchema,
+  type BonusPartExportQuery,
   RECIPIENT_CURSOR,
   type ApplicationBonus,
   type BonusPartList,
@@ -32,6 +36,7 @@ import {
   findBonusApplication,
   listApplicationBonusParts,
   listBonusParts,
+  listBonusExportRows,
   listBonusPartValues,
   sumBonusParts,
   type BonusPartCursor,
@@ -41,6 +46,7 @@ import { money } from './shared/bonus-change';
 type PartRow = Awaited<ReturnType<typeof listApplicationBonusParts>>[number];
 
 const UNPAID: readonly PartState[] = ['PLANNED', 'EARNED'];
+const EXPORT_LIMIT = 10_000;
 
 const toPart = (row: PartRow) => ({
   id: row.id,
@@ -121,10 +127,7 @@ export async function listBonusPartOptions(
   };
 }
 
-export async function listBonusPartsFor(
-  ctx: RequestContext,
-  input: BonusPartListQuery,
-): Promise<BonusPartList> {
+function bonusPartReadQuery(ctx: RequestContext, input: BonusPartListQuery) {
   const { auth } = ctx;
   requirePermission(auth, 'bonus.read');
   const { state, cursor, limit, sort, ...filters } =
@@ -138,18 +141,60 @@ export async function listBonusPartsFor(
   const scope = scopeWhere(auth, 'bonus.read', bonusPartScope);
   const finance = auth.assignments.some(isFinanceAssignment);
   const linksAny = !finance && hasAnyGrant(auth, 'application.read');
+  return {
+    scope,
+    applicationReadable: linksAny ? applicationReadWhere(auth) : sql`false`,
+    vacancyReadable:
+      !finance && hasAnyGrant(auth, 'vacancy.read')
+        ? vacancyReadWhere(auth)
+        : sql`false`,
+    filters,
+    states: state ? [state] : filters.payoutMonth ? null : UNPAID,
+    sort,
+    cursor: cursor ? parseCursor(cursor, sort) : null,
+    limit,
+  };
+}
+
+export async function exportBonusParts(
+  ctx: RequestContext,
+  input: BonusPartExportQuery,
+): Promise<string> {
+  requirePermission(ctx.auth, 'bonus.read');
+  const query = bonusPartExportQuerySchema.parse(input);
+  const args = bonusPartReadQuery(ctx, query);
+  const rows = await listBonusExportRows(ctx.db, {
+    ...args,
+    limit: EXPORT_LIMIT + 1,
+  });
+  if (rows.length > EXPORT_LIMIT)
+    throw new ValidationError([], 'TOO_MANY_ROWS');
+  const csv = bonusCsv(rows);
+  const { payoutMonth, ...auditFilters } = args.filters;
+  await writeAudit(ctx.db, ctx, {
+    action: 'bonus.exported',
+    details: {
+      rowCount: rows.length,
+      ...auditFilters,
+      ...(payoutMonth
+        ? { payoutMonth: Number(payoutMonth.replace('-', '')) }
+        : {}),
+      states: [...(args.states ?? BONUS_PART_STATES)],
+      sort: args.sort,
+    },
+  });
+  return csv;
+}
+
+export async function listBonusPartsFor(
+  ctx: RequestContext,
+  input: BonusPartListQuery,
+): Promise<BonusPartList> {
+  const args = bonusPartReadQuery(ctx, input);
+  const { scope, filters, sort, limit } = args;
   const [rows, sums] = await Promise.all([
     listBonusParts(ctx.db, {
-      scope,
-      applicationReadable: linksAny ? applicationReadWhere(auth) : sql`false`,
-      vacancyReadable:
-        !finance && hasAnyGrant(auth, 'vacancy.read')
-          ? vacancyReadWhere(auth)
-          : sql`false`,
-      filters,
-      states: state ? [state] : filters.payoutMonth ? null : UNPAID,
-      sort,
-      cursor: cursor ? parseCursor(cursor, sort) : null,
+      ...args,
       limit: limit + 1,
     }),
     sumBonusParts(ctx.db, scope, filters),

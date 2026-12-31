@@ -102,6 +102,7 @@ export const AUDIT_ACTION_GROUPS = {
     'bonus.change_declined',
     'bonus.change_withdrawn',
     'bonus.launch_applied',
+    'bonus.exported',
   ],
   comments: ['comment.added', 'comment.edited', 'comment.deleted'],
   privateNotes: [

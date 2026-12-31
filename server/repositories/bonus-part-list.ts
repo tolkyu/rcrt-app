@@ -98,6 +98,7 @@ export async function listBonusParts(
         string | null
       >`case when ${hidden} then null else ${candidate.fullName} end`,
       vacancyTitle: vacancy.title,
+      vacancyNumber: sql<string>`${vacancy.publicNo}::text`,
       positionName: position.name,
       linked: sql<boolean>`coalesce((${args.applicationReadable}) and not (${hidden}), false)`,
       vacancyLinked: sql<boolean>`coalesce(${args.vacancyReadable}, false)`,
@@ -121,6 +122,50 @@ export async function listBonusParts(
       bonusPart.id,
     )
     .limit(limit);
+}
+
+export async function listBonusExportRows(
+  db: DbExecutor,
+  args: Pick<
+    Parameters<typeof listBonusParts>[1],
+    'scope' | 'filters' | 'states' | 'sort' | 'limit'
+  >,
+) {
+  const hidden = sql`${candidate.deletedAt} is not null or ${candidate.purgedAt} is not null or ${candidate.mergedIntoId} is not null`;
+  return db
+    .select({
+      share,
+      state: bonusPart.state,
+      amountMinor: bonusPart.amountMinor,
+      earnedOn: bonusPart.earnedOn,
+      payoutMonth: bonusPart.payoutMonth,
+      recruiter: { fullName: appUser.fullName },
+      candidateNumber: sql<string>`${candidate.publicNo}::text`,
+      candidateName: sql<
+        string | null
+      >`case when ${hidden} then null else ${candidate.fullName} end`,
+      vacancyTitle: vacancy.title,
+      vacancyNumber: sql<string>`${vacancy.publicNo}::text`,
+      positionName: position.name,
+    })
+    .from(bonusPart)
+    .innerJoin(application, eq(application.id, bonusPart.applicationId))
+    .innerJoin(candidate, eq(candidate.id, application.candidateId))
+    .innerJoin(vacancy, eq(vacancy.id, application.vacancyId))
+    .leftJoin(position, eq(position.id, vacancy.positionId))
+    .innerJoin(appUser, eq(appUser.id, holder))
+    .where(
+      and(
+        filtered(args.scope, args.filters),
+        args.states ? inArray(bonusPart.state, [...args.states]) : undefined,
+      ),
+    )
+    .orderBy(
+      ...(args.sort === 'recipient' ? [appUser.fullName, holder] : []),
+      sortDay,
+      bonusPart.id,
+    )
+    .limit(args.limit);
 }
 
 export async function sumBonusParts(

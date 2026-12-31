@@ -1531,5 +1531,36 @@
     },
     "status": 409,
     "code": "IDEMPOTENCY_KEY_REUSED"
+  },
+  {
+    "operation": "exportBonusParts",
+    "name": "Finance exports filtered CSV",
+    "as": "finance",
+    "query": {
+      "state": "EARNED"
+    },
+    "status": 200,
+    "script": "bonus-csv"
+  },
+  {
+    "operation": "exportBonusParts",
+    "name": "Recruiter exports own CSV",
+    "as": "recruiter_gambling",
+    "status": 200,
+    "script": "bonus-csv"
+  },
+  {
+    "operation": "exportBonusParts",
+    "name": "Head exports vertical CSV",
+    "as": "head_recruiter_gambling",
+    "status": 200,
+    "script": "bonus-csv"
+  },
+  {
+    "operation": "exportBonusParts",
+    "name": "Team Lead cannot export",
+    "as": "tl_vasyl",
+    "status": 404,
+    "code": "NOT_FOUND"
   }
 ]

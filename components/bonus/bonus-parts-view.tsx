@@ -19,6 +19,7 @@ import {
 } from '@/lib/queries/bonus-parts';
 import { BonusPartsFilters } from './bonus-parts-filters';
 import { BonusPartsRows } from './bonus-parts-rows';
+import { BonusExportButton } from './bonus-export-button';
 const PayoutPanel = lazy(() =>
   import('./bonus-payout-panel').then((module) => ({
     default: module.BonusPayoutPanel,
@@ -66,6 +67,9 @@ export function BonusPartsView({
         ownOnly={ownOnly}
         onChange={navigate}
       />
+      {!denied && (
+        <BonusExportButton key={JSON.stringify(filters)} filters={filters} />
+      )}
       {options.isError && (
         <SectionError
           title={t('error')}

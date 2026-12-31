@@ -56,8 +56,8 @@ export interface RouteSpec<
   readonly response: R;
   readonly successStatus?: 200 | 201;
   readonly download?: {
-    readonly mediaType: 'text/calendar' | 'application/pdf';
-    readonly fileName: string;
+    readonly mediaType: 'text/calendar' | 'text/csv' | 'application/pdf';
+    readonly fileName: string | ((ctx: RequestContext) => string);
     readonly disposition?: 'attachment' | 'inline';
   };
   readonly idempotent?: I;
@@ -262,6 +262,15 @@ export function createRouteFactory(deps: RouteFactoryDependencies) {
         const output = spec.response.parse(
           await handler(ctx, input as Parameters<typeof handler>[1]),
         );
+        const fileName =
+          typeof spec.download?.fileName === 'function'
+            ? spec.download.fileName(ctx)
+            : spec.download?.fileName;
+        if (
+          fileName !== undefined &&
+          !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(fileName)
+        )
+          throw new Error('Invalid download filename');
         const init = {
           status: spec.successStatus ?? 200,
           headers: {
@@ -269,11 +278,10 @@ export function createRouteFactory(deps: RouteFactoryDependencies) {
             'X-Request-Id': meta.requestId,
             ...(spec.download
               ? {
-                  'Content-Type':
-                    spec.download.mediaType === 'text/calendar'
-                      ? `${spec.download.mediaType}; charset=utf-8`
-                      : spec.download.mediaType,
-                  'Content-Disposition': `${spec.download.disposition ?? 'attachment'}; filename="${spec.download.fileName}"`,
+                  'Content-Type': spec.download.mediaType.startsWith('text/')
+                    ? `${spec.download.mediaType}; charset=utf-8`
+                    : spec.download.mediaType,
+                  'Content-Disposition': `${spec.download.disposition ?? 'attachment'}; filename="${fileName}"`,
                   'X-Content-Type-Options': 'nosniff',
                 }
               : {}),

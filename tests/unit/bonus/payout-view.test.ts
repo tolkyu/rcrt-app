@@ -11,6 +11,8 @@ import { NextIntlClientProvider } from 'next-intl';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BonusPayoutPanel } from '@/components/bonus/bonus-payout-panel';
+import { BonusExportButton } from '@/components/bonus/bonus-export-button';
+import { requestBonusExport } from '@/lib/queries/bonus-export';
 import { requestBonusPayout } from '@/lib/queries/bonus-payout';
 import { ApiError } from '@/lib/api-client';
 import { bonusPartsMessages } from '@/lib/i18n/bonus-parts-messages';
@@ -22,6 +24,7 @@ import {
 } from '@/lib/bonus-payout-selection';
 import messages from '@/messages/uk.json';
 vi.mock('@/lib/queries/bonus-payout', () => ({ requestBonusPayout: vi.fn() }));
+vi.mock('@/lib/queries/bonus-export', () => ({ requestBonusExport: vi.fn() }));
 const copy = messages.bonusParts.payout;
 const actor = '11111111-1111-4111-8111-111111111111';
 const other = '22222222-2222-4222-8222-222222222222';
@@ -91,6 +94,94 @@ beforeEach(() => {
   vi.mocked(requestBonusPayout).mockResolvedValue({ items: [] });
 });
 afterEach(cleanup);
+describe('CSV button [BONUS-13, STAT-07]', () => {
+  const csv = messages.bonusParts.csv;
+  const filters = {
+    state: 'PAID' as const,
+    payoutMonth: '2026-12',
+    sort: 'recipient' as const,
+  };
+  function showExport() {
+    return render(
+      createElement(NextIntlClientProvider, {
+        locale: 'uk',
+        timeZone: 'Europe/Kyiv',
+        messages: bonusPartsMessages(messages),
+        onError: (error) => {
+          throw error;
+        },
+        children: createElement(BonusExportButton, { filters }),
+      }),
+    );
+  }
+  it('passes current filters, prevents duplicate clicks and downloads the server filename', async () => {
+    let finish:
+      | ((value: Awaited<ReturnType<typeof requestBonusExport>>) => void)
+      | undefined;
+    vi.mocked(requestBonusExport).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const create = vi.fn(() => 'blob:csv');
+    const revoke = vi.fn();
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: create,
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      configurable: true,
+      value: revoke,
+    });
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {});
+    showExport();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: csv.export }));
+    expect(screen.getByRole('button', { name: csv.pending })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    expect(requestBonusExport).toHaveBeenCalledWith(
+      filters,
+      expect.any(AbortSignal),
+    );
+    expect(requestBonusExport).toHaveBeenCalledTimes(1);
+    finish?.({ filename: 'bonuses-2026-12-31.csv', blob: new Blob(['csv']) });
+    await waitFor(() => expect(click).toHaveBeenCalledOnce());
+    await waitFor(() => expect(revoke).toHaveBeenCalledWith('blob:csv'));
+    click.mockRestore();
+  });
+  it.each([
+    [new ApiError(400, 'TOO_MANY_ROWS'), 'limit'],
+    [new ApiError(401, 'MFA_REQUIRED'), 'mfa'],
+    [new Error('offline'), 'error'],
+  ] as const)(
+    'shows a recoverable translated error for %s',
+    async (error, key) => {
+      vi.mocked(requestBonusExport).mockRejectedValueOnce(error);
+      showExport();
+      await userEvent.click(screen.getByRole('button', { name: csv.export }));
+      expect((await screen.findByRole('alert')).textContent).toBe(csv[key]);
+      expect(screen.getByRole('button', { name: csv.export })).toHaveProperty(
+        'disabled',
+        false,
+      );
+    },
+  );
+  it('aborts an in-flight request when the filter-keyed control unmounts', async () => {
+    vi.mocked(requestBonusExport).mockImplementationOnce(
+      () => new Promise(() => {}),
+    );
+    const view = showExport();
+    await userEvent.click(screen.getByRole('button', { name: csv.export }));
+    const signal = vi.mocked(requestBonusExport).mock.calls[0]?.[1];
+    view.unmount();
+    expect(signal?.aborted).toBe(true);
+  });
+});
 describe('payout UI [BONUS-13, D308]', () => {
   it('selects loaded non-self earned parts and totals cents exactly', async () => {
     show();

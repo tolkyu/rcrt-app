@@ -20295,10 +20295,10 @@
           {
             "schema": {
               "type": "string",
-              "description": "Comma-separated known action codes (maximum 92 before deduplication), ORed together. Cannot be combined with `action`."
+              "description": "Comma-separated known action codes (maximum 93 before deduplication), ORed together. Cannot be combined with `action`."
             },
             "required": false,
-            "description": "Comma-separated known action codes (maximum 92 before deduplication), ORed together. Cannot be combined with `action`.",
+            "description": "Comma-separated known action codes (maximum 93 before deduplication), ORed together. Cannot be combined with `action`.",
             "name": "actions",
             "in": "query"
           },
@@ -22129,6 +22129,105 @@
           },
           "413": {
             "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bonus/parts/export": {
+      "get": {
+        "operationId": "exportBonusParts",
+        "summary": "Export all filtered bonus parts in the approved read scope (BONUS-13, STAT-07). UTF-8 BOM, semicolon, CRLF, formula-safe quoted fields; no card links. Audited; 400 TOO_MANY_ROWS above 10000 rows.",
+        "tags": ["Bonuses"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["PLANNED", "EARNED", "PAID", "CANCELLED"],
+              "description": "Omitted: `PLANNED` and `EARNED`, or every state when `payoutMonth` is given."
+            },
+            "required": false,
+            "description": "Omitted: `PLANNED` and `EARNED`, or every state when `payoutMonth` is given.",
+            "name": "state",
+            "in": "query"
+          },
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": false,
+            "name": "recipientId",
+            "in": "query"
+          },
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": false,
+            "name": "verticalId",
+            "in": "query"
+          },
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": false,
+            "name": "positionId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^(?!0000)\\d{4}-(0[1-9]|1[0-2])$",
+              "description": "Calendar month `YYYY-MM`."
+            },
+            "required": false,
+            "description": "Calendar month `YYYY-MM`.",
+            "name": "payoutMonth",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["date", "recipient"],
+              "default": "date",
+              "description": "`date`: nearest date first. `recipient`: by the name of the recipient, then date."
+            },
+            "required": false,
+            "description": "`date`: nearest date first. `recipient`: by the name of the recipient, then date.",
+            "name": "sort",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": { "text/csv": { "schema": { "type": "string" } } }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }

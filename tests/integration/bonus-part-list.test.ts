@@ -17,6 +17,7 @@ import {
   getApplicationBonus,
   listBonusPartOptions,
   listBonusPartsFor,
+  exportBonusParts,
 } from '../../server/services/bonus-parts';
 import {
   createVacancyWorld,
@@ -227,6 +228,109 @@ const actors: readonly [string, () => RequestContext, string[]][] = [
     ['aEarned', 'aPlanned', 'bPaid', 'bPlanned', 'cCancelled', 'cEarned'],
   ],
 ];
+
+describe('filtered CSV scope [BONUS-13, STAT-07, AUD-01]', () => {
+  it.each(actors)(
+    'exports exactly the filtered list for %s, beyond the page',
+    async (_label, actor) => {
+      for (const state of STATES) {
+        const ctx = actor();
+        const list = await listBonusPartsFor(ctx, { state, sort: 'recipient' });
+        const csv = await exportBonusParts(ctx, {
+          state,
+          sort: 'recipient',
+          ...{ limit: 1, cursor: 'ignored' },
+        });
+        const lines = csv.split('\r\n').slice(1, -1);
+        expect(lines).toHaveLength(list.items.length);
+        for (const [index, item] of list.items.entries()) {
+          expect(lines[index]).toContain(`;"${item.candidate.number}";`);
+          expect(lines[index]).toContain(`"${item.recruiter.fullName}";`);
+        }
+        for (const row of Object.values(parts))
+          for (const id of [
+            row.id,
+            row.applicationId,
+            row.candidateId,
+            row.vacancyId,
+          ])
+            expect(csv).not.toContain(id);
+        expect(csv).not.toContain('/candidates/');
+        expect(csv).not.toContain('@demo');
+      }
+    },
+  );
+  it.each(['tlA', 'hr', 'nobody'] as const)('denies %s', async (name) => {
+    await expect(exportBonusParts(context(name), {})).rejects.toMatchObject({
+      status: 404,
+      code: 'NOT_FOUND',
+    });
+  });
+  it.each(['admin', 'finance'] as const)(
+    'requires MFA for %s',
+    async (name) => {
+      await expect(
+        exportBonusParts(context(name, { aal: 'aal1' }), {}),
+      ).rejects.toMatchObject({ status: 401, code: 'MFA_REQUIRED' });
+    },
+  );
+  it('applies all filters and refuses a forged recipient filter', async () => {
+    await expect(
+      exportBonusParts(context('recA'), { recipientId: world.users.recB }),
+    ).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
+    const csv = await exportBonusParts(context('finance'), {
+      state: 'PAID',
+      recipientId: world.users.recA,
+      payoutMonth: '2026-12',
+      verticalId: world.verticals.v1,
+      positionId: world.positions.p1,
+    });
+    expect(csv.split('\r\n')).toHaveLength(3);
+    expect(csv).toContain('"Виплачено";"12.2026"');
+    const empty = await exportBonusParts(context('head'), {
+      verticalId: world.verticals.v2,
+    });
+    expect(empty.split('\r\n')).toHaveLength(2);
+  });
+  it('audits actor, filters and count without names or candidate identifiers', async () => {
+    const ctx = context('finance');
+    await exportBonusParts(ctx, { state: 'PAID', payoutMonth: '2026-12' });
+    const [audit] = await database.admin<
+      { actor: string; details: unknown; before: unknown; after: unknown }[]
+    >`select actor_id as actor, details, before, after from app.audit_log where request_id = ${ctx.requestId} and action = 'bonus.exported'`;
+    expect(audit).toEqual({
+      actor: world.users.finance,
+      details: {
+        rowCount: 1,
+        payoutMonth: 202612,
+        states: ['PAID'],
+        sort: 'date',
+      },
+      before: null,
+      after: null,
+    });
+  });
+  it('exports only the numbered stub after candidate purge', async () => {
+    const candidateId = applications.a!.candidateId;
+    await database.admin.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update app.candidate set purged_at = now(), purged_by = ${world.users.admin},
+        full_name = null, search_name = '', search_contacts = '' where id = ${candidateId}`;
+    });
+    try {
+      const csv = await exportBonusParts(context('finance'), {});
+      expect(csv).toContain('(видалено)');
+      expect(csv).not.toContain('Кандидат a');
+      expect(csv).not.toContain(candidateId);
+    } finally {
+      await database.admin.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update app.candidate set purged_at = null, purged_by = null,
+          full_name = 'Кандидат a', search_name = 'a' where id = ${candidateId}`;
+      });
+    }
+  });
+});
 
 describe('the scoped parts list [BONUS-14, BONUS-20, D28]', () => {
   it.each(actors)('shows %s the right parts', async (_name, actor, seen) => {
@@ -621,6 +725,9 @@ describe('the scoped parts list [BONUS-14, BONUS-20, D28]', () => {
               item.candidate.fullName === null && item.link === undefined,
           ),
         ).toBe(true);
+        const csv = await exportBonusParts(context('finance'), {});
+        expect(csv).toContain('(видалено)');
+        expect(csv).not.toContain('Кандидат a');
         expect(answer.totals.EARNED).toEqual({
           count: 2,
           amountMinor: '60000',
