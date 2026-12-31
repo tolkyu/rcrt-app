@@ -1,5 +1,15 @@
 'use client';
 import Link from 'next/link';
+import { Button } from '@/components/ui/button';
+import type { PayoutPart } from '@/lib/bonus-payout-selection';
+export interface PayoutControls {
+  selected: ReadonlySet<string>;
+  eligible: (part: PayoutPart) => boolean;
+  disabled: boolean;
+  toggle: (part: PayoutPart) => void;
+  canUndo: (part: PayoutPart) => boolean;
+  undo: (part: PayoutPart, from: HTMLElement) => void;
+}
 import { useTranslations } from 'next-intl';
 import type { BonusPartList } from '@/lib/schemas/bonus-parts';
 import { formatBonusMoney } from '@/lib/bonus-amount';
@@ -9,9 +19,11 @@ const dateFormat = new Intl.DateTimeFormat('uk-UA', {
 export function BonusPartsRows({
   items,
   showRecipient,
+  payout,
 }: {
   items: BonusPartList['items'];
   showRecipient: boolean;
+  payout?: PayoutControls;
 }) {
   const t = useTranslations('bonusParts');
   const headings = [
@@ -51,6 +63,29 @@ export function BonusPartsRows({
     ),
     item.payoutMonth ?? t('noMonth'),
   ];
+  const control = (item: PayoutPart) =>
+    payout?.eligible(item) ? (
+      <label className="inline-flex min-h-11 min-w-11 items-center justify-center">
+        <input
+          type="checkbox"
+          className="size-5"
+          aria-label={t('payout.select', {
+            number: item.candidate.number,
+            part: t(`kinds.${item.kind}`),
+          })}
+          checked={payout.selected.has(item.id)}
+          disabled={payout.disabled && !payout.selected.has(item.id)}
+          onChange={() => payout.toggle(item)}
+        />
+      </label>
+    ) : payout?.canUndo(item) ? (
+      <Button
+        variant="outline"
+        onClick={(event) => payout.undo(item, event.currentTarget)}
+      >
+        {t('payout.undo')}
+      </Button>
+    ) : null;
   const recipient = (item: BonusPartList['items'][number]) =>
     `${item.recruiter.fullName}${item.recruiter.isActive ? '' : ` (${t('inactive')})`}`;
   return (
@@ -60,6 +95,11 @@ export function BonusPartsRows({
           <caption className="sr-only">{t('tab')}</caption>
           <thead className="bg-muted">
             <tr>
+              {payout && (
+                <th scope="col" className="p-3">
+                  {t('payout.actions')}
+                </th>
+              )}
               {showRecipient && (
                 <th scope="col" className="p-3">
                   {t('recipient')}
@@ -75,6 +115,7 @@ export function BonusPartsRows({
           <tbody>
             {items.map((item) => (
               <tr key={item.id} className="border-t">
+                {payout && <td className="p-3">{control(item)}</td>}
                 {showRecipient && <td className="p-3">{recipient(item)}</td>}
                 {values(item).map((value, index) => (
                   <td
@@ -92,6 +133,7 @@ export function BonusPartsRows({
       <ul className="space-y-3 sm:hidden">
         {items.map((item) => (
           <li key={item.id} className="bg-surface rounded-xl border p-4">
+            {payout && <div className="mb-3">{control(item)}</div>}
             {showRecipient && (
               <h2 className="mb-3 font-semibold">{recipient(item)}</h2>
             )}

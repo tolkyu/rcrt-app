@@ -67,6 +67,7 @@ const inviteDomTests = [
 ];
 
 const bonusDomTests = [
+  'tests/unit/bonus/payout-view.test.ts',
   'tests/unit/bonus/positions-view.test.ts',
   'tests/unit/bonus/dialog-chunk.test.ts',
   'tests/unit/bonus/vacancy-bonus-view.test.ts',

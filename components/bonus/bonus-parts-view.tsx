@@ -2,6 +2,8 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { lazy, Suspense } from 'react';
+import { LoadBoundary } from '@/components/ui/load-boundary';
 import { Coins } from 'lucide-react';
 import { PageHeader } from '@/components/shell/page-header';
 import { SectionError } from '@/components/states/section-error';
@@ -17,7 +19,18 @@ import {
 } from '@/lib/queries/bonus-parts';
 import { BonusPartsFilters } from './bonus-parts-filters';
 import { BonusPartsRows } from './bonus-parts-rows';
-export function BonusPartsView({ ownOnly }: { ownOnly: boolean }) {
+const PayoutPanel = lazy(() =>
+  import('./bonus-payout-panel').then((module) => ({
+    default: module.BonusPayoutPanel,
+  })),
+);
+export function BonusPartsView({
+  ownOnly,
+  payout,
+}: {
+  ownOnly: boolean;
+  payout?: { userId: string; currentMonth: string };
+}) {
   const t = useTranslations('bonusParts');
   const params = useSearchParams();
   const filters = bonusPartFilters(
@@ -95,6 +108,24 @@ export function BonusPartsView({ ownOnly }: { ownOnly: boolean }) {
         </p>
       ) : data && items.length === 0 ? (
         <EmptyState icon={Coins} title={t('empty')} />
+      ) : payout && !denied ? (
+        <LoadBoundary
+          fallback={
+            <SectionError
+              title={t('error')}
+              onRetry={() => window.location.reload()}
+            />
+          }
+        >
+          <Suspense fallback={<p role="status">{t('loading')}</p>}>
+            <PayoutPanel
+              key={JSON.stringify(filters)}
+              items={items}
+              showRecipient={!ownOnly}
+              {...payout}
+            />
+          </Suspense>
+        </LoadBoundary>
       ) : (
         <BonusPartsRows items={items} showRecipient={!ownOnly} />
       )}

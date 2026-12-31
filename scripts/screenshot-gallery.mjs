@@ -4423,6 +4423,26 @@ const groups4 = [
       },
     ],
   },
+  {
+    screen: 'Статистика — позначки виплати бонусів',
+    role: 'Фінансист, Адміністратор',
+    roles: ['Фінансист', 'Адміністратор'],
+    states: [
+      {
+        file: '505-finance-bonus-payout',
+        dir: 'phase-4',
+        heading:
+          'Позначити бонус виплаченим — вибір місяця та підтвердження суми',
+        variants: ['desktop-light', 'desktop-dark', 'mobile-light'],
+      },
+      {
+        file: '506-finance-bonus-undo',
+        dir: 'phase-4',
+        heading: 'Скасувати позначку виплати — обов’язкова причина',
+        variants: ['desktop-light', 'desktop-dark', 'mobile-light'],
+      },
+    ],
+  },
 ];
 const hasPhase4 = existsSync('screenshots/phase-4');
 

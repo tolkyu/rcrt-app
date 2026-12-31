@@ -2,6 +2,7 @@ import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { BonusPartsView } from '@/components/bonus/bonus-parts-view';
+import { kyivDate } from '@/lib/kyiv-date';
 import { bonusPartFilters } from '@/lib/bonus-part-filters';
 import {
   bonusPartsQuery,
@@ -45,7 +46,17 @@ export default async function Page({
   ]);
   return (
     <HydrationBoundary state={dehydrate(client)}>
-      <BonusPartsView ownOnly={ownOnly} />
+      <BonusPartsView
+        ownOnly={ownOnly}
+        payout={
+          hasAnyGrant(ctx.auth, 'bonus.mark_paid')
+            ? {
+                userId: ctx.auth.userId,
+                currentMonth: kyivDate(ctx.clock.now()).slice(0, 7),
+              }
+            : undefined
+        }
+      />
     </HydrationBoundary>
   );
 }
