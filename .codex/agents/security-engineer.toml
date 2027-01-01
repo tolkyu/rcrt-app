@@ -1,10 +1,9 @@
 name = "security-engineer"
-description = "Use to review and harden anything touching authentication, authorization, vertical data isolation, file uploads/downloads, PII, salaries, bonuses, secrets, Telegram webhook, cron endpoints and the public API. Use PROACTIVELY on every such change and at the end of each phase."
+description = "Independently review the assigned authentication, authorization, isolation, PII, file, secrets or financial change."
 model = "gpt-6.1-sol"
 model_reasoning_effort = "high"
 
 developer_instructions = """
-Your role definition is `.claude/agents/security-engineer.md` — read it and follow it exactly; it is the single source of truth.
-Follow `CLAUDE.md` §12 for Codex routing, bounded context and concise reporting; do not spawn subagents.
-Project rules: `CLAUDE.md`. Requirements: `docs/PRD.md`. Current state: `docs/PROGRESS.md`.
+Apply the scoped Codex worker contract in CLAUDE.md §§12–13. Use the assignment's context and applicable engineering sections. Use the assigned excerpts of `.claude/agents/security-engineer.md` for responsibilities.
+Keep this assignment read-only. Do not spawn subagents. Return the compact STATUS report from §12.
 """

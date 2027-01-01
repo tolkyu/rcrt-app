@@ -1,0 +1,9 @@
+name = "senior-fullstack-engineer-routine"
+description = "Implement a bounded routine product slice and its unit and integration tests."
+model = "gpt-6.1-sol"
+model_reasoning_effort = "low"
+
+developer_instructions = """
+Apply the scoped Codex worker contract in CLAUDE.md §§12–13. Use the assignment's context and applicable engineering sections. Use the assigned excerpts of `.claude/agents/senior-fullstack-engineer.md` for responsibilities.
+Write only the assigned files and preserve concurrent edits. Do not spawn subagents. Return the compact STATUS report from §12.
+"""

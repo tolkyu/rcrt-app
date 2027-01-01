@@ -1,10 +1,10 @@
 # Shared AI engineering harness
 
-Task HARNESS-01 (tooling, PRD n/a). Engineering policy: [CLAUDE.md §13](../CLAUDE.md). Shared entry: [AGENTS.md](../AGENTS.md). Codex and Claude Code each orchestrate their own session; neither orchestrates the other.
+Engineering policy and Codex routing: [CLAUDE.md §§12–13](../CLAUDE.md). Shared entry: [AGENTS.md](../AGENTS.md).
 
 ## Everyday use
 
-1. Start either tool in the checkout. Read the current handoff and PROGRESS top; compare branch, HEAD and dirty paths. State outcome, acceptance criteria, complexity, risk and file ownership. SIMPLE work stays in the main session unless a specific benefit requires help.
+1. Check branch, HEAD and dirty paths. Follow the active tool's startup scope in CLAUDE.md. For delegated work, state the outcome, acceptance criteria, complexity, risk and file ownership.
 2. Before edits, generate a unique session ID, for example with `node -e "console.log(require('node:crypto').randomUUID())"`. Run `node scripts/ai-edit-lease.mjs acquire <id>`. Assigned workers share that lease with disjoint files. `node scripts/ai-edit-lease.mjs status` is read-only. Another orchestrator waits or uses an isolated worktree. The lease serializes all writers in one checkout, deliberately stricter than per-file coordination.
 3. Delegate only bounded outputs, at most two open workers, no nested agents. Use existing responsibilities in `.claude/agents/`; Codex adapters live in `.codex/agents/`. Preserve uncommitted work. A review is read-only. Inspect each completion claim against the diff and test evidence.
 4. Run relevant gates below. Count at most two repair attempts per failure across all workers/models; after two failed repairs, escalate with evidence. Do not repeat a passing full suite or spawn a replacement to reset the counter.
@@ -14,50 +14,64 @@ The lease is cooperative and cannot stop external editors or old clients. Separa
 
 ## Model and task routing
 
-| Tier             | Codex adapter                                                                   | Claude Code                                                          | Scope                                                                        |
-| ---------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Strong reasoning | Sol High: solution-architect, security-engineer, critical-specialist            | Capable session model for final decisions; Sonnet Medium specialists | Architecture, critical risk, complex diagnosis and final technical decisions |
-| Balanced         | Sol Medium: existing ordinary roles and orchestrator                            | Existing Sonnet role aliases; Medium effort                          | Implementation, integration, substantial review                              |
-| Fast             | Direct CLI first; repository-explorer = Sol Low for useful read-only delegation | Haiku repository-explorer or runtime-exposed built-in Explore        | Targeted discovery and routine checks; never critical approval               |
+| Model         | Effort | Codex profiles                                                                                                                                                    |
+| ------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `gpt-6.2-sol` | Medium | Orchestrator                                                                                                                                                      |
+| `gpt-6.1-sol` | Low    | `repository-explorer`, `senior-fullstack-engineer-routine`, `qa-engineer-routine`, `devops-engineer-routine`                                                      |
+| `gpt-6.1-sol` | Medium | `senior-fullstack-engineer`, `qa-engineer`, `devops-engineer`, `business-analyst`, `ux-ui-designer`, `code-reviewer`, `database-engineer`, `performance-engineer` |
+| `gpt-6.1-sol` | High   | `security-engineer`, `solution-architect`, `critical-specialist`                                                                                                  |
 
-No new model family is enabled. Low reasoning effort does not establish lower pricing. Check active runtime access before using the new explorer role; restart/reload may be required. If unavailable, handle the question directly or use a verified balanced role. Critical fallback follows CLAUDE §12 without exceeding the two-repair limit. No Luna adoption or unmeasured savings claim.
+In Orca, open a **new Codex chat in this checkout**. Use the repository defaults or select **GPT‑6.2 Sol** and **Medium** in the session picker if Orca supplies explicit launch overrides. The trusted checkout loads `.codex/config.toml` and `.codex/agents/`. Check the exposed role names before delegating. An old chat can retain the old role catalog. Critical capability fallback follows CLAUDE §12. Claude Code uses its existing session settings and `.claude/agents/` frontmatter.
 
-Complexity guides decomposition: SIMPLE = one narrow change; MEDIUM = bounded feature/fix; COMPLEX = cross-module or architecture. Risk independently selects gates: small / standard / critical from CLAUDE §12. A small authz fix remains critical. Do not invoke every role just because a task is complex.
+Use the local Codex subagent tool for the pinned profiles. Separate Orca workers run their own chat sessions with separately selected launch model and effort.
 
 ## Actual quality gates
 
 Use `corepack pnpm` if `pnpm` is not on PATH. Choose explicit relevant test files; the commands below are a matrix, not instructions to run every row for every task.
 
-| Change                                   | Required evidence                                                                                                                                                                           |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Harness-only                             | `python scripts/check-ai-harness.py` (Python 3.11+), `node --check scripts/ai-edit-lease.mjs`, `node --test tests/harness/edit-lease.test.mjs`, focused ESLint/Prettier, `git diff --check` |
-| TypeScript/product slice                 | `pnpm typecheck`, focused `pnpm exec eslint <files> --max-warnings=0`, `pnpm exec vitest run <relevant-files>`; separate reviewer under D129                                                |
-| Authz, isolation, PII, auth/files, money | Positive and negative units/integration, required independent QA/security, affected shared-screen E2E; High critical implementation/review                                                  |
-| API contract                             | `pnpm api:postman`, inspect generated OpenAPI/collection diff, relevant API/integration tests; Newman at V-block end                                                                        |
-| Schema/migration                         | New migration, `pnpm db:check`, fresh disposable DB migration and affected integration tests; inspect constraints, locking and data-loss risk; no production execution                      |
-| Shared screen                            | All E2E specs for each affected screen, sequential desktop/mobile, relevant accessibility and Ukrainian copy checks                                                                         |
-| Lists/boards/stats or bundle growth      | Performance review; measure relevant route bundles; perf budgets and D125 screenshots at V-block end                                                                                        |
-| Merge / V-block                          | CLAUDE §6/D129: only conflict-resolution tests locally at merge; hosted CI full suite; V-block `pnpm test:e2e`, `pnpm test:api`, `pnpm perf:check` and screenshots                          |
+| Change                                   | Required evidence                                                                                                                                                                                                                                             |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Harness-only                             | `python scripts/check-ai-harness.py` (Python 3.11+), `python -B -m unittest discover -s tests/harness -p 'test_*.py'`, `node --check scripts/ai-edit-lease.mjs`, `node --test tests/harness/edit-lease.test.mjs`, focused ESLint/Prettier, `git diff --check` |
+| TypeScript/product slice                 | `pnpm typecheck`, focused `pnpm exec eslint <files> --max-warnings=0`, `pnpm exec vitest run <relevant-files>`; separate reviewer under D129                                                                                                                  |
+| Authz, isolation, PII, auth/files, money | Positive and negative units/integration, required independent QA/security, affected shared-screen E2E; High critical implementation/review                                                                                                                    |
+| API contract                             | `pnpm api:postman`, inspect generated OpenAPI/collection diff, relevant API/integration tests; Newman at V-block end                                                                                                                                          |
+| Schema/migration                         | New migration, `pnpm db:check`, fresh disposable DB migration and affected integration tests; inspect constraints, locking and data-loss risk; no production execution                                                                                        |
+| Shared screen                            | All E2E specs for each affected screen, sequential desktop/mobile, relevant accessibility and Ukrainian copy checks                                                                                                                                           |
+| Lists/boards/stats or bundle growth      | Performance review; measure relevant route bundles; perf budgets and D125 screenshots at V-block end                                                                                                                                                          |
+| Merge / V-block                          | CLAUDE §6/D129: only conflict-resolution tests locally at merge; hosted CI full suite; V-block `pnpm test:e2e`, `pnpm test:api`, `pnpm perf:check` and screenshots                                                                                            |
 
-`.github/workflows/ci.yml` retains the existing application gates and adds the dependency-free harness validator/tests. No deployment or merge automation is added. The Python validator parses TOML and deliberately accepts only the plain scalar frontmatter subset used by these role files; it is not a general YAML parser or live CLI/model probe. It rejects permission overrides and routing drift. CLI syntax acceptance is a separate local probe.
+The `static` job in `.github/workflows/ci.yml` runs the Python validator and Node lease tests. Ready product PRs run the required product jobs; draft and docs-only routing follows the `changes` job. The validator checks TOML, plain-scalar Claude frontmatter, profile coverage and inherited permissions. Check runtime behavior separately with an installed CLI probe.
 
 ## Compact assignments and handoffs
 
-Assignment fields: task ID/objective; PRD IDs or tooling n/a; exact files; acceptance criteria; constraints/dependencies; required tests; expected compact output. Pass only relevant snippets and verified findings. Do not copy full PRDs, histories or logs.
+Assignment fields: task ID and objective, requirements and PRD IDs (or tooling n/a), exact file ownership, known technical context, acceptance criteria, dependencies, constraints, required validation and expected deliverables.
 
-Worker output and checkpoint fields:
+Worker output:
 
 ```text
 STATUS: DONE | BLOCKED | NEEDS_REVIEW
-Task / objective:
-Implementation / files changed:
-Decisions:
-Validation: exact commands, results; skipped/unavailable checks with reason
-Unresolved risks / reproduction:
-Recommended next step:
+Task: ID and objective
+Changes: files and summary
+Validation: exact commands and results
+Risks: unresolved issues or blockers
+Next action: if required
 ```
 
-Reuse `docs/CLAUDE_HANDOFF.md` and its archive procedure at the next product checkpoint. During active concurrent product work, record tooling evidence in this document and a scoped PROGRESS entry without overwriting the product checkpoint. Historical handoffs stay intact.
+Use the same fields plus decisions for product checkpoints in `docs/CLAUDE_HANDOFF.md`. During active product work, record tooling evidence here and link it from the current PROGRESS checkpoint.
+
+## HARNESS-V2 verification — 2026-12-29
+
+- Base: clean `tolkyu/recruit` at `48e8c4d4`, with harness edits present during the probes. Orca Codex CLI `0.180.0` accepted the configuration in strict mode. App-server `config/read` and a fresh `thread/start` both returned `gpt-6.2-sol` / `medium`. Orca's model probe exposed both requested Sol IDs. Three live spawns exercised the pinned implementation profiles; the CLI turn output did not report effective effort independently for each child.
+- Static compatibility: validator covered 15 Codex profiles and 11 Claude role files. Five validator tests and six edit-lease tests passed. Claude role files and CI workflow were unchanged. This round did not run a new Claude Code session.
+
+| Scenario                 | Observed routing and acceptance outcome                                                                                                                                                                                                                      |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Simple UI spacing fix    | Direct, zero workers. Identified coordinator review, focused slice checks and affected shared-screen E2E.                                                                                                                                                    |
+| Standard bounded feature | Routine implementation profile spawned. Identified focused D129 review and slice tests. Worker used a status outside the contract after the assignment omitted the allowed values.                                                                           |
+| API and shared screen    | Complex implementation profile spawned. Identified contract compatibility, independent QA and shared-screen E2E.                                                                                                                                             |
+| Candidate RBAC change    | Critical High profile spawned. Identified missing acceptance criteria, independent High review, security/QA and allow/deny evidence. The initial simulation duplicated the general code review; §12 now assigns that scope to the independent High reviewer. |
+
+Read-only trials checked routing and listed applicable gates from the scenario facts. The three implementation profiles ran sequentially with isolated assignments. The CLI meter reported **98,679 input / 72,169 cached input / 377 output tokens** and **18.4 s** for the simple trial (3 command executions, including one search fallback), and **438,429 input / 406,030 cached input / 2,627 output tokens** and **97.7 s** for the combined turn (3 worker spawns). A single focused repair probe verified the allowed `DONE` status and the critical review scopes: **70,277 input / 46,662 cached input / 282 output tokens**, **16.8 s**, one worker spawn and two collaboration calls. These are CLI turn-level measurements. Per-worker usage, full-run cost, product acceptance and a comparable pre-change baseline are unavailable for these trials.
 
 ## Baseline and compatibility — 2026-11-19
 

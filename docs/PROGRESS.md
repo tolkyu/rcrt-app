@@ -41,6 +41,8 @@
 | Хто що бачить і може робити           | [authz-matrix](authz-matrix.md)     |
 | Поточні завдання команди              | [CLAUDE_HANDOFF](CLAUDE_HANDOFF.md) |
 
+**Codex, HARNESS-V2 (локально):** GPT‑6.2 Sol Medium для координатора, окремі профілі Low/Medium/High, вузькі контексти й рев’ю за D129. Результати перевірок і запуск в Orca описано в [ai-harness.md](ai-harness.md#harness-v2-verification--2026-12-29).
+
 ## 2026-12-29 — Phase 4.1 bonuses, first parts [BONUS-01, BONUS-16..18, BONUS-20, D301-D318]
 
 - Rules and events (PR 181). «Налаштування» → «Бонуси»: a USD amount and a scheme (30/70 or 100%) for each position, set by Admin. The amount is fixed on an application on the day the candidate is added to a vacancy. Migrations `0051`, `0052`. Design: ADR-032; stories: [phase-4-1](stories/phase-4-1.md).
