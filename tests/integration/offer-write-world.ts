@@ -1,3 +1,4 @@
+import { applicationTasks } from '../support/application-tasks';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { expect } from 'vitest';
@@ -216,9 +217,8 @@ export async function offerWriteWorld() {
   };
 
   const tasksOf = async (actor: Actor) =>
-    myTasksSchema
-      .parse(await listMyTasks(as(actor)))
-      .items.filter((item) => item.applicationId === app.id)
+    applicationTasks(myTasksSchema.parse(await listMyTasks(as(actor))).items)
+      .filter((item) => item.applicationId === app.id)
       .map((item) => item.kind);
 
   const committedCount = async () => {

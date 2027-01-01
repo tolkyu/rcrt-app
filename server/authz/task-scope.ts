@@ -9,8 +9,10 @@ import {
   type ApplicationWritePermission,
 } from './candidate-scope';
 import { commentScopes } from './comment-scope';
+import { hasAnyGrant } from './can';
 import type { AuthContext } from './context';
 import type { PermissionCode } from './permissions';
+import { bonusChangeScope, scopeWhere } from './scopes';
 import type { ScopeKind } from './types';
 
 export interface ApplicationTaskScopes {
@@ -36,6 +38,7 @@ export interface ApplicationTaskScopes {
   readonly probationPass: SQL | null;
   readonly probationOverride: SQL | null;
   readonly mention: SQL;
+  readonly bonusDecide: SQL | null;
 }
 
 function onlyScopes(
@@ -109,6 +112,9 @@ export function applicationTaskScopes(ctx: AuthContext): ApplicationTaskScopes {
     probationPass: where('probation.pass', ['SUBMITTED_TO_ME']),
     probationOverride: where('probation.pass.override', ['VERTICAL']),
     mention: and(comments.comment, comments.mention)!,
+    bonusDecide: hasAnyGrant(ctx, 'bonus.amount.decide')
+      ? scopeWhere(ctx, 'bonus.amount.read', bonusChangeScope)
+      : null,
   };
 }
 

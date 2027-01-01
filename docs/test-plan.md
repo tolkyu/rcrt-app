@@ -207,10 +207,9 @@ Cell = scope → A + D cases, or `403`/`404`/`absent` → D case only. ⚠ = wor
 | 072 | `bonus.self_referral.approve`                                   | G   | 403   | 403    | 404 | 404 | 404    | 404 |
 | 073 | `bonus.payout_report.read`                                      | G   | V ⚠   | 404    | 404 | 404 | 404    | G   |
 | 074 | `bonus.payout_report.export`                                    | G   | V ⚠   | 404    | 404 | 404 | 404    | G   |
-| 075 | `statistics.funnel.read`                                        | G   | V     | own    | 404 | 404 | own    | G   |
-| 076 | `statistics.hr.read`                                            | G   | V     | 404    | V   | own | 404    | G   |
+| 075 | `statistics.funnel.read`                                        | G   | V     | own    | 404 | 404 | 404    | G   |
 | 077 | `statistics.bonus.read`                                         | G   | V     | own    | 404 | 404 | 404    | G   |
-| 078 | `statistics.export`                                             | G   | V     | own    | V   | own | own    | G   |
+| 078 | `statistics.export`                                             | G   | V     | own    | 404 | 404 | 404    | G   |
 | 079 | `settings.verticals.manage`                                     | G   | 404   | 404    | 404 | 404 | 404    | 404 |
 | 080 | `settings.vertical_flags.manage`                                | G   | 404   | 404    | 404 | 404 | 404    | 404 |
 | 081 | `settings.users.manage`                                         | G   | 404   | 404    | 404 | 404 | 404    | 404 |

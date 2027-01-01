@@ -1,4 +1,5 @@
 import {
+  ChartNoAxesCombined,
   BriefcaseBusiness,
   CalendarDays,
   House,
@@ -11,6 +12,7 @@ import {
 import type { PermissionCode } from '@/server/authz/permissions';
 
 export type NavItemId =
+  | 'statistics'
   | 'home'
   | 'vacancies'
   | 'candidates'
@@ -125,6 +127,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     mobile: 'bar',
     anyOf: ['application.read'],
     landing: false,
+  },
+  {
+    id: 'statistics',
+    href: '/statistics/bonuses',
+    icon: ChartNoAxesCombined,
+    zone: 'main',
+    mobile: 'more',
+    anyOf: ['bonus.read'],
+    landingFor: ['bonus.read'],
   },
   {
     id: 'invitations',

@@ -1,5 +1,9 @@
+import { applicationTasks } from '../support/application-tasks';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import messages from '../../messages/uk.json' with { type: 'json' };
+import { FIXED_CLOCK_ISO } from '../../lib/fixed-clock';
+import { kyivDate } from '../../lib/kyiv-date';
+import { applicationBonusSchema } from '../../lib/schemas/bonus-parts';
 import type { TaskItem } from '../../lib/schemas/tasks';
 import { checkAccessibility } from '../support/accessibility';
 import { sessionFile } from '../support/e2e-session';
@@ -128,6 +132,27 @@ async function shoot(
   open?: { action: string; fill?: () => Promise<void> },
 ) {
   const target = seeded.get(kind)!;
+  const today = kyivDate(new Date());
+  const fixedDay = kyivDate(new Date(FIXED_CLOCK_ISO));
+  await page.route(
+    `**/api/v1/applications/${target.applicationId}/bonus`,
+    async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback();
+      const response = await route.fetch();
+      if (!response.ok()) return route.fulfill({ response });
+      const bonus = applicationBonusSchema.parse(await response.json());
+      await route.fulfill({
+        response,
+        json: {
+          ...bonus,
+          parts: bonus.parts.map((part) => ({
+            ...part,
+            earnedOn: part.earnedOn === today ? fixedDay : part.earnedOn,
+          })),
+        },
+      });
+    },
+  );
   await mockProbation(
     page,
     target.applicationId,
@@ -519,7 +544,7 @@ async function captureTasks(
   );
   await forEachTheme(page, async (theme) => {
     await page.goto('/home');
-    for (const item of items)
+    for (const item of applicationTasks(items))
       await expect(
         page.getByRole('link').filter({ hasText: item.candidateName! }),
       ).toBeVisible();

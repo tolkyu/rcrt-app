@@ -16,6 +16,12 @@ describe('content key inherits vacancy refresh [ADR-019]', () => {
       client.setQueryData(queryKeys.vacancy('ABC'), { id: 'abc' });
       client.setQueryData(queryKeys.vacancyContent('ABC'), { version: 1 });
       client.setQueryData(queryKeys.positionsAll(), []);
+      const bonus = [
+        queryKeys.vacancyBonus('abc', null),
+        queryKeys.bonusRequests('decide'),
+        queryKeys.tasksMe(),
+      ] as const;
+      for (const key of bonus) client.setQueryData(key, []);
       await refreshVacancy(client, 'ABC');
       expect(
         client.getQueryState(queryKeys.positionsAll())?.isInvalidated,
@@ -26,6 +32,8 @@ describe('content key inherits vacancy refresh [ADR-019]', () => {
       expect(
         client.getQueryState(queryKeys.vacancy('abc'))?.isInvalidated,
       ).toBe(true);
+      for (const key of bonus)
+        expect(client.getQueryState(key)?.isInvalidated).toBe(true);
     } finally {
       client.clear();
     }

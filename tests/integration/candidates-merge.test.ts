@@ -913,29 +913,37 @@ describe('POST /api/v1/candidates/{candidateId}/merge [STORY-CAND-02-3, CAND-02,
       });
     });
 
-    it('leaves the flag of A alone when A has it, whatever B holds', async () => {
-      await fixture.run(async (args) => {
-        const w = await world(args);
-        await args.ctx.db
-          .update(schema.candidate)
-          .set({ formerEmployee: true, formerEmployeeLeftOn: '2026-08-01' })
-          .where(eq(schema.candidate.id, w.older));
-        await args.ctx.db
-          .update(schema.candidate)
-          .set({ formerEmployee: true, formerEmployeeLeftOn: '2026-09-01' })
-          .where(eq(schema.candidate.id, w.newer));
-        const response = await routes(args, w.head.identity).merge(
-          w.newer,
-          body(w.older),
-        );
-        expect(response.status).toBe(200);
-        expect(await rowOf(args, w.older)).toMatchObject({
-          formerEmployee: true,
-          formerEmployeeLeftOn: '2026-08-01',
+    it.each([
+      ['2026-08-01', '2026-09-01', '2026-09-01', 1],
+      ['2026-09-01', '2026-08-01', '2026-09-01', 0],
+      [null, '2026-09-01', null, 0],
+      ['2026-09-01', null, null, 1],
+    ])(
+      'merges the flag date %s of A and %s of B into %s',
+      async (first, second, kept, events) => {
+        await fixture.run(async (args) => {
+          const w = await world(args);
+          for (const [id, leftOn] of [
+            [w.older, first],
+            [w.newer, second],
+          ] as const)
+            await args.ctx.db
+              .update(schema.candidate)
+              .set({ formerEmployee: true, formerEmployeeLeftOn: leftOn })
+              .where(eq(schema.candidate.id, id!));
+          const response = await routes(args, w.head.identity).merge(
+            w.newer,
+            body(w.older),
+          );
+          expect(response.status).toBe(200);
+          expect(await rowOf(args, w.older)).toMatchObject({
+            formerEmployee: true,
+            formerEmployeeLeftOn: kept,
+          });
+          expect(await flagEvents(args, w.older)).toHaveLength(events);
         });
-        expect(await flagEvents(args, w.older)).toHaveLength(0);
-      });
-    });
+      },
+    );
 
     it('writes no flag when B has none', async () => {
       await fixture.run(async (args) => {

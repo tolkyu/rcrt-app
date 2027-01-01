@@ -1,58 +1,52 @@
 import { randomUUID } from 'node:crypto';
-import {
-  IDEMPOTENCY_TTL_MS,
-  idempotencyKeySchema,
-} from '../../lib/idempotency';
+import { idempotencyKeySchema } from '../../lib/idempotency';
 import {
   bonusPositionListQuerySchema,
   createBonusChangeSchema,
+  createBonusTargetSchema,
   type BonusChange,
   type BonusPositionList,
   type BonusPositionListQuery,
   type CreateBonusChangeInput,
+  type ParsedBonusChange,
 } from '../../lib/schemas/bonus';
 import { POSITION_LIST_LIMIT } from '../../lib/schemas/position';
-import { writeAudit } from '../audit';
 import { assertCan, hasAnyGrant, requirePermission } from '../authz/can';
 import { findVisibleOrThrow, positionScope, scopeWhere } from '../authz/scopes';
 import type { AuthContext } from '../authz/context';
-import type { PermissionCode } from '../authz/permissions';
 import type { RequestContext } from '../context/request-context';
 import { changeRefusal } from '../domain/bonus/changes';
 import type { BonusSnapshot } from '../domain/bonus/types';
-import { appendEvent } from '../events';
-import { ConflictError, ForbiddenError, ValidationError } from '../http/errors';
+import { requestBonusChange } from './bonus-requests';
 import {
   findBonusChange,
   insertBonusChange,
   listBonusPositions,
   lockBonusPosition,
-  setPositionBonus,
-  type BonusChangeRow,
+  supersedePendingChange,
 } from '../repositories/bonus';
-import { claimIdempotencyKey } from '../repositories/idempotency';
 import { requestHash } from '../security/idempotency';
 import { PositionListOverflowError } from './position';
-
-const CHANGE_OPERATION = 'bonus.change';
-
-const money = (value: bigint | null) => value?.toString() ?? null;
-const dollars = (value: bigint | null) => money(value && value / 100n);
-
-function requireBonusAccess(
-  auth: AuthContext,
-  codes: readonly PermissionCode[],
-): void {
-  requirePermission(auth, 'bonus.amount.read');
-  if (!codes.some((code) => hasAnyGrant(auth, code)))
-    throw new ForbiddenError();
-}
+import {
+  assertBonusWriteRight,
+  assertStepUpNotNeeded,
+  bonusRefusal,
+  claimChange,
+  money,
+  proposesBonus,
+  requireBonusAccess,
+  toChange,
+  toPending,
+  type ChangeAttempt,
+} from './shared/bonus-change';
+import { applyPositionTerms } from './shared/bonus-apply';
+import { changeVacancyBonus } from './vacancy-bonus';
 
 export async function listPositionBonuses(
   ctx: RequestContext,
   input: BonusPositionListQuery,
 ): Promise<BonusPositionList> {
-  requireBonusAccess(ctx.auth, ['bonus.amount.decide', 'bonus.amount.request']);
+  requireBonusAccess(ctx.auth);
   const { verticalId } = bonusPositionListQuerySchema.parse(input);
   const rows = await listBonusPositions(
     ctx.db,
@@ -61,27 +55,31 @@ export async function listPositionBonuses(
   );
   if (rows.length > POSITION_LIST_LIMIT) throw new PositionListOverflowError();
   return {
-    items: rows.map((row) => ({
+    items: rows.map(({ pending, pendingByName, ...row }) => ({
       ...row,
       amountMinor: money(row.amountMinor),
+      ...(proposesBonus(ctx.auth, row.verticalId) && {
+        pendingChange:
+          pending &&
+          toPending(
+            { ...pending, requestedByName: pendingByName! },
+            ctx.auth.userId,
+          ),
+      }),
     })),
   };
 }
 
-function toChange(row: BonusChangeRow): BonusChange {
-  return {
-    id: row.id,
-    target: row.positionId
-      ? { type: 'POSITION', id: row.positionId }
-      : { type: 'VACANCY', id: row.vacancyId! },
-    mode: row.mode,
-    amountMinor: money(row.amountMinor),
-    scheme: row.scheme,
-    status: row.status,
-    reason: row.reason,
-    requestedAt: row.requestedAt.toISOString(),
-    decidedAt: row.decidedAt?.toISOString() ?? null,
-  };
+const targetSchema = createBonusTargetSchema.catch({ target: null });
+
+export function assertMayChangeBonusTarget(
+  auth: AuthContext,
+  body: unknown,
+): void {
+  if (targetSchema.parse(body).target?.type !== 'POSITION') return;
+  assertStepUpNotNeeded(auth, 'settings.bonus_schemes.manage');
+  if (!hasAnyGrant(auth, 'bonus.amount.request'))
+    assertBonusWriteRight(auth, 'settings.bonus_schemes.manage');
 }
 
 export async function changeBonus(
@@ -89,26 +87,41 @@ export async function changeBonus(
   input: CreateBonusChangeInput,
   rawKey: string,
 ): Promise<BonusChange> {
-  requireBonusAccess(ctx.auth, ['settings.bonus_schemes.manage']);
+  requirePermission(ctx.auth, 'bonus.amount.read');
   const key = idempotencyKeySchema.parse(rawKey);
   const body = createBonusChangeSchema.parse(input);
-  const hash = requestHash(body);
-  const now = ctx.clock.now();
-  const changeId = randomUUID();
+  const attempt = {
+    key,
+    hash: requestHash(body),
+    changeId: randomUUID(),
+    now: ctx.clock.now(),
+  };
+  const vacancyTarget = body.target.type === 'VACANCY';
+  const direct = vacancyTarget
+    ? 'vacancy.bonus.update'
+    : 'settings.bonus_schemes.manage';
+  assertStepUpNotNeeded(ctx.auth, direct);
+  if (
+    !hasAnyGrant(ctx.auth, direct) &&
+    hasAnyGrant(ctx.auth, 'bonus.amount.request')
+  )
+    return requestBonusChange(ctx, body, attempt);
+  return vacancyTarget
+    ? changeVacancyBonus(ctx, body, attempt)
+    : changePositionBonus(ctx, body, attempt);
+}
+
+async function changePositionBonus(
+  ctx: RequestContext,
+  body: ParsedBonusChange,
+  attempt: ChangeAttempt,
+): Promise<BonusChange> {
+  assertBonusWriteRight(ctx.auth, 'settings.bonus_schemes.manage');
+  const { changeId, now } = attempt;
   const positionId = body.target.id;
 
   return ctx.db.transaction(async (tx) => {
-    const claim = await claimIdempotencyKey(tx, {
-      userId: ctx.auth.userId,
-      operation: CHANGE_OPERATION,
-      key,
-      requestHash: hash,
-      resourceId: changeId,
-      now,
-      expiredBefore: new Date(now.getTime() - IDEMPOTENCY_TTL_MS),
-    });
-    if (claim.replayed && claim.requestHash !== hash)
-      throw new ConflictError('IDEMPOTENCY_KEY_REUSED');
+    const claim = await claimChange(tx, ctx, attempt);
 
     const current = await findVisibleOrThrow(
       ctx.auth,
@@ -145,11 +158,7 @@ export async function changeBonus(
       change,
       ctx.clock,
     );
-    if (refusal?.code === 'SCHEME_REQUIRED')
-      throw new ValidationError([
-        { path: 'body.scheme', code: 'scheme_required' },
-      ]);
-    if (refusal) throw new ConflictError(refusal.code);
+    if (refusal) throw bonusRefusal(refusal);
 
     const scheme = change.scheme ?? current.scheme;
     const row = await insertBonusChange(tx, {
@@ -169,41 +178,25 @@ export async function changeBonus(
       decidedBy: ctx.auth.userId,
       decidedAt: now,
     });
-    await setPositionBonus(
+    const supersededChangeId = await supersedePendingChange(
       tx,
-      positionId,
-      { bonusAmountMinor: amountMinor, bonusScheme: scheme },
+      { positionId },
+      ctx.auth.userId,
       now,
     );
-    await appendEvent(tx, ctx, {
-      type: 'position.bonus_changed',
-      subjectType: 'position',
-      subjectId: positionId,
+    await applyPositionTerms(tx, ctx, {
+      positionId,
       verticalId: current.verticalId,
-      sensitivity: 'BONUS',
-      payload: {
-        changeId,
-        from: {
-          amountMinor: money(current.amountMinor),
-          scheme: current.scheme,
-        },
-        to: { amountMinor: money(amountMinor), scheme },
+      changeId,
+      from: { amountMinor: current.amountMinor, scheme: current.scheme },
+      to: { amountMinor, scheme },
+      reason: body.reason,
+      audit: {
+        action: 'position.bonus_changed',
+        after: { reason: body.reason },
       },
-      pii: { reason: body.reason },
-    });
-    await writeAudit(tx, ctx, {
-      action: 'position.bonus_changed',
-      entityType: 'position',
-      entityId: positionId,
-      before: {
-        bonusAmountUsd: dollars(current.amountMinor),
-        bonusScheme: current.scheme,
-      },
-      after: {
-        bonusAmountUsd: dollars(amountMinor),
-        bonusScheme: scheme,
-        reason: body.reason,
-      },
+      supersededChangeId,
+      now,
     });
     return toChange(row);
   });

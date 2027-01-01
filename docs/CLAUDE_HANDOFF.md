@@ -2,6 +2,12 @@
 
 > Earlier checkpoints: [archive](archive/handoff-log.md). Verify GitHub before continuing.
 
+## Local reconciliation — 2027-01-01, statistics a1
+
+- Local base: live `origin/main` `48e8c4d4` (ADR-033/statistics stories) plus pushed CSV `9be2e113`, merged without committing. Both source checkpoints below are historical evidence, not current GitHub acceptance. Statistics a1 only; a2/UI remain unstarted. Migration 0053 is retained; next is 0054. No main merge, push or deployment.
+- a1 is implemented locally in `D:/orca/recruiting-app/p42-codex-a1`, branch `codex/p42-statistics-a1`; the merge is intentionally uncommitted. Domain, scoped options/filter service, event-day credit, migration 0054 and perf fixtures are ready for coordinator review. Slice evidence and the capped fixture failure are recorded at the top of [PROGRESS](PROGRESS.md).
+- Actual checks: type generation/typecheck, focused ESLint, 1,627 units, migration metadata, fresh disposable migration and N1 INCLUDE inspection passed. Unaffected integration: 22 passed, 1 explicitly excluded after a known fixture failure; the last full run was 21 passed / 1 failed. Options repository P95 is 79.16 ms on the 50k/65k perf seed (30 warm samples); this is not an HTTP or future quarter/year result. Independent review/security/QA and N0–N9 query-specific validation/pruning remain required.
+
 ## Checkpoint - 2026-12-29, evening (Claude hands over to Codex)
 
 - The owner stopped Claude and gives the work to Codex. No Claude agent, test, build or temporary stack is running. All leases and locks of Claude are released. The hourly Orca automation "Wake coordinator" is off.
@@ -60,6 +66,34 @@
 - Keep the short Ukrainian overview at the top of [PROGRESS](PROGRESS.md) current.
 - Moved to Phase 5: notices to people, settings screen for the reason lists (D298). A force move already stores its addressees (D300).
 - Deployment: count `OPEN` vacancies with all places taken (expected 0), then migrations `0049` and `0050` outside working hours.
+
+### Preserved CSV branch checkpoint
+
+### Checkpoint - 2026-12-29 (phase 4.1, requests → parts → job)
+
+- Objective: finish bonuses (4.1), then statistics. Phase 3 is complete; Phase 4 has the owner's go. The previously recorded merged baseline is PR 90–181; PRs 185 and 186 below are **open**, not merged.
+- Codex coordinates this checkpoint under lease `codex-p41-job-handoff`; assigned workers edit only their owned files. Resume in `D:/orca/recruiting-app/p41-claude-d2`, branch `codex/p41-bonus-job-finish`, local and remote HEAD `edbee2d5`. Verify branch, dirty paths, lease and GitHub before continuing.
+- Slices/dependencies: [ADR-032](adr/032-bonuses-phase-4-1.md) §12; stories: [phase-4-1](stories/phase-4-1.md). Earlier baseline includes a1–a4, d1, d2 and Team Lead home.
+
+| Slice                                              | Current implementation and actual validation                                                                                                                                                                                                                                                                                                                                                                                        | Remaining gate                                                                                                                                                   |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| b, c1, c2: vacancy amounts and requests            | [PR 185](https://github.com/tolkyu/rcrt-app/pull/185), ready, `2f403852`; 178 focused integration tests; request gallery captures 496–502. Draft CI [52543277580](https://github.com/tolkyu/rcrt-app/actions/runs/52543277580) passed with draft-only skips. Ready CI [52550314581](https://github.com/tolkyu/rcrt-app/actions/runs/52550314581): static, unit, integration, desktop/mobile/admin E2E and dev-ui passed at recheck. | Performance, API/screens and request desktop/mobile E2E still running; full green CI required before merge.                                                      |
+| e: bonus parts and guards, migration 0053          | [PR 186](https://github.com/tolkyu/rcrt-app/pull/186), **draft stacked on PR 185** (`tolkyu/p41-bonus-requests-ui`); guard fixes `4aea7ace`, static fixes `5dc0eb75`, `5b0ff23f`; 211 focused integration tests and independent review. Current HEAD `5b0ff23f`; [52552477669](https://github.com/tolkyu/rcrt-app/actions/runs/52552477669) static/secrets passed, unit/integration running.                                        | Finish CI; after 185 merges, reconcile stack/base and run ready/full gates. Draft skips do not satisfy final gates.                                              |
+| f: daily earning, cron, one-time launch and screen | Commit `9be41462` on local+remote `codex/p41-bonus-job-finish`, integrated with 186 fixes at `edbee2d5`; 16 DB, 27 UI unit and 22 browser tests passed; axe/captures 504, generated OpenAPI/Postman. One-time launch safety validated.                                                                                                                                                                                              | No PR: both slots occupied. After prerequisites land, reconcile base/generated files, open PR and complete hosted gates. Local results are not merge acceptance. |
+| g1: scoped parts list and application bonus API    | In progress in `D:/orca/recruiting-app/p41-codex-g1`.                                                                                                                                                                                                                                                                                                                                                                               | Finish implementation, security/performance review and focused validation before integration.                                                                    |
+
+**Resume order**
+
+1. Recheck 185's full ready CI; merge only when green and authorized, with a true merge commit. Then reconcile 186 against main, validate migration order and finish its ready/full gates before merging.
+2. Once a PR slot is free and c2/e prerequisites are integrated, reconcile and submit f; regenerate OpenAPI/Postman after API merges. Continue g1 in its isolated worktree, serializing shared verification.
+3. After g1: g2 (cards and «Статистика» → «Бонуси») and h1 (mark paid/undo API); then h2 (selection, dialogs, Finance menu), i (CSV), and final bonus acceptance. Statistics follows bonuses. Required security/performance and merge/V-block gates remain in force.
+
+- Capture 503 is reserved for g2; 504 belongs to f; coordinate new captures from 505. Next migration is 0054. Reconcile decision/question allocation with the coordinator before assigning numbers; the old D319/Q-296 checkpoint is stale against later code references (including D326).
+- A new migration must have a later journal time than its predecessor and a snapshot built on the final previous one: run `node scripts/check-migrations.mjs` after every branch merge.
+- Full redesign: after phase 6, before phase 7. Until then only usability defects.
+- Demo clicks and deployment notes: closing entries of 3.6 and 3.7 in [PROGRESS](PROGRESS.md). Design: [ADR-030](adr/030-probation-phase-3-6.md), [ADR-031](adr/031-admin-force-move.md); stories: [phase-3-7](stories/phase-3-7.md).
+- Moved to Phase 5: notices to people, settings screen for reason lists (D298). A force move already stores its addressees (D300).
+- `p3-s11-pr` holds shared `node_modules`: never delete it.
 
 **Left over**
 

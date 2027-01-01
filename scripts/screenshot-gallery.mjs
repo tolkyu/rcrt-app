@@ -4355,7 +4355,123 @@ const groups4 = [
       },
     ],
   },
+  {
+    screen: 'Картка вакансії: бонус',
+    role: 'Адміністратор',
+    roles: ['Адміністратор'],
+    states: [
+      ['496-admin-vacancy-bonus', 'Сума вакансії'],
+      ['497-admin-vacancy-bonus-dialog', 'Зміна бонусу вакансії'],
+    ].map(([file, heading]) => ({ file, dir: 'phase-4', heading })),
+  },
+  {
+    screen: 'Картка вакансії: бонус',
+    role: 'Рекрутер',
+    roles: ['Рекрутер'],
+    states: [
+      {
+        file: '498-recruiter-vacancy-bonus',
+        dir: 'phase-4',
+        heading: 'Лише перегляд призначеної вакансії',
+      },
+    ],
+  },
+  {
+    screen: 'Картка вакансії: бонус',
+    role: 'Керівник рекрутингу',
+    roles: ['Керівник рекрутингу'],
+    states: [
+      {
+        file: '499-head-vacancy-bonus-pending',
+        dir: 'phase-4',
+        heading: 'Запит на суму очікує рішення',
+      },
+    ],
+  },
+  {
+    screen: 'Запити на зміну бонусу',
+    role: 'Керівник рекрутингу',
+    roles: ['Керівник рекрутингу'],
+    states: [
+      {
+        file: '500-head-bonus-requests',
+        dir: 'phase-4',
+        heading: 'Запити у своїй вертикалі',
+      },
+    ],
+  },
+  {
+    screen: 'Запити на зміну бонусу',
+    role: 'Адміністратор',
+    roles: ['Адміністратор'],
+    states: [
+      ['501-admin-bonus-requests', 'Черга запитів'],
+      ['502-admin-bonus-decline', 'Відхилення запиту'],
+    ].map(([file, heading]) => ({ file, dir: 'phase-4', heading })),
+  },
+  {
+    screen: 'Запуск бонусів чинним кандидатам',
+    role: 'Адміністратор',
+    roles: ['Адміністратор'],
+    states: [
+      {
+        file: '504-admin-bonus-launch-preview',
+        dir: 'phase-4',
+        heading:
+          'Кількість кандидатів за посадами та попередження про відсутню суму',
+        variants: ['desktop-light', 'desktop-dark', 'mobile-light'],
+      },
+    ],
+  },
+  {
+    screen: 'Статистика — позначки виплати бонусів',
+    role: 'Фінансист, Адміністратор',
+    roles: ['Фінансист', 'Адміністратор'],
+    states: [
+      {
+        file: '505-finance-bonus-payout',
+        dir: 'phase-4',
+        heading:
+          'Позначити бонус виплаченим — вибір місяця та підтвердження суми',
+        variants: ['desktop-light', 'desktop-dark', 'mobile-light'],
+      },
+      {
+        file: '506-finance-bonus-undo',
+        dir: 'phase-4',
+        heading: 'Скасувати позначку виплати — обов’язкова причина',
+        variants: ['desktop-light', 'desktop-dark', 'mobile-light'],
+      },
+    ],
+  },
 ];
+groups4.push(
+  {
+    screen: 'Бонус кандидата',
+    role: 'Рекрутер',
+    roles: ['Рекрутер'],
+    states: [
+      {
+        file: '503-recruiter-candidate-bonus',
+        dir: 'phase-4',
+        heading: 'Зафіксована сума та частини бонусу кандидата',
+        variants: ['desktop-light', 'desktop-dark', 'mobile-light'],
+      },
+    ],
+  },
+  {
+    screen: 'Статистика — бонуси',
+    role: 'Фінансист',
+    roles: ['Фінансист'],
+    states: [
+      {
+        file: '507-finance-bonus-statistics',
+        dir: 'phase-4',
+        heading: 'Фільтри, підсумки, частини бонусів та файл для Excel',
+        variants: ['desktop-light', 'desktop-dark', 'mobile-light'],
+      },
+    ],
+  },
+);
 const hasPhase4 = existsSync('screenshots/phase-4');
 
 const listed = {

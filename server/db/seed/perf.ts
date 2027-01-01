@@ -26,6 +26,7 @@ import {
 import { launchSeedBonuses } from './bonus';
 import { demoId } from './index';
 import { seedPerfComments } from './perf-comments';
+import { seedPerfStatistics } from './perf-statistics';
 import { interviewFollowUps } from './perf-interviews';
 import { pipelineSeed } from './pipeline';
 import { seedOpenAttempts } from './polygraph';
@@ -309,6 +310,7 @@ function candidateBundle(i: number, org: Organisation, next: () => number) {
       sourcerId: ownerId,
       sourceType,
       tlDecision: rank < 3 ? null : rank === 3 ? 'PENDING' : 'ACCEPTED',
+      tlDecidedFor: rank > 3 ? vacancy.leadId : null,
       tlDecidedAt: full.find((s) => s.stage === 'TL_INTERVIEW')?.at ?? null,
       routed: routedAway,
       routedFromApplicationId: routedIn ? perfId(`application:${i}:0`) : null,
@@ -474,6 +476,12 @@ export async function seedPerf(
           if (at) await transfer(tx, index, candidate, at);
         }
       }
+      await seedPerfStatistics(
+        tx,
+        org.verticals.map((v) => v.id!),
+        perfId,
+        kyivDate(fixedClockNow()),
+      );
       await recountStageCounts(tx);
       await seedOpenAttempts(tx);
       await seedPerfComments(
@@ -484,7 +492,7 @@ export async function seedPerf(
     await client`vacuum (analyze) app.vertical, app.app_user, app.user_role, app.position, app.vacancy,
       app.vacancy_recruiter, app.candidate, app.application, app.interview, app.reschedule_request,
       app.candidate_vertical_transfer, app.entity_event, app.comment, app.probation,
-      app.comment_revision, app.comment_mention, app.private_note, app.polygraph`;
+      app.comment_revision, app.comment_mention, app.private_note, app.polygraph, app.offer, app.file_object`;
   } finally {
     await client.end();
   }

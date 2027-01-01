@@ -14,6 +14,14 @@ const at = { at: z.iso.datetime() };
 export const taskItemSchema = z
   .discriminatedUnion('kind', [
     z.strictObject({
+      ...at,
+      kind: z.literal('BONUS_REQUEST'),
+      source: z.literal('SYSTEM'),
+      changeId: z.uuid(),
+      targetName: z.string(),
+      requestedByName: z.string(),
+    }),
+    z.strictObject({
       ...base,
       ...at,
       kind: z.literal('TL_DECISION'),

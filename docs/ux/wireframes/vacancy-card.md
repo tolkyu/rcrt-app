@@ -706,3 +706,15 @@ Not PNGs (E2E): all toast wording (success, conflict «Вакансію вже �
 2. **Confirm on self-claim.** Spec has a short confirm because the recruiter cannot release the vacancy (D130-2). Recommendation: keep; if the owner wants one click, drop the dialog and rely on the toast.
 3. **Unassigned marker for managers.** List shows «Не призначено» in the recruiter cell (warning tone). A «Не призначено» option in the «Рекрутер» filter would be a natural complement but needs a story; not designed here.
 4. **Resume vs story wording.** Story text says «Відкрити» for `ON_HOLD → OPEN`; this spec uses «Відновити» to avoid clashing with «Відкрити картку» and «Відкрити знову». Update the story copy when the owner agrees.
+
+## Block «Бонус» [BONUS-16, D302, D317, ADR-032 §8, §11]
+
+Under «Команда», loaded lazily and only for a role that reads the amount.
+
+| Element         | Rule                                                                                                                                   |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Value           | «1 500 USD · 30/70» or «Без бонусу»; chip «Сума вакансії» for an own amount                                                            |
+| Without a bonus | nothing for a viewer who cannot change it                                                                                              |
+| «Редагувати»    | Admin, `OPEN` and `ON_HOLD`; disabled with «Наступна зміна можлива з {date}.» outside the 24-hour window                               |
+| Dialog          | «Як у посади» · «Сума вакансії» (amount field) · «Без бонусу», reason, both hints; position without a scheme leaves only «Як у посади» |
+| History         | row «Змінено бонус вакансії» with old, new and reason, only for readers of the amount                                                  |

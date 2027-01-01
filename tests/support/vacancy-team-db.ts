@@ -69,12 +69,18 @@ export function addTeamFixture(spec: TeamFixtureSpec): Promise<TeamFixture> {
 
 /** Opened vacancies have no delete route; the sweep soft-deletes the marked rows, and the lists return to the seeded state. */
 export const removeTeamFixtures = () =>
-  withOwner(
-    (sql) => sql`
+  withOwner(async (sql) => {
+    await sql`
+      update app.bonus_change c
+      set status = 'SUPERSEDED', decided_by = c.requested_by, decided_at = now()
+      from app.vacancy v
+      where v.id = c.vacancy_id and c.status = 'PENDING'
+        and strpos(v.description_doc::text, ${TEAM_MARKER}) > 0`;
+    await sql`
       update app.vacancy
       set deleted_at = now(), deleted_by = created_by, delete_reason = 'E2E cleanup'
-      where deleted_at is null and strpos(description_doc::text, ${TEAM_MARKER}) > 0`,
-  );
+      where deleted_at is null and strpos(description_doc::text, ${TEAM_MARKER}) > 0`;
+  });
 
 /** A real cancel stamps the server's clock into the closing day the banner prints; the capture pins it. */
 export const pinClosedDay = (id: string) =>

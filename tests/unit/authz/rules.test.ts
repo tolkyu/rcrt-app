@@ -166,7 +166,6 @@ describe('Finance is global and confined to Statistics [STAT-08, FIN-03, FIN-09]
   const finance = roleContext('FINANCE');
   const allowed = new Set<PermissionCode>([
     'statistics.funnel.read',
-    'statistics.hr.read',
     'statistics.bonus.read',
     'statistics.export',
     'bonus.read',

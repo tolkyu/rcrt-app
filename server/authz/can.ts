@@ -147,6 +147,13 @@ function grantMatches(
   write: boolean,
 ): boolean {
   if (grant.scope.kind === 'GLOBAL') return true;
+  if (
+    resource.type === 'bonus_part' &&
+    resource.state !== 'PLANNED' &&
+    grant.scope.kind === 'OWN' &&
+    resource.recipientId === ctx.userId
+  )
+    return true;
   const verticals = resourceVerticals(resource);
   if (!verticals || grant.verticalIds === 'ALL') return false;
   const allowed = grant.verticalIds;

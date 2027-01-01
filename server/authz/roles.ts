@@ -89,7 +89,6 @@ export const BUILTIN_ROLES: Readonly<Record<BuiltinRole, readonly Grant[]>> = {
     'bonus.payout_report.export',
     'dashboard.kpi.read',
     'statistics.funnel.read',
-    'statistics.hr.read',
     'statistics.bonus.read',
     'statistics.export',
     'user.directory.read',
@@ -253,7 +252,6 @@ export const BUILTIN_ROLES: Readonly<Record<BuiltinRole, readonly Grant[]>> = {
   FINANCE: grant(
     GLOBAL,
     'statistics.funnel.read',
-    'statistics.hr.read',
     'statistics.bonus.read',
     'statistics.export',
     'bonus.read',

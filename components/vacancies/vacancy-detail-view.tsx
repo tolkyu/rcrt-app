@@ -6,12 +6,14 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { PageHeader } from '@/components/shell/page-header';
+import { VacancyBonusSection } from '@/components/bonus/vacancy-bonus-section';
 import { EmptyState } from '@/components/states/empty-state';
 import { SectionError } from '@/components/states/section-error';
 import { BackLink } from '@/components/ui/back-link';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api-client';
+import type { BonusViewer } from '@/lib/bonus-access';
 import { denialReloadStarted } from '@/lib/denial-log';
 import { vacancyDetailQuery } from '@/lib/queries/vacancy-detail';
 import type { CloneVerticals } from '@/lib/vacancy-clone-gate';
@@ -31,12 +33,14 @@ export function VacancyDetailView({
   cloneVerticals = [],
   applications,
   history,
+  bonusViewer,
 }: {
   id: string;
   canAuthorDrafts: boolean;
   cloneVerticals?: CloneVerticals;
   applications?: ReactNode;
   history?: ReactNode;
+  bonusViewer?: BonusViewer;
 }) {
   const t = useTranslations('vacancies');
   const router = useRouter();
@@ -75,6 +79,11 @@ export function VacancyDetailView({
               applications={applications}
               history={history}
               routingGroup={<RoutingGroupPanel vacancyId={vacancy.id} />}
+              bonus={
+                bonusViewer && (
+                  <VacancyBonusSection vacancy={vacancy} viewer={bonusViewer} />
+                )
+              }
               content={
                 <VacancyContentPanel
                   id={id}

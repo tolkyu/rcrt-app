@@ -10,6 +10,21 @@ import type {
 } from './types';
 
 const MONTHS_BETWEEN_VACANCY_CHANGES = 2;
+const CORRECTION_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+export interface LatestVacancyChange {
+  readonly id: string;
+  readonly direct: boolean;
+  readonly anchorAt: Date;
+}
+
+export const isCorrectable = (
+  latest: LatestVacancyChange | null,
+  now: Date,
+): latest is LatestVacancyChange =>
+  latest !== null &&
+  latest.direct &&
+  now.getTime() - latest.anchorAt.getTime() < CORRECTION_WINDOW_MS;
 
 export function nextVacancyChangeOn(
   lastApprovedAt: Date | null,

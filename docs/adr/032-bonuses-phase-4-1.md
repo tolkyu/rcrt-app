@@ -125,6 +125,16 @@ Built in slice d2:
 
 Grants: `SELECT, INSERT, DELETE` + `UPDATE(state, amount_minor, expected_on, earned_on, recipient_id, cancelled_at, payout_month, paid_at, paid_by, updated_at)`. Revoke from `PUBLIC`, `anon`, `authenticated`, `service_role` as in 0049. No new DB role; `app_purge` gets nothing.
 
+Built in slice e:
+
+| Point         | Rule                                                                                                                       |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Payer CHECK   | `paid_by IS NULL OR paid_by IS DISTINCT FROM recipient_id`: the plain form rejects every unpaid row without a recipient    |
+| Grants        | `recipient_is_admin` is in the `UPDATE` list: the sync writes it                                                           |
+| Move          | a changed `vacancy_id` keeps old terms only with an `EARNED` or `PAID` part (or before the launch on a row never fixed)    |
+| Audit         | automatic part changes write `entity_event` only (§8.1 lists no audit row for them)                                        |
+| Demo and perf | the demo seed builds parts through the sync and marks one `DAY_30` part paid; it has no payment event. Perf seed: no parts |
+
 ## 4. Pure domain (`server/domain/bonus/`, injected clock)
 
 ```ts
@@ -189,21 +199,21 @@ export function payoutRefusal(
 
 ### 4.1 Rules
 
-| Rule            | Definition (Kyiv calendar dates)                                                                                                                                                                                                |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Effective terms | override ? vacancy amount : position amount; scheme always the position's; either missing → none                                                                                                                                |
-| Override        | allowed only while the position has a scheme (Q-292); it survives removal of the position amount. No position → none                                                                                                            |
-| Split           | `DAY_30 = total * 30 / 100` (floor), `PASS = total - DAY_30`. `FULL` → one `PASS`. Whole-dollar totals never round                                                                                                              |
-| Start           | probation start; before it, the accepted offer's confirmed start date                                                                                                                                                           |
-| `DAY_30` due    | `start + 30` (day 31). Equals `today - start >= 30` of the own pass right                                                                                                                                                       |
-| `PASS` expected | planned end date (before probation: `start + days - 1`)                                                                                                                                                                         |
-| `DAY_30` earned | `kyivDate(closedAt ?? now) >= start + 30` for `ACTIVE` and `FAILED`; `PASSED` and today `>= start + 30`                                                                                                                         |
-| `PASS` earned   | `PASSED` and today `>= start + 30`. An override pass before day 31 waits; the job earns both on day 31 (Q-286)                                                                                                                  |
-| `earned_on`     | `DAY_30`: `start + 30`. `PASS`: `actualEndDate` (BONUS-06, D191); if that is before day 31, `max(kyivDate(closedAt), start + 30)`. Never before `fixedOn` (launch day for filled rows, Q-285). Catch-up never uses the run date |
-| Recipient       | `ownerId` when the part becomes `EARNED` or `CANCELLED`; an Admin owner → `CANCELLED` (D51). A deactivated owner still earns (Q-288)                                                                                            |
-| Expected date   | before first day it follows the offer date; after it only moves earlier (BONUS-10)                                                                                                                                              |
-| Rehire          | flagged and (`leftOn` null or `addedOn < leftOn + 12 months`) (Q-289). A later flag cancels unearned parts; clearing it revives them                                                                                            |
-| Change limit    | next vacancy change from `kyivDate(lastApproved) + 2 months` (day clamped to month end). Every approved vacancy change counts, including the first. Positions: no limit                                                         |
+| Rule            | Definition (Kyiv calendar dates)                                                                                                                                                                                                                                                  |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Effective terms | override ? vacancy amount : position amount; scheme always the position's; either missing → none                                                                                                                                                                                  |
+| Override        | allowed only while the position has a scheme (Q-292); it survives removal of the position amount. No position → none                                                                                                                                                              |
+| Split           | `DAY_30 = total * 30 / 100` (floor), `PASS = total - DAY_30`. `FULL` → one `PASS`. Whole-dollar totals never round                                                                                                                                                                |
+| Start           | probation start; before it, the accepted offer's confirmed start date                                                                                                                                                                                                             |
+| `DAY_30` due    | `start + 30` (day 31). Equals `today - start >= 30` of the own pass right                                                                                                                                                                                                         |
+| `PASS` expected | planned end date (before probation: `start + days - 1`)                                                                                                                                                                                                                           |
+| `DAY_30` earned | `kyivDate(closedAt ?? now) >= start + 30` for `ACTIVE` and `FAILED`; `PASSED` and today `>= start + 30`                                                                                                                                                                           |
+| `PASS` earned   | `PASSED` and today `>= start + 30`. An override pass before day 31 waits; the job earns both on day 31 (Q-286)                                                                                                                                                                    |
+| `earned_on`     | `DAY_30`: `start + 30`. `PASS`: `actualEndDate` (BONUS-06, D191); if that is before day 31, `max(kyivDate(closedAt), start + 30)`. Never before `fixedOn` (launch day for filled rows, Q-285). Catch-up never uses the run date                                                   |
+| Recipient       | the owner on the Kyiv day the part is earned: `from` of the first `application.owner_reassigned` dated after `earnedOn`, else `ownerId` (BONUS-04, D305). A `CANCELLED` part takes `ownerId`. The Admin check applies to that user (D51). A deactivated owner still earns (Q-288) |
+| Expected date   | before first day it follows the offer date; after it only moves earlier (BONUS-10)                                                                                                                                                                                                |
+| Rehire          | flagged and (`leftOn` null or `addedOn < leftOn + 12 months`) (Q-289). A later flag cancels unearned parts; clearing it revives them                                                                                                                                              |
+| Change limit    | next vacancy change from `kyivDate(lastApproved) + 2 months` (day clamped to month end). Every approved vacancy change counts, including the first. Positions: no limit                                                                                                           |
 
 ### 4.2 State machine (branches of `planPartWrites`)
 
@@ -259,24 +269,24 @@ Parts are synced under the existing row locks, in the same transaction.
 
 ## 7. Amount changes
 
-| Case                                            | Behaviour                                                                                                                                                                  |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Admin                                           | row written `APPROVED` and applied in one transaction; open request → `SUPERSEDED` («Неактуальний»)                                                                        |
-| Head Recruiter                                  | `PENDING`; amount only (scheme is the Admin's, BONUS-18). Current values apply                                                                                             |
-| Approve, position without bonus                 | Admin picks the scheme in the approve call                                                                                                                                 |
-| Second open request                             | 409 `BONUS_REQUEST_PENDING`                                                                                                                                                |
-| Approve a stale request                         | current values ≠ `base_*` → 409 `BONUS_REQUEST_STALE`; Admin declines                                                                                                      |
-| Concurrent direct edits                         | target row locked; body `expected` ≠ current → 409 `STALE_STATE`. No `version` bump                                                                                        |
-| 2-month limit                                   | checked at request and again at approval → 409 `BONUS_CHANGE_TOO_SOON` with the next date                                                                                  |
-| Position of the vacancy changes                 | override stays; scheme comes from the new position                                                                                                                         |
-| `DRAFT`, `FILLED`, `CANCELLED`, deleted vacancy | 409 `VACANCY_NOT_OPEN` for everyone, Admin included; `OPEN`, `ON_HOLD` allow. An open request on a closed or deleted vacancy is shown as «Неактуальний» (derived, no hook) |
-| Change that changes nothing                     | 409 `NOTHING_CHANGED`: same amount and scheme, `REMOVE` when already removed, `INHERIT` without an override                                                                |
-| Request that carries a scheme                   | 400 `SCHEME_NOT_ALLOWED`                                                                                                                                                   |
-| Withdraw                                        | the author only, while `PENDING` (Q-294)                                                                                                                                   |
-| Vacancy request, position without scheme        | 409 `POSITION_SCHEME_MISSING` (Q-292)                                                                                                                                      |
-| Clone                                           | the vacancy override is not copied                                                                                                                                         |
-| Admin queue                                     | list on «Бонуси» and a computed row in «Мої задачі»                                                                                                                        |
-| Lock order                                      | vacancy (`FOR NO KEY UPDATE`) or position (`FOR NO KEY UPDATE`) → `bonus_change`                                                                                           |
+| Case                                            | Behaviour                                                                                                                                                                                                                                        |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Admin                                           | row written `APPROVED` and applied in one transaction; open request → `SUPERSEDED` («Неактуальний»)                                                                                                                                              |
+| Head Recruiter                                  | `PENDING`; amount only (scheme is the Admin's, BONUS-18). Current values apply                                                                                                                                                                   |
+| Approve, position without bonus                 | Admin picks the scheme in the approve call                                                                                                                                                                                                       |
+| Second open request                             | 409 `BONUS_REQUEST_PENDING`                                                                                                                                                                                                                      |
+| Approve a stale request                         | current values ≠ `base_*` → 409 `BONUS_REQUEST_STALE`; Admin declines                                                                                                                                                                            |
+| Concurrent direct edits                         | target row locked; body `expected` ≠ current → 409 `STALE_STATE`. No `version` bump                                                                                                                                                              |
+| 2-month limit                                   | checked at request and again at approval → 409 `BONUS_CHANGE_TOO_SOON` with the next date                                                                                                                                                        |
+| Position of the vacancy changes                 | override stays; scheme comes from the new position                                                                                                                                                                                               |
+| `DRAFT`, `FILLED`, `CANCELLED`, deleted vacancy | 409 `VACANCY_NOT_OPEN` for everyone, Admin included; `OPEN`, `ON_HOLD` allow. Filling, cancelling or deleting a vacancy stores `SUPERSEDED` on its open request in the same transaction, decided by the acting user; a reopen does not revive it |
+| Change that changes nothing                     | 409 `NOTHING_CHANGED`: same amount and scheme, `REMOVE` when already removed, `INHERIT` without an override                                                                                                                                      |
+| Request that carries a scheme                   | 400 `SCHEME_NOT_ALLOWED`                                                                                                                                                                                                                         |
+| Withdraw                                        | the author only, while `PENDING` (Q-294)                                                                                                                                                                                                         |
+| Vacancy request, position without scheme        | 409 `POSITION_SCHEME_MISSING` (Q-292)                                                                                                                                                                                                            |
+| Clone                                           | the vacancy override is not copied                                                                                                                                                                                                               |
+| Admin queue                                     | list on «Бонуси» and a computed row in «Мої задачі»                                                                                                                                                                                              |
+| Lock order                                      | vacancy (`FOR NO KEY UPDATE`) or position (`FOR NO KEY UPDATE`) → `bonus_change`                                                                                                                                                                 |
 
 ## 8. Authorization
 
@@ -304,19 +314,19 @@ Denied status follows `requirePermission`: no grant → 404; grant withheld for 
 
 ### 8.2 Leak control
 
-| Channel                                          | Rule                                                                                                                                                                        |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Card, board, list, vacancy and position payloads | **no bonus field**; separate endpoints only                                                                                                                                 |
-| Events                                           | every bonus event is `sensitivity = 'BONUS'`; `appendEvent` enforces it                                                                                                     |
-| Candidate history, search, notifications         | keep the `GENERAL` filter                                                                                                                                                   |
-| Vacancy history (BONUS-16)                       | adds `vacancy.bonus_changed` of this vacancy only for `bonus.amount.read` holders                                                                                           |
-| Realtime                                         | existing `application`/`vacancy` change rows, no payload; Finance stays excluded                                                                                            |
-| Finance DTO and CSV                              | name, candidate number; no contacts, salary, card or vacancy link (D21). The `GET /bonus/parts` DTO for Finance carries no candidate, application or vacancy id and no link |
-| `GET /applications/{id}/bonus`                   | Finance 404. `parts[]` filtered with the `bonus_part` scope. `terms` only for Admin, the Head Recruiter of the vertical and the current owner                               |
-| `pendingChange`, `nextChangeFrom`                | only for holders of `bonus.amount.request` or `bonus.amount.decide`                                                                                                         |
-| `GET /bonus/changes`                             | the `ASSIGNED` scope is excluded                                                                                                                                            |
-| Audit viewer, logs                               | Admin only; no amounts in pino                                                                                                                                              |
-| Out of scope                                     | 404; a readable application without bonus rights is also 404 on the bonus route                                                                                             |
+| Channel                                          | Rule                                                                                                                                                                                     |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Card, board, list, vacancy and position payloads | **no bonus field**; separate endpoints only                                                                                                                                              |
+| Events                                           | every bonus event is `sensitivity = 'BONUS'`; `appendEvent` enforces it                                                                                                                  |
+| Candidate history, search, notifications         | keep the `GENERAL` filter                                                                                                                                                                |
+| Vacancy history (BONUS-16, BONUS-17)             | adds `vacancy.bonus_changed` of this vacancy for `bonus.amount.read` holders, and `bonus.change_*` of this vacancy only for `bonus.amount.request` or `.decide` holders; filtered in SQL |
+| Realtime                                         | existing `application`/`vacancy` change rows, no payload; Finance stays excluded                                                                                                         |
+| Finance DTO and CSV                              | name, candidate number; no contacts, salary, card or vacancy link (D21). The `GET /bonus/parts` DTO for Finance carries no candidate, application or vacancy id and no link              |
+| `GET /applications/{id}/bonus`                   | Finance 404. `parts[]` filtered with the `bonus_part` scope. `terms` only for Admin, the Head Recruiter of the vertical and the current owner                                            |
+| `pendingChange`, `nextChangeFrom`                | only for holders of `bonus.amount.request` or `bonus.amount.decide`                                                                                                                      |
+| `GET /bonus/changes`                             | the `ASSIGNED` scope is excluded                                                                                                                                                         |
+| Audit viewer, logs                               | Admin only; no amounts in pino                                                                                                                                                           |
+| Out of scope                                     | 404; a readable application without bonus rights is also 404 on the bonus route                                                                                                          |
 
 ### 8.3 Events
 
@@ -368,6 +378,54 @@ Dev and perf seeds set `bonus_launched_at` and fixed terms.
 | Formulas  | a text field whose first character, or first one after leading whitespace, is `=`, `+`, `-`, `@`, or that starts with tab, CR or LF, gets a leading `'` |
 | Columns   | recruiter, candidate, candidate number, position, vacancy (with number), part, amount USD, earned date, state, payout month (Q-293)                     |
 | Purged    | candidate = «Кандидат №N (видалено)»                                                                                                                    |
+
+### Errata, slice b
+
+| Point                                 | As built                                                                                                                                           |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /vacancies/{id}/bonus`           | adds `editing` (stored override and amount for `expected`, position scheme, correction window, next date after a save), only with `nextChangeFrom` |
+| `POST /bonus/changes`, target vacancy | `expected.scheme` is null; the service checks the right after the scoped read, so another vertical answers 404 (story BONUS-16-1)                  |
+| Superseding an open request           | built in slice c1                                                                                                                                  |
+
+### Errata, slice c1
+
+| Point                                  | As built                                                                                                                            |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Superseding                            | the direct change marks the row `SUPERSEDED`; no event type of its own, `supersededChangeId` is in the payload of `*.bonus_changed` |
+| Vacancy request and position scheme    | a changed position scheme does not make the request stale; override and own amount do                                               |
+| Task row in «Мої задачі»               | built in slice c2: kind `BONUS_REQUEST`, decide holders, open requests only                                                         |
+| `GET /bonus/changes`                   | `requestsOnly=true` (slice c2) leaves out direct Admin changes for the «Запити» block                                               |
+| Change DTO                             | adds `declineReason`; the list adds vertical, target name, author name, `own`, base values                                          |
+| Queue order                            | `requested_at DESC NULLS LAST, id`, as `bonus_change_pending_idx`; no new index, the table stays very small                         |
+| Draft vacancy close or delete          | no hook: a draft cannot hold a request                                                                                              |
+| `vacancy.bonus_changed` of an approval | no reason: assigned Recruiters read it; the reason stays in `bonus.change_requested` and the audit row                              |
+| Direct change                          | `requested_by = decided_by` and `requested_at = decided_at`; only such a row has the 24 h correction                                |
+
+### Errata, slice c2
+
+| Point                    | As built                                                                                                                                                                             |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| «Запити» block           | Admin: open requests; Head: all requests of the own vertical without direct changes; hidden when empty (no approved text); Head sees open rows first and 5 rows before «Показати ще» |
+| Old and new value        | shown as `old → new`, amounts without a scheme                                                                                                                                       |
+| Vacancy history rows     | composed from the approved texts: «Запит на зміну бонусу» alone or with «: затверджено», «: відхилено», «: відкликано»                                                               |
+| Decisions                | only on «Бонуси»; the vacancy block shows the status and, for the author, the withdrawal                                                                                             |
+| Request dialog of a Head | no scheme field and no «next change» line; every choice submits with «Запропонувати суму»                                                                                            |
+| Live updates             | vacancy requests refresh through the vacancy change row; position requests emit none and are not live                                                                                |
+| `GET /bonus/changes`     | without the request right, a `decide` right withheld for lack of aal2 answers 401 `MFA_REQUIRED`                                                                                     |
+| Audit field `changeId`   | no Ukrainian label                                                                                                                                                                   |
+
+### Errata, slice g1
+
+| Point                        | As built                                                                                                                                              |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bonus.read`, scope own      | `EARNED`, `PAID`, `CANCELLED` by `recipient_id` in any vertical; `PLANNED` by the current owner inside the role vertical; `can()` has the same rule   |
+| `GET /bonus/parts` filters   | adds `positionId` (STORY-BONUS-14-1); `recipientId` means the recipient, or the owner while `PLANNED`; an own-only viewer asking for another gets 404 |
+| Default states               | `PLANNED` and `EARNED`; every state when `payoutMonth` is given                                                                                       |
+| Totals                       | every filter except `state`, so the four totals stay while the list shows some states                                                                 |
+| Order                        | `earned_on`, else `expected_on`, ascending, then `id`; no new index, about 20 ms per statement at 20 000 parts                                        |
+| `link`                       | present only when the viewer can open the application and the candidate is not deleted; `vacancyId` null without `vacancy.read`                       |
+| Grouping per recruiter       | not in the API; slice g2 groups or filters by `recipientId`                                                                                           |
+| Application bonus, who reads | Admin, Head Recruiter of the vertical, the current owner, or a reader of the application who has a visible part; others 404                           |
 
 ## 11. UI and performance
 
@@ -451,3 +509,10 @@ Superseded, not to be built:
 | Sourcer 180-day takeover; `app_setting.sourcing_ownership_window_days` stays unused                       | D51, Q-45                   |
 
 After acceptance, update `docs/erd.md`, `docs/authz-matrix.md`, `vacancyRewardChangeAllowed` references and ADR-008.
+
+### Owner decisions of 2026-12-29
+
+| Rule             | As built                                                                                                                                                                                                                              |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Own pass         | the current owner cannot pass or override-pass the own application: 403 `SELF_BENEFIT_FORBIDDEN` under the row lock, the card does not offer the action; an Admin may (`isOwnPass`)                                                   |
+| Automatic rehire | an earlier application of the candidate (merged ones included) with a `PASSED` or `FAILED` probation whose actual end is on or before the day of adding counts as the former-employee mark with that date; derived in the facts query |

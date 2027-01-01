@@ -71,7 +71,6 @@ export const MATRIX = `
 070 | bonus.mark_paid | G | 403 | 403 | 404 | 404 | 404 | G
 075 | bonus.payout_report.export | G | V | own | 404 | 404 | 404 | G
 076 | statistics.funnel.read | G | V | own | 404 | 404 | 404 | G
-077 | statistics.hr.read | G | V | 404 | 404 | 404 | 404 | G
 078 | statistics.bonus.read | G | V | own | 404 | 404 | 404 | G
 079 | statistics.export | G | V | own | 404 | 404 | 404 | G
 080 | settings.verticals.manage | G | 404 | 404 | 404 | 404 | 404 | 404

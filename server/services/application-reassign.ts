@@ -44,6 +44,7 @@ import {
 import { requestHash } from '../security/idempotency';
 import { consumeCandidateWriteLimit } from './shared/candidate-write';
 import { lockAuthors } from './shared/lock-authors';
+import { syncBonusParts } from './shared/sync-bonus-parts';
 
 const REASSIGN_OPERATION = 'application.reassign_owner';
 
@@ -198,6 +199,7 @@ export async function reassignApplicationOwners(
 
     const written: ReassignedApplications['items'] = [];
     for (const { item, row } of changes) {
+      await syncBonusParts(tx, ctx, row.id);
       const updated = await setApplicationOwner(tx, {
         id: row.id,
         expectedVersion: item.expectedVersion,

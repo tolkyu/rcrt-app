@@ -191,6 +191,7 @@ export function VacancyBasicsGroup({
           <Input
             {...props}
             {...register('title')}
+            defaultValue={title}
             className={CLEARANCE}
             autoComplete="off"
             enterKeyHint="next"

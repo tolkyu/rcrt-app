@@ -10,9 +10,13 @@ import {
 import { getQueryClient } from '@/server/query/query-client';
 import { effectiveGrants } from '@/server/services/me';
 import { requireSession } from '../../_lib/session';
+import { prefetchApplicationBonus } from './_lib/application-bonus';
 import { loadCandidateCard } from './_lib/card';
 
-type Props = { params: Promise<{ candidateId: string }> };
+type Props = {
+  params: Promise<{ candidateId: string }>;
+  searchParams?: Promise<{ app?: string | string[] }>;
+};
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const [{ candidateId }, t] = await Promise.all([
@@ -23,7 +27,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: result?.kind === 'ok' ? result.card.fullName : t('title') };
 }
 
-export default async function CandidateCardPage({ params }: Props) {
+export default async function CandidateCardPage({
+  params,
+  searchParams,
+}: Props) {
   const { candidateId } = await params;
   const [ctx, result] = await Promise.all([
     requireSession(),
@@ -38,6 +45,12 @@ export default async function CandidateCardPage({ params }: Props) {
       pages: [result.history],
       pageParams: [null],
     });
+  await prefetchApplicationBonus(
+    ctx,
+    queryClient,
+    result.card,
+    (await searchParams)?.app,
+  );
   const owned = candidateCardQuery(id).queryKey;
   return (
     <HydrationBoundary

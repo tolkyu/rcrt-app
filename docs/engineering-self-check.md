@@ -23,6 +23,11 @@ Run this list before you hand work to QA or review. Every item comes from a revi
 - [ ] A cron route answers 404 without a valid secret, the same as `files-cleanup`; a POST route without a body still needs the JSON content-type and gets a `{}` body in Postman cases.
 - [ ] No `as VisibleCandidate` (or any cast to a branded scope type) outside `server/authz/candidate-scope.ts`; only `findVisibleCandidateOrThrow` creates it (SEC-ADR-021 R-5).
 - [ ] No PII in query strings (SEC-ADR-021 B-6): free-text search that can hold names, phones or emails goes in a POST body, never in a page URL, request query, log line or Sentry breadcrumb.
+- [ ] A status that is only derived comes back when its condition reverses (a reopened vacancy revived a closed request). Store terminal statuses in the transaction of every path that causes them.
+
+- [ ] A nested `NextIntlClientProvider` replaces the messages: a new namespace used under it is added to its picker (`lib/i18n/*-messages.ts`), and a component test renders with that picker and throws on `onError`.
+
+- [ ] A server side effect on another query family (a vacancy close that ends a bonus request) invalidates that family in the acting tab and in `realtime-invalidation`.
 
 ## Lazy code (`import()`, `next/dynamic`, `React.lazy`)
 
@@ -108,3 +113,4 @@ Run this list before you hand work to QA or review. Every item comes from a revi
 - [ ] A route that hands a credential to script (access token, signed URL) has a per-user rate limit with a 429 test, and the client stops renewing when the server answers with no session or no grants.
 - [ ] A new client bridge or shell component imports no zod runtime; validate payloads by hand and load schemas lazily (`schema: () => import(...)`). Run `perf:size` on a route that uses the shell: one zod import added 29 kB gzip.
 - [ ] An identifier placed in a broadcast payload is listed in the ADR with who can correlate it, or left out.
+- [ ] A backdated effective date resolves who and what applied on that date, not at save time. Test a reassignment between the effective date and the save.

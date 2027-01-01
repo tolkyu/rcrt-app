@@ -44,6 +44,7 @@ export const BONUS_EVENT_PAYLOADS = {
       changeId: id,
       from: positionTerms,
       to: positionTerms,
+      supersededChangeId: id.optional(),
       ...addressed,
     })
     .strict(),
@@ -52,6 +53,7 @@ export const BONUS_EVENT_PAYLOADS = {
       changeId: id,
       from: vacancyTerms,
       to: vacancyTerms,
+      supersededChangeId: id.optional(),
       ...addressed,
     })
     .strict(),
@@ -93,7 +95,6 @@ const REASONED_TYPES: ReadonlySet<string> = new Set<
   keyof typeof BONUS_EVENT_PAYLOADS
 >([
   'position.bonus_changed',
-  'vacancy.bonus_changed',
   'bonus.change_requested',
   'bonus.change_declined',
   'bonus.payment_undone',
@@ -106,9 +107,13 @@ export function assertBonusEnvelope(event: {
 }): void {
   if (!Object.hasOwn(BONUS_EVENT_PAYLOADS, event.type)) return;
   if (event.sensitivity !== 'BONUS') throw new Error(`${event.type} is BONUS`);
-  const validPii = REASONED_TYPES.has(event.type)
-    ? reasonPii.safeParse(event.pii).success
-    : event.pii === null;
+  const reasoned = reasonPii.safeParse(event.pii).success;
+  const validPii =
+    event.type === 'vacancy.bonus_changed'
+      ? reasoned || event.pii === null
+      : REASONED_TYPES.has(event.type)
+        ? reasoned
+        : event.pii === null;
   if (!validPii)
     throw new Error(`${event.type} holds only a reason, where one is required`);
 }

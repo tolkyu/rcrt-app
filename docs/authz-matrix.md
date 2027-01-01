@@ -186,14 +186,13 @@ Interview/polygraph/offer/probation sub-objects are always read through `applica
 
 ### 2.5 Statistics (STAT-07/08)
 
-| Permission                                                                                 | ADM | HREC | REC                  | HHR | HR  | TL  | FIN |
-| ------------------------------------------------------------------------------------------ | --- | ---- | -------------------- | --- | --- | --- | --- |
-| `statistics.funnel.read` (funnel, conversion, time, sources, TL metrics, who-brought-whom) | G   | V    | own (`recruiter_id`) | —   | —   | —   | G   |
-| `statistics.hr.read` (polygraph/offer/probation stages)                                    | G   | V    | —                    | —   | —   | —   | G   |
-| `statistics.bonus.read`                                                                    | G   | V    | own (`recruiter_id`) | —   | —   | —   | G   |
-| `statistics.export` (same scope as the section read)                                       | G   | V    | own                  | —   | —   | —   | G   |
+| Permission                                                                                 | ADM | HREC | REC                    | HHR | HR  | TL  | FIN |
+| ------------------------------------------------------------------------------------------ | --- | ---- | ---------------------- | --- | --- | --- | --- |
+| `statistics.funnel.read` (funnel, conversion, time, sources, TL metrics, who-brought-whom) | G   | V    | own (event-day credit) | —   | —   | —   | G   |
+| `statistics.bonus.read`                                                                    | G   | V    | own (`recruiter_id`)   | —   | —   | —   | G   |
+| `statistics.export` (same scope as the section read)                                       | G   | V    | own                    | —   | —   | —   | G   |
 
-Head HR, HR and Team Lead have no statistics (D311).
+Head HR, HR and Team Lead have no statistics (D311). `statistics.hr.read` is removed (ADR-033). The funnel/statistics scope uses event-day credited owner and only the verticals of the same grant; mixed grants are OR-ed per vertical. Options expose only grant verticals, their positions and Team Leads; recruiter entries use GLOBAL/VERTICAL grants only, including inactive current/former owners. Recruiter-only `recruiterId` and every unavailable filter id return 404.
 
 `dashboard.kpi.read` (KPI row on «Головна», `GET /dashboard/kpi`, D311): ADM `G`; HREC, REC, HHR, HR `V`; TL and FIN 404. It is only the gate: the four counts use the read scopes of the roles that hold this code, so a Team Lead grant of the same person adds nothing.
 
@@ -224,7 +223,7 @@ Finance rows (Q-23, owner): candidate-level rows in payout reports / who-brought
 | candidate   | V               | `c.vertical_id = ANY(:V)` (CAND-06)                                                                                                                                                                                                                          | `candidate(vertical_id, last_activity_at DESC, id DESC) WHERE LIVE` (IDX-14)                                                          |
 | candidate   | own / V≥P / sub | `c.vertical_id = ANY(:V) AND (` `c.sourcer_id = :me OR c.owner_id = :me` (own only) `OR c.id IN (SELECT a.candidate_id FROM application a WHERE <application predicate for same scope> AND a.deleted_at IS NULL))` — exact builders: ADR-021 §Scope builders | IDX-15, N31 (own); IDX-06/12 (own), IDX-08 (V≥P), IDX-07 (sub)                                                                        |
 | bonus_part  | V / own         | `p.vertical_id = ANY(:V)` / `p.recipient_id = :me`, or `a.owner_id = :me` while `PLANNED`                                                                                                                                                                    | `bonus_part(recipient_id, state, id)`, `(vertical_id, state, id)`                                                                     |
-| stat_*      | V / own         | `s.vertical_id = ANY(:V)` / `s.<subject>_id = :me`                                                                                                                                                                                                           | `(vertical_id, day)`, `(<subject>_id, day)`                                                                                           |
+| statistics  | V / own         | `a.vertical_id = ANY(:V)` / `(a.vertical_id = ANY(:V) AND creditedOwner(event_day) = :me)`                                                                                                                                                                   | ADR-033 N0-N9; no daily tables                                                                                                        |
 
 CAND-06 invariant: `application.vertical_id = candidate.vertical_id` (checked at application create → 409 `CANDIDATE_VERTICAL_MISMATCH`; transfer requires no active applications; closed applications keep their historical vertical).
 Denormalised for index-only scoping (kept consistent by the service in the same transaction): `application.vertical_id`, `application.position_id`, `application.team_lead_id` (copied from the vacancy at creation; follows a Team Lead change only while the application is `NEW`/`IN_WORK`, D189; frozen from SUBMITTED_TO_TL, so the `sub` scope and routing history stay stable), `application.max_stage_reached` (monotonic except force/move-back recompute), `bonus_part.vertical_id`.
@@ -246,7 +245,7 @@ Soft delete: every predicate is AND-ed with `deleted_at IS NULL` except in `arch
 | Notifications                       | Recipients resolved by evaluating `can(recipientCtx, 'application.read', ref)`; payload holds ids only; labels resolved at read time through scoped joins                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | Mentions                            | Picker lists only users for whom `can(userCtx, <entity>.read, ref)` is true (≤ vertical users, in memory)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | Realtime                            | Opaque ids only, no `actorId`; private channels only; no client INSERT; topics authorised per vertical (ADR-007, DG-11)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Statistics & exports                | Scope predicate on aggregate subject columns; Finance only here                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Statistics & exports                | Live indexed application/event queries with event-day credit (ADR-033); Finance restricted DTOs                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | Error messages                      | 409/400 bodies never include data of other objects (e.g. "active application exists" says nothing about which vacancy if not visible)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 ## 5. Custom roles (ROLE-04) — no schema rewrite
@@ -382,7 +381,6 @@ export type PermissionCode =
   | 'bonus.mark_paid'
   | 'bonus.payout_report.export'
   | 'statistics.funnel.read'
-  | 'statistics.hr.read'
   | 'statistics.bonus.read'
   | 'statistics.export'
   | 'settings.verticals.manage'
@@ -567,17 +565,9 @@ export declare function scopeWhere<
   R extends 'vacancy' | 'application' | 'candidate' | 'bonus_part',
 >(ctx: AuthContext, resource: R, permission: PermissionsOn<R>): SQL;
 
-export type StatTable =
-  | 'stat_recruiter_daily'
-  | 'stat_vacancy_daily'
-  | 'stat_hr_daily'
-  | 'stat_rejection_daily'
-  | 'stat_bonus_monthly';
-export declare function statisticsScopeWhere(
+export declare function statisticsWhere(
   ctx: AuthContext,
-  permission:
-    'statistics.funnel.read' | 'statistics.hr.read' | 'statistics.bonus.read',
-  table: StatTable,
+  columns: { readonly verticalId: SQL; readonly recruiterId: SQL },
 ): SQL;
 
 /** Scoped single fetch: null from the repository ⇒ NotFoundError(404). */

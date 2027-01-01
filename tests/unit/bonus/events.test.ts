@@ -129,7 +129,7 @@ describe('bonus events [BONUS-13..21, ADR-032 §8.3]', () => {
   it.each(types)('%s holds only the reason it needs', async (type) => {
     const refused: EventDraft['pii'][] = reasoned.has(type)
       ? [
-          null,
+          ...(type === 'vacancy.bonus_changed' ? [] : [null]),
           { reason: '' },
           { reason: ' \n\t ' },
           { reason: 'x'.repeat(501) },

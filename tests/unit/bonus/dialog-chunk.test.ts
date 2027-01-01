@@ -59,6 +59,7 @@ it('keeps the page and says so when the dialog chunk fails to load', async () =>
           defaultVertical: 'all',
           initialLayout: 'table',
           canEdit: true,
+          requestMode: null,
         }),
       }),
     }),

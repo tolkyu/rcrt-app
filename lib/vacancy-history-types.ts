@@ -24,8 +24,17 @@ export const APPLICATION_SUBJECT_EVENT_TYPES = [
   ...PROBATION_HISTORY_TYPES,
 ] as const;
 
+export const BONUS_REQUEST_EVENT_TYPES = [
+  'bonus.change_requested',
+  'bonus.change_approved',
+  'bonus.change_declined',
+  'bonus.change_withdrawn',
+] as const;
+
 export const VACANCY_HISTORY_EVENT_TYPES = [
   ...VACANCY_SUBJECT_EVENT_TYPES,
+  'vacancy.bonus_changed',
+  ...BONUS_REQUEST_EVENT_TYPES,
   ...APPLICATION_SUBJECT_EVENT_TYPES,
 ] as const;
 export type VacancyHistoryEventType =

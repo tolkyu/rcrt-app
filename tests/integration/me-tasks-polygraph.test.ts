@@ -1,3 +1,4 @@
+import { applicationTasks } from '../support/application-tasks';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { MyTasks } from '../../lib/schemas/tasks';
@@ -67,7 +68,7 @@ function queueRoute(args: Args, identity: Identity) {
 }
 
 const polygraphTasks = (body: MyTasks | null) =>
-  (body?.items ?? [])
+  applicationTasks(body?.items ?? [])
     .filter((item) => item.kind.startsWith('POLYGRAPH_'))
     .map((item) => `${item.kind}:${item.applicationId}`)
     .sort();

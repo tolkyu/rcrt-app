@@ -1,0 +1,10 @@
+CREATE INDEX "statistics_application_added_idx" ON "app"."application" USING btree ("created_at" DESC NULLS LAST,"id" DESC NULLS LAST) INCLUDE ("candidate_id", "vertical_id", "owner_id") WHERE "app"."application"."deleted_at" is null and "app"."application"."source_type" <> 'ROUTED';--> statement-breakpoint
+CREATE INDEX "statistics_application_decision_idx" ON "app"."application" USING btree ("tl_decided_at","team_lead_id") WHERE "app"."application"."deleted_at" is null and "app"."application"."tl_decided_at" is not null;--> statement-breakpoint
+CREATE INDEX "statistics_application_rejected_idx" ON "app"."application" USING btree ("closed_at") WHERE "app"."application"."deleted_at" is null and "app"."application"."stage" = 'REJECTED' and not "app"."application"."routed";--> statement-breakpoint
+CREATE INDEX "statistics_owner_history_idx" ON "app"."entity_event" USING btree ("application_id","occurred_at","id") WHERE "app"."entity_event"."type" = 'application.owner_reassigned';--> statement-breakpoint
+CREATE INDEX "statistics_offer_sent_idx" ON "app"."offer" USING btree ("sent_at","application_id") WHERE "app"."offer"."sent_at" is not null;--> statement-breakpoint
+CREATE INDEX "statistics_offer_accepted_idx" ON "app"."offer" USING btree ("accepted_at","application_id") WHERE "app"."offer"."status" = 'ACCEPTED';--> statement-breakpoint
+CREATE INDEX "statistics_polygraph_reviewed_idx" ON "app"."polygraph" USING btree ("reviewed_at") WHERE "app"."polygraph"."status" in ('PASSED','FAILED');--> statement-breakpoint
+CREATE INDEX "statistics_probation_start_idx" ON "app"."probation" USING btree ("start_date","application_id");--> statement-breakpoint
+CREATE INDEX "statistics_probation_passed_idx" ON "app"."probation" USING btree ("actual_end_date","application_id") WHERE "app"."probation"."status" = 'PASSED';--> statement-breakpoint
+CREATE INDEX "statistics_reschedule_created_idx" ON "app"."reschedule_request" USING btree ("created_at");

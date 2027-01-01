@@ -29,8 +29,19 @@ export const queryKeys = {
     audience
       ? (['rejection-reasons', audience] as const)
       : (['rejection-reasons'] as const),
+  bonusParts: (filters: Readonly<Record<string, string | undefined>>) =>
+    ['bonus', 'parts', filters] as const,
+  bonusPartOptions: () => ['bonus', 'part-options'] as const,
   bonusAll: () => ['bonus'] as const,
   bonusPositions: () => ['bonus', 'positions'] as const,
+  bonusLaunch: () => ['bonus', 'launch'] as const,
+  bonusRequestsAll: () => ['bonus', 'requests'] as const,
+  bonusRequests: (mode: 'decide' | 'request') =>
+    ['bonus', 'requests', mode] as const,
+  vacancyBonusAll: (id: string) =>
+    ['bonus', 'vacancy', id.toLowerCase()] as const,
+  vacancyBonus: (id: string, positionId: string | null) =>
+    ['bonus', 'vacancy', id.toLowerCase(), positionId] as const,
   positionsAll: () => ['positions'] as const,
   positions: (filters: Readonly<{ status: string; verticalId?: string }>) =>
     ['positions', filters] as const,
@@ -142,6 +153,18 @@ export const queryKeys = {
       candidateId.toLowerCase(),
       positionId,
       sourceApplicationId?.toLowerCase() ?? null,
+    ] as const,
+  candidateBonus: (
+    candidateId: string,
+    applicationId: string,
+    version: number,
+  ) =>
+    [
+      'candidate',
+      candidateId.toLowerCase(),
+      'bonus',
+      applicationId.toLowerCase(),
+      version,
     ] as const,
   candidate: (id: string) => ['candidate', id.toLowerCase()] as const,
   candidatePolygraph: (candidateId: string, applicationId: string) =>

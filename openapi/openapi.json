@@ -22,11 +22,71 @@
       }
     },
     "schemas": {
-      "CancellationText": {
+      "ApplicationBonus": {
         "type": "object",
-        "properties": { "text": { "type": ["string", "null"] } },
-        "required": ["text"],
-        "additionalProperties": false
+        "properties": {
+          "terms": {
+            "type": ["object", "null"],
+            "properties": {
+              "amountMinor": { "type": "string" },
+              "scheme": { "type": "string", "enum": ["SPLIT_30_70", "FULL"] }
+            },
+            "required": ["amountMinor", "scheme"],
+            "description": "The fixed terms; only for an Admin, the Head Recruiter of the vertical and the current owner."
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "kind": { "type": "string", "enum": ["DAY_30", "PASS"] },
+                "share": {
+                  "anyOf": [
+                    { "type": "number", "enum": [30] },
+                    { "type": "number", "enum": [70] },
+                    { "type": "number", "enum": [100] }
+                  ],
+                  "description": "Percent of the amount that this part pays."
+                },
+                "state": {
+                  "type": "string",
+                  "enum": ["PLANNED", "EARNED", "PAID", "CANCELLED"]
+                },
+                "amountMinor": { "type": "string" },
+                "expectedOn": { "type": "string", "format": "date" },
+                "earnedOn": { "type": ["string", "null"], "format": "date" },
+                "payoutMonth": {
+                  "type": ["string", "null"],
+                  "pattern": "^(?!0000)\\d{4}-(0[1-9]|1[0-2])$",
+                  "description": "Calendar month `YYYY-MM`."
+                },
+                "recruiter": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "fullName": { "type": "string" },
+                    "isActive": { "type": "boolean" }
+                  },
+                  "required": ["id", "fullName", "isActive"],
+                  "description": "The recipient; while `PLANNED` the current owner of the application."
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "share",
+                "state",
+                "amountMinor",
+                "expectedOn",
+                "earnedOn",
+                "payoutMonth",
+                "recruiter"
+              ]
+            }
+          }
+        },
+        "required": ["terms", "parts"]
       },
       "Problem": {
         "type": "object",
@@ -54,6 +114,12 @@
         },
         "required": ["type", "status", "code", "requestId"],
         "description": "RFC 9457 problem details; `code` is a stable error code."
+      },
+      "CancellationText": {
+        "type": "object",
+        "properties": { "text": { "type": ["string", "null"] } },
+        "required": ["text"],
+        "additionalProperties": false
       },
       "FirstDayNoShow": {
         "type": "object",
@@ -2203,7 +2269,8 @@
           },
           "reason": { "type": "string" },
           "requestedAt": { "type": "string", "format": "date-time" },
-          "decidedAt": { "type": ["string", "null"], "format": "date-time" }
+          "decidedAt": { "type": ["string", "null"], "format": "date-time" },
+          "declineReason": { "type": ["string", "null"] }
         },
         "required": [
           "id",
@@ -2214,8 +2281,29 @@
           "status",
           "reason",
           "requestedAt",
-          "decidedAt"
+          "decidedAt",
+          "declineReason"
         ]
+      },
+      "ApproveBonusChange": {
+        "type": "object",
+        "properties": {
+          "scheme": { "type": "string", "enum": ["SPLIT_30_70", "FULL"] }
+        },
+        "additionalProperties": false
+      },
+      "DeclineBonusChange": {
+        "type": "object",
+        "properties": {
+          "reason": { "type": "string", "minLength": 1, "maxLength": 500 }
+        },
+        "required": ["reason"],
+        "additionalProperties": false
+      },
+      "WithdrawBonusChange": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
       },
       "CreateBonusChange": {
         "oneOf": [
@@ -2225,7 +2313,7 @@
               "target": {
                 "type": "object",
                 "properties": {
-                  "type": { "type": "string", "enum": ["POSITION"] },
+                  "type": { "type": "string", "enum": ["POSITION", "VACANCY"] },
                   "id": { "type": "string", "format": "uuid" }
                 },
                 "required": ["type", "id"],
@@ -2235,7 +2323,7 @@
               "expected": {
                 "type": "object",
                 "properties": {
-                  "override": { "type": "boolean", "enum": [false] },
+                  "override": { "type": "boolean" },
                   "amountMinor": {
                     "type": ["string", "null"],
                     "description": "USD minor units as a string: whole dollars from 1 to 1 000 000 (a multiple of 100).",
@@ -2248,7 +2336,7 @@
                 },
                 "required": ["override", "amountMinor", "scheme"],
                 "additionalProperties": false,
-                "description": "The values the client last read; different current values answer 409 STALE_STATE."
+                "description": "The values the client last read (a vacancy: its own override and amount, scheme null); different current values answer 409 STALE_STATE."
               },
               "mode": { "type": "string", "enum": ["SET"] },
               "amountMinor": {
@@ -2259,7 +2347,7 @@
               "scheme": {
                 "type": "string",
                 "enum": ["SPLIT_30_70", "FULL"],
-                "description": "Omitted keeps the scheme of the position; a position without one needs it."
+                "description": "Position only. Omitted keeps the scheme of the position; a position without one needs it."
               }
             },
             "required": ["target", "reason", "expected", "mode", "amountMinor"],
@@ -2271,7 +2359,7 @@
               "target": {
                 "type": "object",
                 "properties": {
-                  "type": { "type": "string", "enum": ["POSITION"] },
+                  "type": { "type": "string", "enum": ["POSITION", "VACANCY"] },
                   "id": { "type": "string", "format": "uuid" }
                 },
                 "required": ["type", "id"],
@@ -2281,7 +2369,7 @@
               "expected": {
                 "type": "object",
                 "properties": {
-                  "override": { "type": "boolean", "enum": [false] },
+                  "override": { "type": "boolean" },
                   "amountMinor": {
                     "type": ["string", "null"],
                     "description": "USD minor units as a string: whole dollars from 1 to 1 000 000 (a multiple of 100).",
@@ -2294,14 +2382,373 @@
                 },
                 "required": ["override", "amountMinor", "scheme"],
                 "additionalProperties": false,
-                "description": "The values the client last read; different current values answer 409 STALE_STATE."
+                "description": "The values the client last read (a vacancy: its own override and amount, scheme null); different current values answer 409 STALE_STATE."
               },
               "mode": { "type": "string", "enum": ["REMOVE"] }
             },
             "required": ["target", "reason", "expected", "mode"],
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "target": {
+                "type": "object",
+                "properties": {
+                  "type": { "type": "string", "enum": ["POSITION", "VACANCY"] },
+                  "id": { "type": "string", "format": "uuid" }
+                },
+                "required": ["type", "id"],
+                "additionalProperties": false
+              },
+              "reason": { "type": "string", "minLength": 1, "maxLength": 500 },
+              "expected": {
+                "type": "object",
+                "properties": {
+                  "override": { "type": "boolean" },
+                  "amountMinor": {
+                    "type": ["string", "null"],
+                    "description": "USD minor units as a string: whole dollars from 1 to 1 000 000 (a multiple of 100).",
+                    "example": "100000"
+                  },
+                  "scheme": {
+                    "type": ["string", "null"],
+                    "enum": ["SPLIT_30_70", "FULL", null]
+                  }
+                },
+                "required": ["override", "amountMinor", "scheme"],
+                "additionalProperties": false,
+                "description": "The values the client last read (a vacancy: its own override and amount, scheme null); different current values answer 409 STALE_STATE."
+              },
+              "mode": { "type": "string", "enum": ["INHERIT"] }
+            },
+            "required": ["target", "reason", "expected", "mode"],
+            "additionalProperties": false
           }
         ]
+      },
+      "BonusChangeList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "target": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": ["POSITION", "VACANCY"]
+                    },
+                    "id": { "type": "string", "format": "uuid" }
+                  },
+                  "required": ["type", "id"]
+                },
+                "mode": {
+                  "type": "string",
+                  "enum": ["SET", "REMOVE", "INHERIT"]
+                },
+                "amountMinor": { "type": ["string", "null"] },
+                "scheme": {
+                  "type": ["string", "null"],
+                  "enum": ["SPLIT_30_70", "FULL", null]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "PENDING",
+                    "APPROVED",
+                    "DECLINED",
+                    "WITHDRAWN",
+                    "SUPERSEDED"
+                  ]
+                },
+                "reason": { "type": "string" },
+                "requestedAt": { "type": "string", "format": "date-time" },
+                "decidedAt": {
+                  "type": ["string", "null"],
+                  "format": "date-time"
+                },
+                "declineReason": { "type": ["string", "null"] },
+                "verticalId": { "type": "string", "format": "uuid" },
+                "targetName": { "type": "string" },
+                "requestedByName": { "type": "string" },
+                "own": { "type": "boolean" },
+                "base": {
+                  "type": "object",
+                  "properties": {
+                    "override": { "type": "boolean" },
+                    "amountMinor": { "type": ["string", "null"] },
+                    "scheme": {
+                      "type": ["string", "null"],
+                      "enum": ["SPLIT_30_70", "FULL", null]
+                    }
+                  },
+                  "required": ["override", "amountMinor", "scheme"]
+                }
+              },
+              "required": [
+                "id",
+                "target",
+                "mode",
+                "amountMinor",
+                "scheme",
+                "status",
+                "reason",
+                "requestedAt",
+                "decidedAt",
+                "declineReason",
+                "verticalId",
+                "targetName",
+                "requestedByName",
+                "own",
+                "base"
+              ]
+            }
+          },
+          "nextCursor": { "type": ["string", "null"] }
+        },
+        "required": ["items", "nextCursor"],
+        "description": "Newest first."
+      },
+      "BonusLaunch": {
+        "type": "object",
+        "properties": {
+          "launched": { "type": "boolean" },
+          "applicationCount": { "type": "integer", "minimum": 0 },
+          "positions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "positionId": { "type": "string", "format": "uuid" },
+                "positionName": { "type": "string" },
+                "applicationCount": { "type": "integer", "minimum": 0 },
+                "hasAmount": { "type": "boolean" }
+              },
+              "required": [
+                "positionId",
+                "positionName",
+                "applicationCount",
+                "hasAmount"
+              ]
+            }
+          }
+        },
+        "required": ["launched", "applicationCount", "positions"]
+      },
+      "ApplyBonusLaunch": {
+        "type": "object",
+        "properties": { "confirm": { "type": "boolean", "enum": [true] } },
+        "required": ["confirm"],
+        "additionalProperties": false
+      },
+      "BonusPayoutResult": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "state": { "type": "string", "enum": ["PAID", "EARNED"] },
+                "amountMinor": { "type": "string", "pattern": "^[1-9]\\d*$" },
+                "earnedOn": { "type": "string", "format": "date" },
+                "payoutMonth": {
+                  "type": ["string", "null"],
+                  "pattern": "^(?!0000)\\d{4}-(0[1-9]|1[0-2])$"
+                },
+                "paidAt": { "type": ["string", "null"], "format": "date-time" },
+                "paidBy": { "type": ["string", "null"], "format": "uuid" }
+              },
+              "required": [
+                "id",
+                "state",
+                "amountMinor",
+                "earnedOn",
+                "payoutMonth",
+                "paidAt",
+                "paidBy"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["items"],
+        "additionalProperties": false
+      },
+      "BonusPartOptions": {
+        "type": "object",
+        "properties": {
+          "positions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "name": { "type": "string" }
+              },
+              "required": ["id", "name"]
+            }
+          },
+          "recruiters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "fullName": { "type": "string" },
+                "isActive": { "type": "boolean" }
+              },
+              "required": ["id", "fullName", "isActive"]
+            }
+          },
+          "verticals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "name": { "type": "string" }
+              },
+              "required": ["id", "name"]
+            }
+          }
+        },
+        "required": ["positions", "recruiters", "verticals"],
+        "description": "Filter values that occur in the readable parts."
+      },
+      "BonusPartList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "kind": { "type": "string", "enum": ["DAY_30", "PASS"] },
+                "share": {
+                  "anyOf": [
+                    { "type": "number", "enum": [30] },
+                    { "type": "number", "enum": [70] },
+                    { "type": "number", "enum": [100] }
+                  ],
+                  "description": "Percent of the amount that this part pays."
+                },
+                "state": {
+                  "type": "string",
+                  "enum": ["PLANNED", "EARNED", "PAID", "CANCELLED"]
+                },
+                "amountMinor": { "type": "string" },
+                "expectedOn": { "type": "string", "format": "date" },
+                "earnedOn": { "type": ["string", "null"], "format": "date" },
+                "payoutMonth": {
+                  "type": ["string", "null"],
+                  "pattern": "^(?!0000)\\d{4}-(0[1-9]|1[0-2])$",
+                  "description": "Calendar month `YYYY-MM`."
+                },
+                "recruiter": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "fullName": { "type": "string" },
+                    "isActive": { "type": "boolean" }
+                  },
+                  "required": ["id", "fullName", "isActive"],
+                  "description": "The recipient; while `PLANNED` the current owner of the application."
+                },
+                "verticalId": { "type": "string", "format": "uuid" },
+                "candidate": {
+                  "type": "object",
+                  "properties": {
+                    "number": { "type": "string" },
+                    "fullName": {
+                      "type": ["string", "null"],
+                      "description": "`null` for a deleted or purged candidate."
+                    }
+                  },
+                  "required": ["number", "fullName"]
+                },
+                "vacancyTitle": { "type": "string" },
+                "positionName": { "type": ["string", "null"] },
+                "link": {
+                  "type": "object",
+                  "properties": {
+                    "candidateId": { "type": "string", "format": "uuid" },
+                    "applicationId": { "type": "string", "format": "uuid" },
+                    "vacancyId": {
+                      "type": ["string", "null"],
+                      "format": "uuid"
+                    }
+                  },
+                  "required": ["candidateId", "applicationId", "vacancyId"],
+                  "description": "Only for a viewer who can open the application; absent for Finance."
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "share",
+                "state",
+                "amountMinor",
+                "expectedOn",
+                "earnedOn",
+                "payoutMonth",
+                "recruiter",
+                "verticalId",
+                "candidate",
+                "vacancyTitle",
+                "positionName"
+              ]
+            }
+          },
+          "totals": {
+            "type": "object",
+            "properties": {
+              "PLANNED": {
+                "type": "object",
+                "properties": {
+                  "count": { "type": "integer", "minimum": 0 },
+                  "amountMinor": { "type": "string" }
+                },
+                "required": ["count", "amountMinor"]
+              },
+              "EARNED": {
+                "type": "object",
+                "properties": {
+                  "count": { "type": "integer", "minimum": 0 },
+                  "amountMinor": { "type": "string" }
+                },
+                "required": ["count", "amountMinor"]
+              },
+              "PAID": {
+                "type": "object",
+                "properties": {
+                  "count": { "type": "integer", "minimum": 0 },
+                  "amountMinor": { "type": "string" }
+                },
+                "required": ["count", "amountMinor"]
+              },
+              "CANCELLED": {
+                "type": "object",
+                "properties": {
+                  "count": { "type": "integer", "minimum": 0 },
+                  "amountMinor": { "type": "string" }
+                },
+                "required": ["count", "amountMinor"]
+              }
+            },
+            "description": "Every filter except `state` applies; one entry for each state."
+          },
+          "nextCursor": { "type": ["string", "null"] }
+        },
+        "required": ["items", "totals", "nextCursor"],
+        "description": "The date of a row is `earnedOn`, else `expectedOn`."
       },
       "BonusPositionList": {
         "type": "object",
@@ -2319,6 +2766,31 @@
                 "scheme": {
                   "type": ["string", "null"],
                   "enum": ["SPLIT_30_70", "FULL", null]
+                },
+                "pendingChange": {
+                  "type": ["object", "null"],
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "mode": {
+                      "type": "string",
+                      "enum": ["SET", "REMOVE", "INHERIT"]
+                    },
+                    "amountMinor": { "type": ["string", "null"] },
+                    "reason": { "type": "string" },
+                    "requestedAt": { "type": "string", "format": "date-time" },
+                    "requestedByName": { "type": "string" },
+                    "own": { "type": "boolean" }
+                  },
+                  "required": [
+                    "id",
+                    "mode",
+                    "amountMinor",
+                    "reason",
+                    "requestedAt",
+                    "requestedByName",
+                    "own"
+                  ],
+                  "description": "Only for holders of a bonus decide or request right in the vertical of the row."
                 }
               },
               "required": [
@@ -5273,6 +5745,26 @@
           {
             "type": "object",
             "properties": {
+              "at": { "type": "string", "format": "date-time" },
+              "kind": { "type": "string", "enum": ["BONUS_REQUEST"] },
+              "source": { "type": "string", "enum": ["SYSTEM"] },
+              "changeId": { "type": "string", "format": "uuid" },
+              "targetName": { "type": "string" },
+              "requestedByName": { "type": "string" }
+            },
+            "required": [
+              "at",
+              "kind",
+              "source",
+              "changeId",
+              "targetName",
+              "requestedByName"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
               "applicationId": { "type": "string", "format": "uuid" },
               "candidateId": { "type": "string", "format": "uuid" },
               "candidateName": { "type": ["string", "null"] },
@@ -7063,6 +7555,75 @@
         },
         "required": ["items"]
       },
+      "VacancyBonus": {
+        "type": "object",
+        "properties": {
+          "terms": {
+            "type": ["object", "null"],
+            "properties": {
+              "amountMinor": { "type": "string" },
+              "scheme": { "type": "string", "enum": ["SPLIT_30_70", "FULL"] }
+            },
+            "required": ["amountMinor", "scheme"]
+          },
+          "source": {
+            "type": "string",
+            "enum": ["POSITION", "VACANCY", "REMOVED", "NONE"]
+          },
+          "pendingChange": {
+            "type": ["object", "null"],
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "mode": {
+                "type": "string",
+                "enum": ["SET", "REMOVE", "INHERIT"]
+              },
+              "amountMinor": { "type": ["string", "null"] },
+              "reason": { "type": "string" },
+              "requestedAt": { "type": "string", "format": "date-time" },
+              "requestedByName": { "type": "string" },
+              "own": { "type": "boolean" }
+            },
+            "required": [
+              "id",
+              "mode",
+              "amountMinor",
+              "reason",
+              "requestedAt",
+              "requestedByName",
+              "own"
+            ],
+            "description": "Only for holders of a bonus decide or request right."
+          },
+          "nextChangeFrom": {
+            "type": ["string", "null"],
+            "format": "date",
+            "description": "Only for holders of a bonus decide or request right: the first day of the next change, null when a change is possible today."
+          },
+          "editing": {
+            "type": "object",
+            "properties": {
+              "override": { "type": "boolean" },
+              "amountMinor": { "type": ["string", "null"] },
+              "positionScheme": {
+                "type": ["string", "null"],
+                "enum": ["SPLIT_30_70", "FULL", null]
+              },
+              "correction": { "type": "boolean" },
+              "nextChangeIfSaved": { "type": "string", "format": "date" }
+            },
+            "required": [
+              "override",
+              "amountMinor",
+              "positionScheme",
+              "correction",
+              "nextChangeIfSaved"
+            ],
+            "description": "Only for holders of a bonus decide or request right: the stored values to send as `expected`, and whether a save now is the 24-hour correction."
+          }
+        },
+        "required": ["terms", "source"]
+      },
       "VacancyDetail": {
         "type": "object",
         "properties": {
@@ -7915,6 +8476,121 @@
                   "reason": { "type": "string" }
                 },
                 "required": ["from", "to"]
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "type"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"]
+              },
+              "type": { "type": "string", "enum": ["vacancy.bonus_changed"] },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "object",
+                    "properties": {
+                      "override": { "type": "boolean" },
+                      "amountMinor": { "type": ["string", "null"] }
+                    },
+                    "required": ["override", "amountMinor"]
+                  },
+                  "to": {
+                    "type": "object",
+                    "properties": {
+                      "override": { "type": "boolean" },
+                      "amountMinor": { "type": ["string", "null"] }
+                    },
+                    "required": ["override", "amountMinor"]
+                  },
+                  "reason": { "type": "string" }
+                },
+                "required": ["from", "to"]
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "type"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"]
+              },
+              "type": { "type": "string", "enum": ["bonus.change_requested"] },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "enum": ["SET", "REMOVE", "INHERIT"]
+                  },
+                  "amountMinor": { "type": ["string", "null"] },
+                  "reason": { "type": "string" }
+                },
+                "required": ["mode", "amountMinor"]
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "type"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"]
+              },
+              "type": { "type": "string", "enum": ["bonus.change_declined"] },
+              "data": {
+                "type": "object",
+                "properties": { "reason": { "type": "string" } },
+                "required": ["reason"]
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "type"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"]
+              },
+              "type": {
+                "type": "string",
+                "enum": ["bonus.change_approved", "bonus.change_withdrawn"]
               }
             },
             "required": ["id", "occurredAt", "actor", "type"]
@@ -9056,6 +9732,63 @@
     "parameters": {}
   },
   "paths": {
+    "/applications/{applicationId}/bonus": {
+      "get": {
+        "operationId": "getApplicationBonus",
+        "summary": "The fixed bonus and the parts of one application (BONUS-02, BONUS-14, D28). `terms` only for an Admin, the Head Recruiter of the vertical and the current owner; `parts` by the bonus read scope. 404 for Finance, for a caller without a bonus grant and for a readable application without a bonus right",
+        "tags": ["Bonuses"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "applicationId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApplicationBonus" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/applications/{applicationId}/cancellation-text": {
       "get": {
         "operationId": "getCancellationText",
@@ -19568,10 +20301,10 @@
           {
             "schema": {
               "type": "string",
-              "description": "Comma-separated known action codes (maximum 86 before deduplication), ORed together. Cannot be combined with `action`."
+              "description": "Comma-separated known action codes (maximum 93 before deduplication), ORed together. Cannot be combined with `action`."
             },
             "required": false,
-            "description": "Comma-separated known action codes (maximum 86 before deduplication), ORed together. Cannot be combined with `action`.",
+            "description": "Comma-separated known action codes (maximum 93 before deduplication), ORed together. Cannot be combined with `action`.",
             "name": "actions",
             "in": "query"
           },
@@ -20803,10 +21536,295 @@
         }
       }
     },
+    "/bonus/changes/{changeId}/approve": {
+      "post": {
+        "operationId": "approveBonusChange",
+        "summary": "Approve a pending bonus request and apply it (BONUS-17, BONUS-18, D302; Admin with 2FA). `scheme` picks the scheme of a position that has none; 400 `scheme_required`, `SCHEME_NOT_ALLOWED`; 409 `BONUS_REQUEST_DECIDED`, `BONUS_REQUEST_STALE`, `BONUS_CHANGE_TOO_SOON` (`details.nextChangeOn`), `VACANCY_NOT_OPEN`, `POSITION_SCHEME_MISSING`",
+        "tags": ["Bonuses"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "changeId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ApproveBonusChange" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BonusChange" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bonus/changes/{changeId}/decline": {
+      "post": {
+        "operationId": "declineBonusChange",
+        "summary": "Decline a pending bonus request with a comment; nothing changes (BONUS-17; Admin with 2FA). 409 `BONUS_REQUEST_DECIDED`",
+        "tags": ["Bonuses"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "changeId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/DeclineBonusChange" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BonusChange" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bonus/changes/{changeId}/withdraw": {
+      "post": {
+        "operationId": "withdrawBonusChange",
+        "summary": "Withdraw the own pending bonus request (BONUS-17, Q-294). 403 for anyone but the author; 409 `BONUS_REQUEST_DECIDED`",
+        "tags": ["Bonuses"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "changeId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/WithdrawBonusChange" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BonusChange" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bonus/changes": {
       "post": {
         "operationId": "createBonusChange",
-        "summary": "Change the bonus of a position at once (BONUS-01, BONUS-17, BONUS-18; Admin with 2FA). `REMOVE` keeps the scheme. 201 also for an idempotent replay; 400 `scheme_required`; 409 `STALE_STATE` when `expected` differs from the stored values, `NOTHING_CHANGED`, `IDEMPOTENCY_KEY_REUSED`",
+        "summary": "Change the bonus of a position or of one vacancy (BONUS-01, BONUS-16..18, D302, D317). An Admin with 2FA changes it at once (`APPROVED`, an open request becomes `SUPERSEDED`); a Head Recruiter files a `PENDING` request without a scheme (400 `SCHEME_NOT_ALLOWED`, 409 `BONUS_REQUEST_PENDING`). `REMOVE` keeps the scheme of a position; `INHERIT` returns a vacancy to the position amount. A vacancy changes while `OPEN` or `ON_HOLD`, once per 2 calendar months, with a 24-hour correction. 201 also for an idempotent replay; 400 `scheme_required`; 409 `STALE_STATE` when `expected` differs from the stored values, `NOTHING_CHANGED`, `VACANCY_NOT_OPEN`, `POSITION_SCHEME_MISSING`, `BONUS_CHANGE_TOO_SOON` (`details.nextChangeOn`), `IDEMPOTENCY_KEY_REUSED`",
         "tags": ["Bonuses"],
         "parameters": [
           {
@@ -20841,6 +21859,735 @@
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/BonusChange" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listBonusChanges",
+        "summary": "Bonus changes and requests, newest first: Admin all verticals, Head Recruiter the own vertical (BONUS-17, D302). 403 for a Recruiter, 404 without any bonus grant",
+        "tags": ["Bonuses"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "APPROVED",
+                "DECLINED",
+                "WITHDRAWN",
+                "SUPERSEDED"
+              ]
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["true"],
+              "description": "Leaves out the direct Admin changes."
+            },
+            "required": false,
+            "description": "Leaves out the direct Admin changes.",
+            "name": "requestsOnly",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z)_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$",
+              "description": "Opaque `nextCursor` from the previous page."
+            },
+            "required": false,
+            "description": "Opaque `nextCursor` from the previous page.",
+            "name": "cursor",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BonusChangeList" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bonus/launch": {
+      "get": {
+        "operationId": "getBonusLaunch",
+        "summary": "Whether current candidates already got their bonuses and how many would get one now (BONUS-21, D304). Admin with 2FA only",
+        "tags": ["Bonuses"],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BonusLaunch" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "applyBonusLaunch",
+        "summary": "Add bonuses to the current candidates, once (BONUS-21, D304). Every application in work or on probation without fixed terms gets the terms of its vacancy. 409 `BONUS_ALREADY_LAUNCHED`",
+        "tags": ["Bonuses"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ApplyBonusLaunch" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BonusLaunch" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bonus/parts/export": {
+      "get": {
+        "operationId": "exportBonusParts",
+        "summary": "Export all filtered bonus parts in the approved read scope (BONUS-13, STAT-07). UTF-8 BOM, semicolon, CRLF, formula-safe quoted fields; no card links. Audited; 400 TOO_MANY_ROWS above 10000 rows.",
+        "tags": ["Bonuses"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["PLANNED", "EARNED", "PAID", "CANCELLED"],
+              "description": "Omitted: `PLANNED` and `EARNED`, or every state when `payoutMonth` is given."
+            },
+            "required": false,
+            "description": "Omitted: `PLANNED` and `EARNED`, or every state when `payoutMonth` is given.",
+            "name": "state",
+            "in": "query"
+          },
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": false,
+            "name": "recipientId",
+            "in": "query"
+          },
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": false,
+            "name": "verticalId",
+            "in": "query"
+          },
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": false,
+            "name": "positionId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^(?!0000)\\d{4}-(0[1-9]|1[0-2])$",
+              "description": "Calendar month `YYYY-MM`."
+            },
+            "required": false,
+            "description": "Calendar month `YYYY-MM`.",
+            "name": "payoutMonth",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["date", "recipient"],
+              "default": "date",
+              "description": "`date`: nearest date first. `recipient`: by the name of the recipient, then date."
+            },
+            "required": false,
+            "description": "`date`: nearest date first. `recipient`: by the name of the recipient, then date.",
+            "name": "sort",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": { "text/csv": { "schema": { "type": "string" } } }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bonus/parts/mark-paid": {
+      "post": {
+        "operationId": "markBonusPaid",
+        "summary": "Mark earned bonus parts paid or undo a paid mark (BONUS-13, STAT-08, D308). Admin and Finance with 2FA; 1?200 unique parts, all or nothing. 403 SELF_BENEFIT_FORBIDDEN; 409 INVALID_TRANSITION or IDEMPOTENCY_KEY_REUSED. The month defaults to Kyiv current month, cannot precede earning or exceed next month; undo requires a reason. Replays return the original rows.",
+        "tags": ["Bonuses"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,64}$",
+              "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED."
+            },
+            "required": true,
+            "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "partIds": {
+                    "type": "array",
+                    "items": { "type": "string", "format": "uuid" },
+                    "minItems": 1,
+                    "maxItems": 200
+                  },
+                  "payoutMonth": {
+                    "type": "string",
+                    "pattern": "^(?!0000)\\d{4}-(0[1-9]|1[0-2])$"
+                  }
+                },
+                "required": ["partIds"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BonusPayoutResult" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bonus/parts/options": {
+      "get": {
+        "operationId": "listBonusPartOptions",
+        "summary": "Positions, recipients and verticals that occur in the bonus parts the caller may read (BONUS-14, STAT-06). 404 without the grant",
+        "tags": ["Bonuses"],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BonusPartOptions" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bonus/parts": {
+      "get": {
+        "operationId": "listBonusParts",
+        "summary": "Bonus parts with totals per state (BONUS-14, BONUS-20, STAT-06): a Recruiter the own parts, a Head Recruiter the vertical, Admin and Finance (2FA) all. 404 without the grant, and for another `recipientId` when only own parts are readable",
+        "tags": ["Bonuses"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["PLANNED", "EARNED", "PAID", "CANCELLED"],
+              "description": "Omitted: `PLANNED` and `EARNED`, or every state when `payoutMonth` is given."
+            },
+            "required": false,
+            "description": "Omitted: `PLANNED` and `EARNED`, or every state when `payoutMonth` is given.",
+            "name": "state",
+            "in": "query"
+          },
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": false,
+            "name": "recipientId",
+            "in": "query"
+          },
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": false,
+            "name": "verticalId",
+            "in": "query"
+          },
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": false,
+            "name": "positionId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^(?!0000)\\d{4}-(0[1-9]|1[0-2])$",
+              "description": "Calendar month `YYYY-MM`."
+            },
+            "required": false,
+            "description": "Calendar month `YYYY-MM`.",
+            "name": "payoutMonth",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 50
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["date", "recipient"],
+              "default": "date",
+              "description": "`date`: nearest date first. `recipient`: by the name of the recipient, then date."
+            },
+            "required": false,
+            "description": "`date`: nearest date first. `recipient`: by the name of the recipient, then date.",
+            "name": "sort",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 90,
+              "description": "Opaque `nextCursor` of the previous page with the same `sort`."
+            },
+            "required": false,
+            "description": "Opaque `nextCursor` of the previous page with the same `sort`.",
+            "name": "cursor",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BonusPartList" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bonus/parts/undo-paid": {
+      "post": {
+        "operationId": "undoBonusPaid",
+        "summary": "Mark earned bonus parts paid or undo a paid mark (BONUS-13, STAT-08, D308). Admin and Finance with 2FA; 1?200 unique parts, all or nothing. 403 SELF_BENEFIT_FORBIDDEN; 409 INVALID_TRANSITION or IDEMPOTENCY_KEY_REUSED. The month defaults to Kyiv current month, cannot precede earning or exceed next month; undo requires a reason. Replays return the original rows.",
+        "tags": ["Bonuses"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,64}$",
+              "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED."
+            },
+            "required": true,
+            "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "partIds": {
+                    "type": "array",
+                    "items": { "type": "string", "format": "uuid" },
+                    "minItems": 1,
+                    "maxItems": 200
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": ["partIds", "reason"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BonusPayoutResult" }
               }
             }
           },
@@ -25632,6 +27379,111 @@
         }
       }
     },
+    "/statistics/options": {
+      "get": {
+        "operationId": "listStatisticsOptions",
+        "summary": "Scoped statistics filter options (STAT-09, VIS-02/03). 404 without the grant",
+        "tags": ["Statistics"],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verticals": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": { "type": "string", "format": "uuid" },
+                          "name": { "type": "string" }
+                        },
+                        "required": ["id", "name"]
+                      }
+                    },
+                    "positions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": { "type": "string", "format": "uuid" },
+                          "name": { "type": "string" }
+                        },
+                        "required": ["id", "name"]
+                      }
+                    },
+                    "recruiters": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": { "type": "string", "format": "uuid" },
+                          "fullName": { "type": "string" },
+                          "isActive": { "type": "boolean" }
+                        },
+                        "required": ["id", "fullName", "isActive"]
+                      }
+                    },
+                    "teamLeads": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": { "type": "string", "format": "uuid" },
+                          "fullName": { "type": "string" },
+                          "isActive": { "type": "boolean" }
+                        },
+                        "required": ["id", "fullName", "isActive"]
+                      }
+                    }
+                  },
+                  "required": [
+                    "verticals",
+                    "positions",
+                    "recruiters",
+                    "teamLeads"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/users/{userId}/deactivate": {
       "post": {
         "operationId": "deactivateUser",
@@ -27361,6 +29213,63 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/vacancies/{vacancyId}/bonus": {
+      "get": {
+        "operationId": "getVacancyBonus",
+        "summary": "Bonus of one vacancy (BONUS-16, D302): Admin, the Head Recruiter of the vertical and the assigned Recruiter. 404 for every other role and for a vacancy outside the scope; `nextChangeFrom` and `editing` only for holders of a bonus decide or request right",
+        "tags": ["Bonuses"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "vacancyId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/VacancyBonus" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }

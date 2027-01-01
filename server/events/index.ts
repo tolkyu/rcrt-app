@@ -467,11 +467,10 @@ const stageChangeWrite = EVENT_PAYLOADS['application.stage_changed'].refine(
   { path: ['to'], message: 'stage move not allowed' },
 );
 
-export async function appendEvent<T extends EventType>(
-  tx: DbExecutor,
+function prepareEvent<T extends EventType>(
   ctx: WriteContext,
   draft: EventDraft<T>,
-): Promise<bigint> {
+) {
   const data = envelopeSchema.parse(draft);
   assertBonusEnvelope(data);
   if (data.type in POLYGRAPH_EVENT_PAYLOADS) {
@@ -510,9 +509,8 @@ export async function appendEvent<T extends EventType>(
       ? validateVacancyHistoryWrite({ ...data, payload })
       : data.pii;
   const actorId = ctx.auth?.userId ?? null;
-  const [row] = await tx
-    .insert(entityEvent)
-    .values({
+  return {
+    row: {
       occurredAt: ctx.clock.now(),
       actorId,
       actorKind:
@@ -527,12 +525,59 @@ export async function appendEvent<T extends EventType>(
       payload: { v: 1, ...payload },
       sensitivity: data.sensitivity,
       requestId: ctx.requestId,
-    })
+    } satisfies typeof entityEvent.$inferInsert,
+    pii,
+  };
+}
+
+export async function appendEvents<T extends EventType>(
+  tx: DbExecutor,
+  ctx: WriteContext,
+  drafts: readonly EventDraft<T>[],
+): Promise<bigint[]> {
+  if (drafts.length === 0) return [];
+  const data = drafts.map((draft) => prepareEvent(ctx, draft));
+  const keyOf = (row: {
+    type: string;
+    subjectType: string;
+    subjectId: string;
+  }) => `${row.type}:${row.subjectType}:${row.subjectId}`;
+  const keys = data.map(({ row }) => keyOf(row));
+  if (new Set(keys).size !== keys.length)
+    throw new Error('Batch events require distinct type and subject pairs');
+  const rows = await tx
+    .insert(entityEvent)
+    .values(data.map(({ row }) => row))
+    .returning({
+      id: entityEvent.id,
+      type: entityEvent.type,
+      subjectType: entityEvent.subjectType,
+      subjectId: entityEvent.subjectId,
+    });
+  const ids = new Map(rows.map((row) => [keyOf(row), row.id]));
+  const privateRows = data.flatMap(({ row, pii }) =>
+    pii && Object.keys(pii).length > 0
+      ? [{ eventId: ids.get(keyOf(row))!, data: pii }]
+      : [],
+  );
+  if (privateRows.length > 0)
+    await tx.insert(entityEventPii).values(privateRows);
+  return keys.map((key) => ids.get(key)!);
+}
+
+export async function appendEvent<T extends EventType>(
+  tx: DbExecutor,
+  ctx: WriteContext,
+  draft: EventDraft<T>,
+): Promise<bigint> {
+  const { row, pii } = prepareEvent(ctx, draft);
+  const [saved] = await tx
+    .insert(entityEvent)
+    .values(row)
     .returning({ id: entityEvent.id });
-  const eventId = row!.id;
-  if (pii && Object.keys(pii).length > 0) {
+  const eventId = saved!.id;
+  if (pii && Object.keys(pii).length > 0)
     await tx.insert(entityEventPii).values({ eventId, data: pii });
-  }
   return eventId;
 }
 

@@ -1,3 +1,4 @@
+import { applicationTasks } from '../support/application-tasks';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { myTasksSchema, type TaskKind } from '../../lib/schemas/tasks';
 import type { BuiltinRole } from '../../server/authz/types';
@@ -60,7 +61,7 @@ const tasks = async (user: User, now: string) =>
   );
 
 const probationRows = async (actor: Actor, now = RUNNING) =>
-  (await tasks(users[actor], now)).items.filter((item) =>
+  applicationTasks((await tasks(users[actor], now)).items).filter((item) =>
     item.kind.startsWith('PROBATION_'),
   );
 
@@ -238,7 +239,7 @@ describe('probation ending tasks: audience [PROB-06, D287]', () => {
     };
     const { items } = await tasks(all, RUNNING);
     expect(
-      items.filter(
+      applicationTasks(items).filter(
         (item) =>
           item.applicationId === running.id &&
           item.kind.startsWith('PROBATION_'),
@@ -428,7 +429,7 @@ describe('first day task [PROB-01, D287]', () => {
 
 describe('probation tasks after a candidate transfer [CAND-06, D287]', () => {
   const moved = async (user: User, subjects: readonly Subject[]) =>
-    (await tasks(user, RUNNING)).items
+    applicationTasks((await tasks(user, RUNNING)).items)
       .filter(
         (item) =>
           /^(PROBATION|POLYGRAPH|OFFER)_/.test(item.kind) &&
@@ -531,7 +532,7 @@ describe('probation tasks: badge and list [UI-01]', () => {
     await giveOffer('ACCEPTED');
     const result = await tasks(users.headHr, '2027-05-20T09:00:00.000Z');
     expect(result.total).toBe(result.items.length);
-    const own = result.items.filter((item) =>
+    const own = applicationTasks(result.items).filter((item) =>
       [running.id, waiting.id].includes(item.applicationId),
     );
     expect(kindsOf(own)).toEqual(['PROBATION_FIRST_DAY', 'PROBATION_ENDING']);

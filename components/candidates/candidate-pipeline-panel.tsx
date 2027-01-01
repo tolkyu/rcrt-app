@@ -1,5 +1,6 @@
 'use client';
 
+import { ApplicationBonusSection } from '@/components/bonus/application-bonus-section';
 import { useQuery } from '@tanstack/react-query';
 import { candidatePolygraphPlanningQuery } from '@/lib/queries/candidate-polygraph';
 import { Link2Off, TriangleAlert } from 'lucide-react';
@@ -799,6 +800,15 @@ export function CandidatePipelinePanel({
   };
   return (
     <div ref={panel} className="contents">
+      {props.grants.some((grant) => grant.permission === 'bonus.read') &&
+        access && (
+          <ApplicationBonusSection
+            key={application.id}
+            candidateId={props.candidateId}
+            application={application}
+            access={access}
+          />
+        )}
       <PipelineActions
         {...props}
         telegram={telegram}

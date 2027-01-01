@@ -126,7 +126,6 @@ export const PERMISSIONS = {
   'dashboard.kpi.read': read(['vertical'], [G, V]),
 
   'statistics.funnel.read': read(['statistics'], [G, V, O]),
-  'statistics.hr.read': read(['statistics'], [G, V]),
   'statistics.bonus.read': read(['statistics'], [G, V, O]),
   'statistics.export': read(['statistics'], [G, V, O]),
 

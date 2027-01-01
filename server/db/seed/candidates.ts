@@ -20,7 +20,7 @@ import { recountStageCounts } from '../../repositories/vacancy-stage-count';
 import { fixedBonusFor } from '../../services/shared/fixed-bonus';
 import * as schema from '../schema';
 import { toolErrorSummary } from '../tool-error';
-import { launchSeedBonuses } from './bonus';
+import { launchSeedBonuses, seedDemoBonusParts } from './bonus';
 import { seedDemoComments } from './comments';
 import { DEMO_VERTICALS, demoId, kyiv } from './index';
 import { pipelineSeed } from './pipeline';
@@ -1151,7 +1151,13 @@ export async function seedDemoCandidates(
     await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(${SEED_LOCK})`);
       const { need } = await insertSeedCandidates(tx, DEMO_CANDIDATES, 1);
-      await launchSeedBonuses(tx, BONUS_LAUNCHED_AT);
+      if (await launchSeedBonuses(tx, BONUS_LAUNCHED_AT))
+        await seedDemoBonusParts(tx, fixedClockNow(), {
+          applicationId: demoApplicationId('olha-kovalchuk', 0),
+          paidBy: need('finance@demo'),
+          paidAt: kyiv('2026-11-10T11:00:00'),
+          payoutMonth: '2026-11-01',
+        });
       await recountStageCounts(tx);
       await seedOpenAttempts(tx);
       await seedDemoComments(tx, {

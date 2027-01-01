@@ -358,9 +358,13 @@ const VACANCY_TABLE_MODULES = [
   'server/db/seed/polygraph-demo.ts',
   'server/db/seed/vacancies.ts',
   'server/repositories/application-bonus.ts',
+  'server/repositories/bonus-part-list.ts',
   'server/repositories/application.ts',
   'server/repositories/application-board.ts',
   'server/repositories/application-routing.ts',
+  'server/repositories/bonus.ts',
+  'server/repositories/bonus-earn.ts',
+  'server/repositories/bonus-launch.ts',
   'server/repositories/calendar.ts',
   'server/repositories/clone-suggestion.ts',
   'server/repositories/candidate-card-application.ts',
@@ -415,6 +419,8 @@ describe('vacancy read paths cannot bypass the draft rule [D92]', () => {
   });
 
   const EVENT_MODULES = [
+    'server/repositories/statistics.ts',
+    'server/db/seed/perf-statistics.ts',
     'scripts/realtime-drift-check.ts',
     'server/authz/vacancy-scope.ts',
     'server/authz/candidate-scope.ts',
@@ -427,6 +433,7 @@ describe('vacancy read paths cannot bypass the draft rule [D92]', () => {
     'server/repositories/event-addressees.ts',
     'server/repositories/probation.ts',
     'server/repositories/application-routing.ts',
+    'server/repositories/bonus-part.ts',
     'server/repositories/candidate-card-application.ts',
     'server/repositories/candidate-card-interview.ts',
     'server/repositories/candidate-history.ts',

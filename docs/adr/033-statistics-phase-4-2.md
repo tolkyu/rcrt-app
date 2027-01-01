@@ -84,6 +84,8 @@ Common to all:
 
 An index that `EXPLAIN` does not use on the perf seed is removed before merge.
 
+a1 measures only its options query. N0–N9 usage validation and pruning remain pending for their corresponding query slices and must finish before the statistics integration merge. No future-query performance result is implied. N1 `INCLUDE` is handwritten in migration 0054: installed Drizzle tracks its key columns and predicate but has no INCLUDE API; the disposable-database check inspects `pg_indexes` for the covering columns.
+
 ## 4. Owner on the event day (Q-296 a)
 
 ```
@@ -132,7 +134,7 @@ export function statisticsWhere(
 - It is a `ScopeAdapter<'statistics'>` over `scopeWhere`; grants are OR-ed, so mixed roles give the union per vertical. No grant → `false`.
 - Exception to credit: «Бонуси» uses the `bonus_part` scope of ADR-032, not this builder.
 - Filter ids are checked before the query: not in `GET /statistics/options` for this viewer → 404, never an empty result. A Recruiter-only viewer: any `recruiterId` → 404.
-- Options: verticals of the grants; positions and Team Leads of those verticals; recruiters = current owners plus `from` of reassignments in scope, with the «неактивний» mark.
+- Options: a recruiter-only viewer gets no recruiter picker entries; mixed roles get recruiter entries only from their GLOBAL/VERTICAL grants. Options use one UNION ALL SQL statement; ids are validated within the chosen vertical. Verticals of the grants; positions and Team Leads of those verticals; recruiters = current owners plus `from` of reassignments in scope, with the «неактивний» mark.
 
 ### Leak control
 

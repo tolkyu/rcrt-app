@@ -43,6 +43,7 @@ export const AUDIT_ACTION_GROUPS = {
     'vacancy.recruiter_assigned',
     'vacancy.recruiter_unassigned',
     'vacancy.status_changed',
+    'vacancy.bonus_changed',
     'vacancy.team_lead_assigned',
     'vacancy.team_lead_changed',
     'vacancy.updated',
@@ -94,6 +95,14 @@ export const AUDIT_ACTION_GROUPS = {
     'offer.file_url_issued',
     'offer.salary_viewed',
     'offer_template.changed',
+  ],
+  bonus: [
+    'bonus.change_requested',
+    'bonus.change_approved',
+    'bonus.change_declined',
+    'bonus.change_withdrawn',
+    'bonus.launch_applied',
+    'bonus.exported',
   ],
   comments: ['comment.added', 'comment.edited', 'comment.deleted'],
   privateNotes: [

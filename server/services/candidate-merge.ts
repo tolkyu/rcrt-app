@@ -64,6 +64,28 @@ async function lockBoth(
   return rows;
 }
 
+interface FormerEmployee {
+  readonly formerEmployee: boolean;
+  readonly formerEmployeeLeftOn: string | null;
+}
+
+function inheritedFormerEmployee(
+  winner: FormerEmployee,
+  loser: FormerEmployee,
+): { readonly leftOn: string | null } | null {
+  if (!loser.formerEmployee) return null;
+  const leftOn =
+    winner.formerEmployee &&
+    (!winner.formerEmployeeLeftOn ||
+      (loser.formerEmployeeLeftOn &&
+        winner.formerEmployeeLeftOn > loser.formerEmployeeLeftOn))
+      ? winner.formerEmployeeLeftOn
+      : loser.formerEmployeeLeftOn;
+  return winner.formerEmployee && leftOn === winner.formerEmployeeLeftOn
+    ? null
+    : { leftOn };
+}
+
 export async function mergeCandidates(
   ctx: RequestContext,
   rawId: string,
@@ -148,7 +170,7 @@ export async function mergeCandidates(
       reason: body.reason,
       now,
     });
-    const inheritedFlag = loser.formerEmployee && !winner.formerEmployee;
+    const inheritedFlag = inheritedFormerEmployee(winner, loser);
     const touched = await touchMergeWinner(tx, {
       winnerId,
       winnerVersion: winner.version,
@@ -156,9 +178,7 @@ export async function mergeCandidates(
         loser.lastActivityAt > winner.lastActivityAt
           ? loser.lastActivityAt
           : winner.lastActivityAt,
-      ...(inheritedFlag && loser.formerEmployeeLeftOn
-        ? { formerEmployeeLeftOn: loser.formerEmployeeLeftOn }
-        : {}),
+      ...(inheritedFlag ? { formerEmployee: inheritedFlag } : {}),
       now,
     });
     if (!merged || !touched) throw new ConflictError('STALE_STATE');
@@ -180,7 +200,7 @@ export async function mergeCandidates(
       candidateId: winnerId,
       payload: { mergedCandidateId: loserId },
     });
-    if (inheritedFlag && loser.formerEmployeeLeftOn) {
+    if (inheritedFlag) {
       await appendEvent(tx, ctx, {
         type: 'candidate.flag_set',
         subjectType: 'candidate',
@@ -195,13 +215,13 @@ export async function mergeCandidates(
         entityId: winnerId,
         candidateId: winnerId,
         before: {
-          formerEmployee: false,
-          formerEmployeeLeftOn: null,
+          formerEmployee: winner.formerEmployee,
+          formerEmployeeLeftOn: winner.formerEmployeeLeftOn,
           version: winner.version,
         },
         after: {
           formerEmployee: true,
-          formerEmployeeLeftOn: loser.formerEmployeeLeftOn,
+          formerEmployeeLeftOn: inheritedFlag.leftOn,
           version: winner.version + 1,
         },
         details: {

@@ -60,6 +60,7 @@ import { exitOffers } from './shared/offer-exit';
 import { addressees, stageAddressees } from './shared/addressees';
 import { releasedPlan } from './shared/pipeline-release';
 import { lockAuthors } from './shared/lock-authors';
+import { syncBonusParts } from './shared/sync-bonus-parts';
 
 export const UNDO_POLICY = {
   deciderGraceMs: 2000,
@@ -421,6 +422,7 @@ export async function applyTransition<
       });
     }
     await definition.afterWrite?.(tx, ctx, step);
+    if (stageChanged) await syncBonusParts(tx, ctx, locked.id);
     const audit = forced
       ? ({ action: 'application.force_moved' } as const)
       : stageChanged

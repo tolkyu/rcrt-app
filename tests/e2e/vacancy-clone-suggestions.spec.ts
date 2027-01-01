@@ -190,6 +190,11 @@ test.describe('clone suggestions: Head Recruiter [STORY-VAC-05-1, 05-3, 05-4, VA
         name: pool.addLabel.replace('{name}', second.name),
       }),
     ).toHaveCount(0);
+    await expect(
+      dialog
+        .locator('[data-slot="dialog-footer"]')
+        .getByRole('button', { name: messages.common.close, exact: true }),
+    ).toBeEnabled();
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect(newRow(page, second.name)).toContainText(stages.NEW);

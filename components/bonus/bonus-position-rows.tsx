@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { formatBonusDollars } from '@/lib/bonus-amount';
 import type { PositionGroup } from '@/lib/position-list';
 import type { BonusPositionList } from '@/lib/schemas/bonus';
+import { BonusPending } from './bonus-pending';
 
 export type BonusPosition = BonusPositionList['items'][number];
 
@@ -15,6 +16,58 @@ interface ListProps {
   readonly groups: readonly PositionGroup<BonusPosition>[];
   readonly grouped: boolean;
   readonly onEdit: ((position: BonusPosition) => void) | null;
+  readonly onPropose: (position: BonusPosition) => void;
+  readonly onWithdraw: (position: BonusPosition, trigger: HTMLElement) => void;
+}
+
+const mayPropose = (position: BonusPosition) => position.pendingChange === null;
+
+function ProposeButton({
+  position,
+  onPropose,
+  card,
+}: {
+  position: BonusPosition;
+  onPropose: (position: BonusPosition) => void;
+  card: boolean;
+}) {
+  const t = useTranslations('bonus.request');
+  const tActions = useTranslations('settings.polygraphPlaces');
+  return (
+    <Button
+      variant={card ? 'outline' : 'ghost'}
+      size="sm"
+      className={card ? 'mt-3 min-h-11 w-full' : 'h-8 pointer-coarse:min-h-11'}
+      aria-label={tActions('actionLabel', {
+        action: t('propose'),
+        name: position.name,
+      })}
+      data-focus-key={`propose:${position.id}`}
+      onClick={() => onPropose(position)}
+    >
+      {t('propose')}
+    </Button>
+  );
+}
+
+function Pending({
+  position,
+  onWithdraw,
+}: {
+  position: BonusPosition;
+  onWithdraw: (position: BonusPosition, trigger: HTMLElement) => void;
+}) {
+  if (!position.pendingChange) return null;
+  return (
+    <div className="mt-2">
+      <BonusPending
+        pending={position.pendingChange}
+        name={position.name}
+        focusKey={`withdraw:${position.id}`}
+        onWithdraw={(trigger) => onWithdraw(position, trigger)}
+      />
+    </div>
+  );
 }
 
 export function BonusValue({
@@ -59,10 +112,18 @@ function EditButton({
   );
 }
 
-export function BonusTable({ groups, grouped, onEdit }: ListProps) {
+export function BonusTable({
+  groups,
+  grouped,
+  onEdit,
+  onPropose,
+  onWithdraw,
+}: ListProps) {
   const t = useTranslations('bonus.columns');
   const tPositions = useTranslations('positions.columns');
-  const columns = onEdit ? 3 : 2;
+  const actions =
+    onEdit !== null || groups.some((group) => group.items.some(mayPropose));
+  const columns = actions ? 3 : 2;
   return (
     <table className="w-full text-sm">
       <thead>
@@ -73,7 +134,7 @@ export function BonusTable({ groups, grouped, onEdit }: ListProps) {
           <th scope="col" className="px-4 py-3 font-medium">
             {t('bonus')}
           </th>
-          {onEdit && (
+          {actions && (
             <th scope="col" className="px-4 py-3 text-right font-medium">
               <span className="sr-only">{tPositions('actions')}</span>
             </th>
@@ -103,14 +164,25 @@ export function BonusTable({ groups, grouped, onEdit }: ListProps) {
               </th>
               <td className="text-muted-foreground px-4 py-2 tabular-nums">
                 <BonusValue position={position} />
+                <Pending position={position} onWithdraw={onWithdraw} />
               </td>
-              {onEdit && (
+              {actions && (
                 <td className="px-4 py-2 text-right">
-                  <EditButton
-                    position={position}
-                    onEdit={onEdit}
-                    card={false}
-                  />
+                  {onEdit ? (
+                    <EditButton
+                      position={position}
+                      onEdit={onEdit}
+                      card={false}
+                    />
+                  ) : (
+                    mayPropose(position) && (
+                      <ProposeButton
+                        position={position}
+                        onPropose={onPropose}
+                        card={false}
+                      />
+                    )
+                  )}
                 </td>
               )}
             </tr>
@@ -121,7 +193,13 @@ export function BonusTable({ groups, grouped, onEdit }: ListProps) {
   );
 }
 
-export function BonusCards({ groups, grouped, onEdit }: ListProps) {
+export function BonusCards({
+  groups,
+  grouped,
+  onEdit,
+  onPropose,
+  onWithdraw,
+}: ListProps) {
   return (
     <div className="flex flex-col gap-3">
       {groups.map((group) => (
@@ -149,8 +227,17 @@ export function BonusCards({ groups, grouped, onEdit }: ListProps) {
                 <p className="text-muted-foreground mt-2 text-sm tabular-nums">
                   <BonusValue position={position} />
                 </p>
-                {onEdit && (
+                <Pending position={position} onWithdraw={onWithdraw} />
+                {onEdit ? (
                   <EditButton position={position} onEdit={onEdit} card />
+                ) : (
+                  mayPropose(position) && (
+                    <ProposeButton
+                      position={position}
+                      onPropose={onPropose}
+                      card
+                    />
+                  )
                 )}
               </li>
             ))}

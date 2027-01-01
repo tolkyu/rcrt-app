@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { LazyDialog } from '@/components/vacancies/lazy-dialog';
 import { myTasksQuery } from '@/lib/queries/tasks';
+import type { TaskItem } from '@/lib/schemas/tasks';
 import { TASK_LIST_CAP } from '@/lib/task-options';
 import { MyTaskRow } from './my-task-row';
 import type { DecisionKind, DecisionTask } from './task-decision';
@@ -32,6 +33,9 @@ const BLOCK = 'border-border bg-surface rounded-xl border';
 const HEADING = 'text-foreground text-base font-semibold';
 const HEADING_ID = 'my-tasks-heading';
 const LIST_ID = 'my-tasks-list';
+
+const taskSubject = (item: TaskItem) =>
+  item.kind === 'BONUS_REQUEST' ? item.changeId : item.applicationId;
 
 interface Origin {
   opener: HTMLElement;
@@ -142,9 +146,9 @@ export function MyTasks() {
           <ul id={LIST_ID} className="divide-border divide-y border-t">
             {items.slice(0, shown).map((item, index) => (
               <MyTaskRow
-                key={`${item.kind}:${item.applicationId}`}
+                key={`${item.kind}:${taskSubject(item)}`}
                 item={item}
-                deciding={decision?.item.applicationId === item.applicationId}
+                deciding={decision?.item.applicationId === taskSubject(item)}
                 onDecide={(task, kind, opener) => {
                   origin.current = { opener, index };
                   setDecision({

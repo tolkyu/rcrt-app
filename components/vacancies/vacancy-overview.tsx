@@ -64,6 +64,7 @@ function VacancyOverviewContent({
   content,
   history,
   routingGroup,
+  bonus,
 }: {
   vacancy: VacancyDetail;
   preview?: boolean;
@@ -75,6 +76,7 @@ function VacancyOverviewContent({
   content?: ReactNode;
   history?: ReactNode;
   routingGroup?: ReactNode;
+  bonus?: ReactNode;
 }) {
   const t = useTranslations('vacancies');
   const actionsRef = useRef<HTMLDivElement>(null);
@@ -298,6 +300,7 @@ function VacancyOverviewContent({
               onLost={onClaimLost}
             />
           </section>
+          {!privateDraft && bonus}
           {vacancy.canReadRoutingGroup &&
             vacancy.position &&
             (vacancy.status === 'OPEN' || vacancy.status === 'ON_HOLD') &&
