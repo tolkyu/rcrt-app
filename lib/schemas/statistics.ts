@@ -1,12 +1,7 @@
 import { z } from 'zod';
 
-export const STATISTICS_PERIODS = [
-  'CURRENT_MONTH',
-  'LAST_MONTH',
-  'QUARTER',
-  'YEAR',
-  'CUSTOM',
-] as const;
+import { STATISTICS_PERIODS } from '../statistics-filters';
+export { STATISTICS_PERIODS } from '../statistics-filters';
 
 const day = z.iso
   .date()
@@ -48,3 +43,15 @@ export const statisticsOptionsSchema = z.object({
 export type StatisticsQuery = z.infer<typeof statisticsQuerySchema>;
 export type PeriodEcho = z.infer<typeof statisticsPeriodSchema>;
 export type StatisticsOptions = z.infer<typeof statisticsOptionsSchema>;
+
+const comparedCount = z.object({
+  value: z.number().int().nonnegative(),
+  previous: z.number().int().nonnegative().nullable(),
+});
+export const statisticsSummarySchema = z.object({
+  period: statisticsPeriodSchema,
+  added: comparedCount,
+  hired: comparedCount,
+  passed: comparedCount,
+});
+export type StatisticsSummary = z.infer<typeof statisticsSummarySchema>;

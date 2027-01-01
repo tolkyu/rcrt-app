@@ -15,6 +15,10 @@ export const cloneSuggestionQueries = {
 };
 
 export const queryKeys = {
+  statistics: (
+    block: string,
+    filters: Readonly<Record<string, string | undefined>>,
+  ) => ['statistics', block, filters] as const,
   me: () => ['me'] as const,
   dashboardKpi: () => ['dashboard', 'kpi'] as const,
   ownInvites: () => ['invitations'] as const,

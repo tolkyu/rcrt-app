@@ -64,7 +64,19 @@ export function AppShell({
   const t = useTranslations('shell');
   const pathname = usePathname();
   const queryClient = useQueryClient();
-  const items = useMemo(() => navItemsByIds(navIds), [navIds]);
+  const items = useMemo(
+    () =>
+      navItemsByIds(navIds).map((item) =>
+        item.id === 'statistics' &&
+        searchGrants?.some(
+          (grant) => grant.permission === 'statistics.funnel.read',
+        ) &&
+        !searchGrants.some((grant) => grant.permission === 'application.read')
+          ? { ...item, href: '/statistics/bonuses' }
+          : item,
+      ),
+    [navIds, searchGrants],
+  );
   const mobile = useMemo(() => mobileNav(items), [items]);
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [sheetOpen, setSheetOpen] = useState(false);

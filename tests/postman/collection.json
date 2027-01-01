@@ -129333,6 +129333,43 @@
           },
           "event": [],
           "protocolProfileBehavior": { "disableBodyPruning": true }
+        },
+        {
+          "name": "Three scoped hiring counts with Kyiv comparison periods (STAT-09, D319)",
+          "request": {
+            "name": "Three scoped hiring counts with Kyiv comparison periods (STAT-09, D319)",
+            "description": {},
+            "url": {
+              "path": ["statistics", "overview", "summary"],
+              "host": ["{{baseUrl}}"],
+              "query": [
+                {
+                  "disabled": false,
+                  "key": "period",
+                  "value": "CURRENT_MONTH"
+                },
+                { "disabled": false, "key": "from", "value": "<date>" },
+                { "disabled": false, "key": "to", "value": "<date>" },
+                { "disabled": false, "key": "verticalId", "value": "<uuid>" },
+                { "disabled": false, "key": "positionId", "value": "<uuid>" },
+                { "disabled": false, "key": "recruiterId", "value": "<uuid>" },
+                { "disabled": false, "key": "teamLeadId", "value": "<uuid>" }
+              ],
+              "variable": [
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": null
+          },
+          "event": [],
+          "protocolProfileBehavior": { "disableBodyPruning": true }
         }
       ],
       "event": []

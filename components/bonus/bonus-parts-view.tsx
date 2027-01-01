@@ -5,7 +5,6 @@ import { useTranslations } from 'next-intl';
 import { lazy, Suspense } from 'react';
 import { LoadBoundary } from '@/components/ui/load-boundary';
 import { Coins } from 'lucide-react';
-import { PageHeader } from '@/components/shell/page-header';
 import { SectionError } from '@/components/states/section-error';
 import { EmptyState } from '@/components/states/empty-state';
 import { Button } from '@/components/ui/button';
@@ -59,7 +58,6 @@ export function BonusPartsView({
   };
   return (
     <div className="max-w-7xl">
-      <PageHeader title={t('title')} />
       <h2 className="mb-6 text-xl font-semibold">{t('tab')}</h2>
       <BonusPartsFilters
         filters={filters}

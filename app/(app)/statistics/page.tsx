@@ -1,4 +1,7 @@
-import { redirect } from 'next/navigation';
-export default function StatisticsPage() {
-  redirect('/statistics/bonuses');
+import {
+  statisticsPage,
+  type StatisticsPageProps,
+} from './_lib/statistics-page';
+export default async function StatisticsPage(props: StatisticsPageProps) {
+  return statisticsPage(props, true);
 }

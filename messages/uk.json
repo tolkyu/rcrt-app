@@ -1,4 +1,54 @@
 {
+  "statistics": {
+    "title": "Статистика",
+    "tabsLabel": "Розділи статистики",
+    "tabs": {
+      "overview": "Огляд",
+      "recruiters": "Рекрутери",
+      "teamLeads": "Тімліди",
+      "bonuses": "Бонуси"
+    },
+    "numbers": "Основні показники",
+    "period": "Період",
+    "periods": {
+      "CURRENT_MONTH": "Поточний місяць",
+      "LAST_MONTH": "Минулий місяць",
+      "QUARTER": "Квартал",
+      "YEAR": "Рік",
+      "CUSTOM": "Власні дати"
+    },
+    "from": "З",
+    "to": "По",
+    "filters": "Фільтри",
+    "all": "Усі",
+    "filterLabels": {
+      "verticalId": "Вертикаль",
+      "positionId": "Посада",
+      "recruiterId": "Рекрутер",
+      "teamLeadId": "Тімлід"
+    },
+    "inactiveName": "{name} (неактивний)",
+    "cards": {
+      "added": "Додано кандидатів",
+      "hired": "Вийшли на роботу",
+      "passed": "Пройшли випробувальний"
+    },
+    "comparison": "порівняно з {from} – {to}",
+    "noComparison": "Немає з чим порівняти",
+    "empty": "За цей період даних немає",
+    "error": "Не вдалося завантажити статистику",
+    "loading": "Завантажуємо показники…",
+    "apply": "Застосувати",
+    "applying": "Застосовуємо…",
+    "dateErrors": {
+      "after_end": "Початок не може бути пізніше за кінець",
+      "in_future": "Дата не може бути в майбутньому",
+      "too_long": "Оберіть не більше 366 днів",
+      "required": "Оберіть дату",
+      "too_early": "Оберіть дату від 01.01.2020",
+      "invalid": "Перевірте дату"
+    }
+  },
   "common": {
     "cancel": "Скасувати",
     "appName": "Hiring",

@@ -130,12 +130,12 @@ export const NAV_ITEMS: readonly NavItem[] = [
   },
   {
     id: 'statistics',
-    href: '/statistics/bonuses',
+    href: '/statistics',
     icon: ChartNoAxesCombined,
     zone: 'main',
     mobile: 'more',
-    anyOf: ['bonus.read'],
-    landingFor: ['bonus.read'],
+    anyOf: ['statistics.funnel.read'],
+    landingFor: ['statistics.funnel.read'],
   },
   {
     id: 'invitations',
@@ -205,6 +205,12 @@ export function landingPath(
     ranked[0] ??
     items.find((item) => item.zone === 'main') ??
     items.find(() => true);
+  if (
+    target?.id === 'statistics' &&
+    permissions.has('statistics.funnel.read') &&
+    !permissions.has('application.read')
+  )
+    return '/statistics/bonuses';
   return target?.href ?? '/profile';
 }
 

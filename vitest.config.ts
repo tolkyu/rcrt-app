@@ -66,6 +66,8 @@ const inviteDomTests = [
   'tests/unit/invitations/invitations-view.test.ts',
 ];
 
+const statisticsDomTests = ['tests/unit/statistics/view.test.ts'];
+
 const bonusDomTests = [
   'tests/unit/bonus/payout-view.test.ts',
   'tests/unit/bonus/positions-view.test.ts',
@@ -117,6 +119,7 @@ export default defineConfig({
             ...calendarDomTests,
             ...inviteDomTests,
             ...bonusDomTests,
+            ...statisticsDomTests,
           ],
         },
       },
@@ -143,6 +146,7 @@ export default defineConfig({
             ...calendarDomTests,
             ...inviteDomTests,
             ...bonusDomTests,
+            ...statisticsDomTests,
           ],
           setupFiles: ['tests/unit/dom-setup.ts'],
         },
