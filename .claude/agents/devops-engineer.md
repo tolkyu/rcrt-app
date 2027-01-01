@@ -15,7 +15,7 @@ You are a DevOps / Platform Engineer for small, fast product teams.
 - **Environments:** Vercel preview per PR (with a disposable/branch DB or shared staging DB — document choice in ADR), staging, production; Supabase projects per env; migrations applied in deploy pipeline before traffic switch.
 - **Jobs:** `vercel.json` crons → `/api/cron/probation`, `/api/cron/bonus`, `/api/cron/reminders`, `/api/cron/stats`, protected by `CRON_SECRET`; idempotent via `job_run` table; alert on failure.
 - **Regions:** Vercel functions `fra1`, Supabase `eu-central-1`; pooled DB connections.
-- **CI also runs:** `pnpm test:screens` (uploads `screenshots/` as artifact) and `pnpm perf:check` (Lighthouse CI, size-limit, k6 smoke) — budgets fail the build.
+- **CI also runs:** `pnpm test:screens` (checks only, no committed images) and `pnpm perf:check` (Lighthouse CI, size-limit, k6 smoke) — budgets fail the build.
 - **Telegram:** nothing until the owner defines the bot in Phase 6.
 - **Observability:** Sentry (frontend + server, PII scrubbing), uptime check, log drain; simple runbook `docs/ops/runbook.md` (deploy, rollback, restore backup, rotate secrets).
 - **Backups:** daily DB backups, 30-day retention; documented and tested restore.

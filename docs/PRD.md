@@ -360,9 +360,9 @@ Four tabs: «Огляд», «Рекрутери», «Тімліди», «Бон�
 
 ### UI screenshots for owner review (SHOT-xx)
 
-- **SHOT-01** Every E2E run produces full-page screenshots of every screen and key dialog, per role, in light and dark theme, desktop (1440×900) and mobile (390×844). _(Narrowed by D125: lean matrix.)_
-- **SHOT-02** Saved to `screenshots/<phase>/<NN>-<role>-<screen>-<state>-<viewport>-<theme>.png` (e.g. `phase-3/04-recruiter-candidate-card-polygraph-desktop-light.png`), committed to the repo, plus `screenshots/<phase>/index.html` gallery (grouped by screen, opens locally without a server).
-- **SHOT-03** Screenshots use seeded, realistic Ukrainian data (no lorem ipsum), fixed clock and disabled animations so diffs are stable; the latest set is also copied to `screenshots/latest/`.
+- **SHOT-01** _(Replaced by owner 2027-01-01.)_ No screenshots are produced by default; UI is verified with E2E assertions. A single screenshot only on owner request or for a visual bug.
+- **SHOT-02** _(Withdrawn.)_ Screenshots are never committed.
+- **SHOT-03** Tests use seeded Ukrainian data, a fixed clock and disabled animations.
 
 ---
 
