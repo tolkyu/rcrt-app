@@ -27,6 +27,7 @@ const NON_ADMIN_ROLES: readonly {
   email: E2EUser;
   verticalSwitcher: boolean;
   vacancies: boolean;
+  statistics?: true;
   home?: true;
   settings?: true;
 }[] = [
@@ -35,11 +36,13 @@ const NON_ADMIN_ROLES: readonly {
     verticalSwitcher: false,
     vacancies: true,
     settings: true,
+    statistics: true,
   },
   {
     email: 'recruiter1.gambling@demo',
     verticalSwitcher: false,
     vacancies: true,
+    statistics: true,
   },
   {
     email: 'head.hr@demo',
@@ -54,7 +57,12 @@ const NON_ADMIN_ROLES: readonly {
     home: true,
   },
   { email: 'vasyl.tl@demo', verticalSwitcher: false, vacancies: true },
-  { email: 'finance@demo', verticalSwitcher: false, vacancies: false },
+  {
+    email: 'finance@demo',
+    verticalSwitcher: false,
+    vacancies: false,
+    statistics: true,
+  },
 ];
 
 const kyivDateTime = (iso: string) =>
@@ -80,7 +88,7 @@ for (const role of NON_ADMIN_ROLES) {
       ? ['«Головна»', /\/home$/]
       : role.vacancies
         ? ['«Вакансії»', /\/vacancies$/]
-        : ['«Профіль»', /\/profile$/];
+        : ['«Статистика»', /\/statistics\/bonuses$/];
 
     test(`${role.email} lands on ${landingName} and gets a 404 inside the shell for ${role.settings ? 'every settings page but «Бонуси»' : '«Налаштування»'} [UI-04-1, VIS-02, ROLE-05-6, D302]`, async ({
       page,
@@ -88,7 +96,15 @@ for (const role of NON_ADMIN_ROLES) {
     }) => {
       await page.goto('/');
       await expect(page).toHaveURL(landingUrl);
-      await page.goto('/profile');
+      if (role.email === 'finance@demo') {
+        await page
+          .getByRole('navigation', {
+            name: isMobile ? t.shell.mobileNav : t.shell.mainNav,
+          })
+          .getByRole('link', { name: t.nav.profile, exact: true })
+          .click();
+        await expect(page).toHaveURL(/\/profile$/);
+      } else await page.goto('/profile');
       await expect(
         page.getByRole('heading', { level: 1, name: t.profile.title }),
       ).toBeVisible();
@@ -99,10 +115,11 @@ for (const role of NON_ADMIN_ROLES) {
             t.nav.vacancies,
             t.nav.candidates,
             t.nav.calendar,
+            ...(role.statistics ? [t.nav.statistics] : []),
             t.nav.profile,
             ...(role.settings ? [t.nav.settings] : []),
           ]
-        : [t.nav.profile];
+        : [t.nav.statistics, t.nav.profile];
       if (isMobile) {
         const mobileNav = page.getByRole('navigation', {
           name: t.shell.mobileNav,
@@ -111,7 +128,7 @@ for (const role of NON_ADMIN_ROLES) {
           await expect(mobileNav.getByRole('link')).toHaveText(
             sections.slice(0, 4),
           );
-        else await expect(mobileNav).toHaveCount(0);
+        else await expect(mobileNav.getByRole('link')).toHaveText(sections);
       } else {
         await expect(
           page

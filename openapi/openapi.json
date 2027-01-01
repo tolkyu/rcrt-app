@@ -42,8 +42,11 @@
                 "id": { "type": "string", "format": "uuid" },
                 "kind": { "type": "string", "enum": ["DAY_30", "PASS"] },
                 "share": {
-                  "type": "number",
-                  "enum": [30],
+                  "anyOf": [
+                    { "type": "number", "enum": [30] },
+                    { "type": "number", "enum": [70] },
+                    { "type": "number", "enum": [100] }
+                  ],
                   "description": "Percent of the amount that this part pays."
                 },
                 "state": {
@@ -2630,8 +2633,11 @@
                 "id": { "type": "string", "format": "uuid" },
                 "kind": { "type": "string", "enum": ["DAY_30", "PASS"] },
                 "share": {
-                  "type": "number",
-                  "enum": [30],
+                  "anyOf": [
+                    { "type": "number", "enum": [30] },
+                    { "type": "number", "enum": [70] },
+                    { "type": "number", "enum": [100] }
+                  ],
                   "description": "Percent of the amount that this part pays."
                 },
                 "state": {

@@ -24,9 +24,15 @@ export const RECIPIENT_CURSOR = new RegExp(
 const partFields = {
   id: z.uuid(),
   kind: z.enum(BONUS_PART_KINDS),
-  share: z.literal(BONUS_PART_SHARES).meta({
-    description: 'Percent of the amount that this part pays.',
-  }),
+  share: z
+    .union([
+      z.literal(BONUS_PART_SHARES[0]),
+      z.literal(BONUS_PART_SHARES[1]),
+      z.literal(BONUS_PART_SHARES[2]),
+    ])
+    .meta({
+      description: 'Percent of the amount that this part pays.',
+    }),
   state: z.enum(BONUS_PART_STATES),
   amountMinor: z.string(),
   expectedOn: day,

@@ -1,6 +1,8 @@
 pm.test('CSV approved header and Excel encoding', () => {
   const csv = pm.response.text();
-  pm.expect(csv.charCodeAt(0)).to.equal(0xfeff);
+  pm.expect(Array.from(pm.response.stream.slice(0, 3))).to.deep.equal([
+    0xef, 0xbb, 0xbf,
+  ]);
   pm.expect(csv).to.include('"Рекрутер";"Кандидат";"Номер кандидата"');
   pm.expect(csv).to.include('\r\n');
   pm.expect(csv).not.to.include('/candidates/');

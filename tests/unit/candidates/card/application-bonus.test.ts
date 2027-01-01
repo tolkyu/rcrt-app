@@ -307,6 +307,50 @@ describe('application bonus card [BONUS-14]', () => {
       client.clear();
     },
   );
+  it('deduplicates an invalidated old bonus key and the refreshed application version', async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { staleTime: 30000, retry: false } },
+    });
+    const cardKey = queryKeys.candidate(candidate);
+    client.setQueryData(cardKey, {
+      applications: [{ id: application, version: 1 }],
+    });
+    let finishCard: (value: {
+      applications: { id: string; version: number }[];
+    }) => void = () => {};
+    const nextCard = new Promise<{
+      applications: { id: string; version: number }[];
+    }>((resolve) => {
+      finishCard = resolve;
+    });
+    const cardRead = client.fetchQuery({
+      queryKey: cardKey,
+      queryFn: () => nextCard,
+      staleTime: 0,
+    });
+    vi.mocked(apiRequest).mockResolvedValue(bonus);
+    const oldRead = client.fetchQuery(
+      applicationBonusQuery(candidate, application, 1),
+    );
+    finishCard({ applications: [{ id: application, version: 2 }] });
+    await cardRead;
+    const newRead = client.fetchQuery(
+      applicationBonusQuery(candidate, application, 2),
+    );
+    expect(await oldRead).toEqual(bonus);
+    expect(await newRead).toEqual(bonus);
+    expect(apiRequest).toHaveBeenCalledTimes(1);
+    expect(
+      client.getQueryData(queryKeys.candidateBonus(candidate, application, 2)),
+    ).toEqual(bonus);
+    vi.mocked(apiRequest).mockResolvedValue({ terms: null, parts: [] });
+    await client.invalidateQueries({ queryKey: cardKey });
+    expect(
+      await client.fetchQuery(applicationBonusQuery(candidate, application, 2)),
+    ).toEqual({ terms: null, parts: [] });
+    expect(apiRequest).toHaveBeenCalledTimes(2);
+    client.clear();
+  });
   it('uses the existing candidate invalidation family', () => {
     const client = new QueryClient();
     const key = queryKeys.candidateBonus(candidate, application, 1);

@@ -4444,6 +4444,34 @@ const groups4 = [
     ],
   },
 ];
+groups4.push(
+  {
+    screen: 'Бонус кандидата',
+    role: 'Рекрутер',
+    roles: ['Рекрутер'],
+    states: [
+      {
+        file: '503-recruiter-candidate-bonus',
+        dir: 'phase-4',
+        heading: 'Зафіксована сума та частини бонусу кандидата',
+        variants: ['desktop-light', 'desktop-dark', 'mobile-light'],
+      },
+    ],
+  },
+  {
+    screen: 'Статистика — бонуси',
+    role: 'Фінансист',
+    roles: ['Фінансист'],
+    states: [
+      {
+        file: '507-finance-bonus-statistics',
+        dir: 'phase-4',
+        heading: 'Фільтри, підсумки, частини бонусів та файл для Excel',
+        variants: ['desktop-light', 'desktop-dark', 'mobile-light'],
+      },
+    ],
+  },
+);
 const hasPhase4 = existsSync('screenshots/phase-4');
 
 const listed = {
