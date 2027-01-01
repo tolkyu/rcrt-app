@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "deny": [
+      "Agent(general-purpose)",
+      "Agent(Explore)",
+      "Agent(Plan)",
+      "Agent(claude)",
+      "Agent(statusline-setup)",
+      "Agent(claude-code-guide)",
+      "Read(./tests/postman/collection.json)",
+      "Read(./openapi/openapi.json)"
+    ]
+  }
+}

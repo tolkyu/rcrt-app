@@ -101,3 +101,5 @@
 | 9   | The local Auth server sometimes answers 500 to a TOTP challenge; the app repeats it once (PR 109). The cause is unknown; CI now prints the server error                                               | CI                          |
 | 10  | Phone candidate card LCP is 2.45-2.47 s of 2.5 s: the name appears only after the client read-access check; needs a design and a security review                                                      | Phase 7                     |
 | 12  | `verifyMagicLink`, `exchangeCode`, `currentAccessToken` still collapse Auth errors                                                                                                                    | `server/auth/client.ts`     |
+
+**Owner 2027-01-01:** no screenshots or captures (CLAUDE.md §7). Skip every capture and gallery item above.

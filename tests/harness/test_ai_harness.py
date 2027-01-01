@@ -28,7 +28,7 @@ class HarnessValidationTests(unittest.TestCase):
         path.write_text(source.replace(old, new, 1), encoding="utf-8")
 
     def test_repository_profiles_and_claude_adapters(self):
-        self.assertEqual(HARNESS.validate(self.root), (15, 11))
+        self.assertEqual(HARNESS.validate(self.root), (14, 11))
 
     def test_missing_routine_profile(self):
         (self.root / ".codex/agents/qa-engineer-routine.toml").unlink()
@@ -36,7 +36,7 @@ class HarnessValidationTests(unittest.TestCase):
             HARNESS.validate(self.root)
 
     def test_critical_effort_downgrade(self):
-        self.replace(".codex/agents/critical-specialist.toml", '"high"', '"medium"')
+        self.replace(".codex/agents/security-engineer.toml", '"high"', '"medium"')
         with self.assertRaisesRegex(ValueError, "routing mismatch"):
             HARNESS.validate(self.root)
 

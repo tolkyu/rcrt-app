@@ -5,5 +5,5 @@ model_reasoning_effort = "low"
 
 developer_instructions = """
 Apply the scoped Codex worker contract in CLAUDE.md §§12–13. Use the assignment's context and applicable engineering sections. Use the assigned excerpts of `.claude/agents/qa-engineer.md` for responsibilities.
-Write only the assigned files and preserve concurrent edits. Do not spawn subagents. Return the compact STATUS report from §12.
+Write only the assigned files and preserve concurrent edits. Do not spawn subagents. Return the compact STATUS report from §13.
 """

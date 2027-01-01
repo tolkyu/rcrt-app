@@ -32,3 +32,5 @@ Thumbs.db
 
 /UI FROM DESIGNER/
 .playwright-auth/
+
+/screenshots/

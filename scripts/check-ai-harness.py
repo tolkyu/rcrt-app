@@ -12,7 +12,6 @@ ORCHESTRATOR_MODEL = "gpt-6.2-sol"
 ROLE_EFFORTS = {
     "business-analyst": "medium",
     "code-reviewer": "medium",
-    "critical-specialist": "high",
     "database-engineer": "medium",
     "devops-engineer": "medium",
     "devops-engineer-routine": "low",
@@ -57,7 +56,7 @@ def claude_frontmatter(path):
 
 def validate(root):
     config = tomllib.loads((root / ".codex/config.toml").read_text(encoding="utf-8"))
-    require(set(config) == {"model", "model_reasoning_effort", "agents"},
+    require(set(config) - {"model_auto_compact_token_limit", "tool_output_token_limit"} == {"model", "model_reasoning_effort", "agents"},
             "Codex project config changed: review supported keys and permission inheritance")
     require(config["model"] == ORCHESTRATOR_MODEL and config["model_reasoning_effort"] == "medium",
             "Codex orchestrator policy mismatch")
@@ -71,7 +70,7 @@ def validate(root):
     require({path.stem for path in codex_roles} == ROLE_EFFORTS.keys(),
             "Codex profile coverage mismatch")
     claude = {path.stem: claude_frontmatter(path) for path in claude_roles}
-    shared_roles = {name.removesuffix("-routine") for name in ROLE_EFFORTS} - {"critical-specialist"}
+    shared_roles = {name.removesuffix("-routine") for name in ROLE_EFFORTS}
     require(claude.keys() == shared_roles, "Claude / Codex role coverage mismatch")
     for path in codex_roles:
         role = tomllib.loads(path.read_text(encoding="utf-8"))
@@ -84,7 +83,7 @@ def validate(root):
         require(isinstance(instructions, str) and "CLAUDE.md §§12–13" in instructions,
                 f"{path}: missing scoped Codex contract")
         base_role = path.stem.removesuffix("-routine")
-        role_ref = ".claude/agents/" if base_role == "critical-specialist" else f".claude/agents/{base_role}.md"
+        role_ref = f".claude/agents/{base_role}.md"
         require(role_ref in instructions, f"{path}: missing shared responsibility reference")
     for path in ["AGENTS.md", "CLAUDE.md", "docs/ai-harness.md", "docs/CLAUDE_HANDOFF.md"]:
         require((root / path).is_file(), f"Missing {path}")

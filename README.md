@@ -43,6 +43,6 @@ pnpm test:e2e
 pnpm test:screens
 ```
 
-Браузерні перевірки потребують попередньої `pnpm build` (або `pnpm perf:check`). Галерея фундаменту: [screenshots/foundation/index.html](screenshots/foundation/index.html). Повна рольова галерея фази 1 з'явиться після T4–T7.
+Браузерні перевірки потребують попередньої `pnpm build` (або `pnpm perf:check`). Скріншоти в репозиторії не зберігаються.
 
 CI виконує unit/інтеграційні перевірки на PostgreSQL 17, збірку, JS-бюджет, браузерні тести, Gitleaks і публікує звіти та скріншоти. OpenAPI/Postman генеруються командами `api:openapi` / `api:postman`; Newman і Lighthouse залишаються в плані фази 1.
