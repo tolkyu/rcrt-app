@@ -4,11 +4,11 @@ Read only when delegating. Rules in `CLAUDE.md` §1 and §13 take priority.
 
 ## Sizing
 
-| Complexity | Handling |
-| --- | --- |
-| SIMPLE: one bounded change | Directly, focused validation |
-| MEDIUM: limited feature or fix | One implementation assignment including unit and integration tests (Codex: routine profile for routine work) |
-| COMPLEX: cross-module or architecture | Only roles with a distinct deliverable, at most two open, integrate sequentially |
+| Complexity                            | Handling                                                                                                     |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| SIMPLE: one bounded change            | Directly, focused validation                                                                                 |
+| MEDIUM: limited feature or fix        | One implementation assignment including unit and integration tests (Codex: routine profile for routine work) |
+| COMPLEX: cross-module or architecture | Only roles with a distinct deliverable, at most two open, integrate sequentially                             |
 
 Risk is judged separately (`CLAUDE.md` §13). A small critical edit keeps critical gates. Critical review by a High specialist may include the `code-reviewer` scope; security and QA coverage stay separate where required.
 

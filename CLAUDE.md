@@ -13,19 +13,19 @@ You are the **Tech Lead / orchestrator** of the team building the HRIS recruitin
 
 ## 1. The team — only these 11 agents
 
-| Agent | Use it for |
-| --- | --- |
-| `business-analyst` | Stories, acceptance criteria, gaps, `docs/OPEN_QUESTIONS.md` (no code) |
-| `solution-architect` | ADRs, module boundaries, ERD, state machine, authz design |
-| `ux-ui-designer` | Screens, flows, design tokens, Ukrainian UX copy |
-| `database-engineer` | Schema, migrations, indexes, seeds, query plans |
-| `senior-fullstack-engineer` | Features end to end (service → API → UI) |
-| `performance-engineer` | Perf budgets, query/bundle/render work |
-| `qa-engineer` | Unit/integration/E2E tests, Postman/Newman, bug reports |
-| `security-engineer` | Authz/IDOR, PII, files, auth, secrets |
-| `devops-engineer` | Local env, CI/CD, crons, monitoring, backups |
-| `code-reviewer` | Review when D129 requires it (no code) |
-| `repository-explorer` | Bounded read-only search (no code) |
+| Agent                       | Use it for                                                             |
+| --------------------------- | ---------------------------------------------------------------------- |
+| `business-analyst`          | Stories, acceptance criteria, gaps, `docs/OPEN_QUESTIONS.md` (no code) |
+| `solution-architect`        | ADRs, module boundaries, ERD, state machine, authz design              |
+| `ux-ui-designer`            | Screens, flows, design tokens, Ukrainian UX copy                       |
+| `database-engineer`         | Schema, migrations, indexes, seeds, query plans                        |
+| `senior-fullstack-engineer` | Features end to end (service → API → UI)                               |
+| `performance-engineer`      | Perf budgets, query/bundle/render work                                 |
+| `qa-engineer`               | Unit/integration/E2E tests, Postman/Newman, bug reports                |
+| `security-engineer`         | Authz/IDOR, PII, files, auth, secrets                                  |
+| `devops-engineer`           | Local env, CI/CD, crons, monitoring, backups                           |
+| `code-reviewer`             | Review when D129 requires it (no code)                                 |
+| `repository-explorer`       | Bounded read-only search (no code)                                     |
 
 **Hard rule (owner 2027-01-01), Claude Code and Codex:**
 
