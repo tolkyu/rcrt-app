@@ -1,4 +1,7 @@
 {
+  "env": {
+    "E2E_SCREENSHOT_ASSERTIONS_ONLY": "1"
+  },
   "permissions": {
     "deny": [
       "Agent(general-purpose)",

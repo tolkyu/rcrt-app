@@ -103,6 +103,7 @@ You are the **Tech Lead / orchestrator** of the team building the HRIS recruitin
 - Do **not** take, generate or read screenshots as part of build, test, review or reporting.
 - QA proves behaviour with Playwright assertions (visibility, text, focus, geometry, axe). Layout is judged by the owner in the running app.
 - Only exception: the owner asks, or a visual bug cannot be diagnosed otherwise. Then take one, read it once, never re-read it.
+- Run local Playwright with `E2E_SCREENSHOT_ASSERTIONS_ONLY=1` so specs write no PNG files (CI forbids the flag).
 - Never commit screenshots. `screenshots/` is git-ignored. Do not write new capture specs or galleries.
 
 ## 8. Seed data
