@@ -1,8 +1,12 @@
 import { expect, test } from '@playwright/test';
 import messages from '../../messages/uk.json' with { type: 'json' };
-import { statisticsSummarySchema } from '../../lib/schemas/statistics';
+import {
+  statisticsFunnelSchema,
+  statisticsSummarySchema,
+} from '../../lib/schemas/statistics';
 import { sessionFile } from '../support/e2e-session';
 import { checkAccessibility } from '../support/accessibility';
+import { forEachTheme } from './screens';
 
 const t = messages.statistics;
 test.use({ storageState: sessionFile('admin@demo') });
@@ -26,6 +30,22 @@ test('three live KPI, canonical periods, date errors and accessible responsive f
     await expect(card.locator('dd').first()).toHaveText(
       summary[metric].value.toLocaleString('uk-UA'),
     );
+  }
+  const funnelResponse = await page.request.get(
+    `/api/v1/statistics/overview/funnel?${search}`,
+  );
+  expect(funnelResponse.status()).toBe(200);
+  const funnelData = statisticsFunnelSchema.parse(await funnelResponse.json());
+  const funnel = page.getByRole('region', { name: t.funnel });
+  if (funnelData.base > 0) {
+    await expect(funnel.getByRole('listitem')).toHaveCount(8);
+    for (const [index, step] of funnelData.steps.entries()) {
+      await expect(funnel.getByRole('listitem').nth(index)).toContainText(
+        step.value.toLocaleString('uk-UA'),
+      );
+    }
+  } else {
+    await expect(funnel.getByText(t.empty)).toBeVisible();
   }
   await expect(page.getByLabel(t.from, { exact: true })).toHaveValue(
     '2026-12-01',
@@ -78,6 +98,11 @@ for (const email of ['vasyl.tl@demo', 'hr@demo', 'head.hr@demo'] as const) {
         '/api/v1/statistics/overview/summary',
       );
       expect(api.status()).toBe(404);
+      expect(
+        (
+          await context.request.get('/api/v1/statistics/overview/funnel')
+        ).status(),
+      ).toBe(404);
       await page.goto('/profile');
       await expect(
         page.getByRole('link', { name: messages.nav.statistics, exact: true }),
@@ -87,3 +112,43 @@ for (const email of ['vasyl.tl@demo', 'hr@demo', 'head.hr@demo'] as const) {
     }
   });
 }
+
+test('cohort funnel shows real cumulative counts and shares [STAT-02]', async ({
+  page,
+}, testInfo) => {
+  const search = 'period=CUSTOM&from=2026-01-01&to=2026-12-31';
+  const response = await page.request.get(
+    `/api/v1/statistics/overview/funnel?${search}`,
+  );
+  expect(response.status()).toBe(200);
+  const data = statisticsFunnelSchema.parse(await response.json());
+  expect(data.base).toBeGreaterThan(0);
+  await page.goto(`/statistics?${search}`);
+  const funnel = page.getByRole('region', { name: t.funnel });
+  const steps = funnel.getByRole('listitem');
+  await expect(steps).toHaveCount(8);
+  for (const [index, step] of data.steps.entries()) {
+    await expect(steps.nth(index)).toContainText(
+      messages.candidates.stages[step.stage],
+    );
+    await expect(steps.nth(index)).toContainText(
+      step.value.toLocaleString('uk-UA'),
+    );
+    await expect(steps.nth(index)).toContainText(
+      `(${Math.round((step.value / data.base) * 100)} %)`,
+    );
+    expect(step.value).toBeLessThanOrEqual(
+      index === 0 ? data.base : data.steps[index - 1]!.value,
+    );
+  }
+  await forEachTheme(page, async () => {
+    await page.reload();
+    await expect(steps).toHaveCount(8);
+    await checkAccessibility(page, testInfo);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+  });
+});

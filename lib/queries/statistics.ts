@@ -34,3 +34,19 @@ export const statisticsSummaryQuery = (filters: StatisticsQuery) =>
           (await import('../schemas/statistics')).statisticsSummarySchema,
       }),
   });
+
+export const statisticsFunnelQuery = (filters: StatisticsQuery) =>
+  queryOptions({
+    queryKey: queryKeys.statistics('funnel', filters),
+    staleTime: 60_000,
+    refetchOnMount: 'always',
+    retry: retryServerErrors,
+    placeholderData: keepPreviousData,
+    queryFn: ({ signal }) =>
+      apiRequest(`/statistics/overview/funnel?${statisticsSearch(filters)}`, {
+        signal,
+        background: true,
+        schema: async () =>
+          (await import('../schemas/statistics')).statisticsFunnelSchema,
+      }),
+  });

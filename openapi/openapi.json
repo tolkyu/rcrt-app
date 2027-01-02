@@ -27484,6 +27484,156 @@
         }
       }
     },
+    "/statistics/overview/funnel": {
+      "get": {
+        "operationId": "getStatisticsFunnel",
+        "summary": "Scoped candidate cohort funnel (STAT-02)",
+        "tags": ["Statistics"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CURRENT_MONTH",
+                "LAST_MONTH",
+                "QUARTER",
+                "YEAR",
+                "CUSTOM"
+              ],
+              "default": "CURRENT_MONTH"
+            },
+            "required": false,
+            "name": "period",
+            "in": "query"
+          },
+          {
+            "schema": { "type": "string", "format": "date" },
+            "required": false,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": { "type": "string", "format": "date" },
+            "required": false,
+            "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": false,
+            "name": "verticalId",
+            "in": "query"
+          },
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": false,
+            "name": "positionId",
+            "in": "query"
+          },
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": false,
+            "name": "recruiterId",
+            "in": "query"
+          },
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": false,
+            "name": "teamLeadId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "period": {
+                      "type": "object",
+                      "properties": {
+                        "from": { "type": "string", "format": "date" },
+                        "to": { "type": "string", "format": "date" },
+                        "previousFrom": { "type": "string", "format": "date" },
+                        "previousTo": { "type": "string", "format": "date" }
+                      },
+                      "required": ["from", "to", "previousFrom", "previousTo"]
+                    },
+                    "base": { "type": "integer", "minimum": 0 },
+                    "steps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "stage": {
+                            "type": "string",
+                            "enum": [
+                              "NEW",
+                              "IN_WORK",
+                              "SUBMITTED_TO_TL",
+                              "TL_INTERVIEW",
+                              "POLYGRAPH",
+                              "OFFER",
+                              "PROBATION",
+                              "PROBATION_PASSED"
+                            ]
+                          },
+                          "value": { "type": "integer", "minimum": 0 }
+                        },
+                        "required": ["stage", "value"]
+                      }
+                    }
+                  },
+                  "required": ["period", "base", "steps"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/statistics/overview/summary": {
       "get": {
         "operationId": "getStatisticsSummary",

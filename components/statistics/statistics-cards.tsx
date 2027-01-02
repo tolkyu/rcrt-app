@@ -39,7 +39,7 @@ export function StatisticsCards({ data }: { data: StatisticsSummary }) {
                   <span
                     className={
                       change > 0
-                        ? 'text-success'
+                        ? 'text-success-text'
                         : change < 0
                           ? 'text-error'
                           : undefined

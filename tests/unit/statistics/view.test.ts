@@ -12,7 +12,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StatisticsView } from '@/components/statistics/statistics-view';
 import { StatisticsTabs } from '@/components/statistics/statistics-tabs';
 import { ApiError, apiRequest } from '@/lib/api-client';
-import { statisticsSummaryQuery } from '@/lib/queries/statistics';
+import {
+  statisticsFunnelQuery,
+  statisticsSummaryQuery,
+} from '@/lib/queries/statistics';
 import type { StatisticsSummary } from '@/lib/schemas/statistics';
 import messages from '@/messages/uk.json';
 
@@ -43,6 +46,7 @@ const summary: StatisticsSummary = {
 };
 let client: QueryClient;
 let read: () => Promise<StatisticsSummary>;
+let funnelRead: () => Promise<unknown>;
 function mount(tabs = false) {
   return render(
     createElement(NextIntlClientProvider, {
@@ -52,6 +56,7 @@ function mount(tabs = false) {
         statistics: messages.statistics,
         common: messages.common,
         states: messages.states,
+        candidates: messages.candidates,
       },
       onError: (error) => {
         throw error;
@@ -75,9 +80,11 @@ beforeEach(() => {
     defaultOptions: { queries: { retry: false, gcTime: Infinity } },
   });
   read = async () => summary;
+  funnelRead = async () => ({ period: summary.period, base: 0, steps: [] });
   vi.mocked(apiRequest).mockImplementation(async (path) => {
     if (path === '/statistics/options')
       return { verticals: [], positions: [], recruiters: [], teamLeads: [] };
+    if (path.startsWith('/statistics/overview/funnel')) return funnelRead();
     return read();
   });
 });
@@ -110,14 +117,14 @@ describe('statistics overview UI [STAT-09, VIS-03]', () => {
       passed: { value: 0, previous: 0 },
     });
     mount();
-    await screen.findByText(t.empty);
+    await screen.findAllByText(t.empty);
     expect(document.querySelectorAll('dt')).toHaveLength(3);
     expect(screen.getAllByText('0')).toHaveLength(3);
   });
   it('waits 150 ms before showing card skeletons', async () => {
     read = () => new Promise(() => {});
     mount();
-    const loading = screen.getByRole('status', { name: t.loading });
+    const loading = screen.getAllByRole('status', { name: t.loading })[0]!;
     expect(loading.children).toHaveLength(0);
     await waitFor(() => expect(loading.children).toHaveLength(3));
   });
@@ -258,6 +265,7 @@ describe('statistics overview UI [STAT-09, VIS-03]', () => {
           statistics: messages.statistics,
           common: messages.common,
           states: messages.states,
+          candidates: messages.candidates,
         },
         children: createElement(QueryClientProvider, {
           client,
@@ -268,5 +276,74 @@ describe('statistics overview UI [STAT-09, VIS-03]', () => {
     expect(
       screen.getByRole('link', { name: t.tabs.overview }).getAttribute('href'),
     ).toBe('/statistics?period=YEAR');
+  });
+});
+
+describe('cohort funnel UI [STAT-02]', () => {
+  it('shows stage counts and whole shares without chips or inaccessible chart-only values', async () => {
+    funnelRead = async () => ({
+      period: summary.period,
+      base: 3,
+      steps: [
+        { stage: 'NEW', value: 3 },
+        { stage: 'OFFER', value: 2 },
+      ],
+    });
+    mount();
+    const region = await screen.findByRole('region', { name: t.funnel });
+    await waitFor(() => expect(region.querySelectorAll('li')).toHaveLength(2));
+    expect(region.textContent).toContain('3 (100 %)');
+    expect(region.textContent).toContain('2 (67 %)');
+    expect(region.textContent).toContain(messages.candidates.stages.OFFER);
+    expect(
+      region
+        .querySelector('li')
+        ?.querySelector('[aria-hidden]')
+        ?.getAttribute('class'),
+    ).toContain('rounded');
+    expect(region.textContent).not.toMatch(/[\u2191\u2193]/);
+  });
+  it('shows the empty message and no zero bars for an empty cohort', async () => {
+    mount();
+    const region = await screen.findByRole('region', { name: t.funnel });
+    await waitFor(() => expect(region.textContent).toContain(t.empty));
+    expect(region.querySelectorAll('li')).toHaveLength(0);
+    expect(region.textContent).not.toContain('0 %');
+  });
+  it('keeps KPI cards when only the funnel fails and retries the funnel', async () => {
+    funnelRead = async () => {
+      throw new ApiError(404, 'NOT_FOUND');
+    };
+    mount();
+    await screen.findByRole('alert');
+    expect(screen.getByText('12')).not.toBeNull();
+    funnelRead = async () => ({
+      period: summary.period,
+      base: 1,
+      steps: [{ stage: 'NEW', value: 1 }],
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: messages.common.retry }),
+    );
+    await screen.findByText('1');
+    expect(screen.getByText('12')).not.toBeNull();
+  });
+  it('clears cached funnel numbers after a denied refetch', async () => {
+    funnelRead = async () => ({
+      period: summary.period,
+      base: 1,
+      steps: [{ stage: 'NEW', value: 1 }],
+    });
+    mount();
+    await screen.findByText('1');
+    funnelRead = async () => {
+      throw new ApiError(404, 'NOT_FOUND');
+    };
+    await client.invalidateQueries({
+      queryKey: statisticsFunnelQuery({ period: 'CURRENT_MONTH' }).queryKey,
+    });
+    await screen.findByRole('alert');
+    expect(screen.queryByText('1')).toBeNull();
+    expect(screen.getByText('12')).not.toBeNull();
   });
 });

@@ -8,6 +8,8 @@
       "teamLeads": "Тімліди",
       "bonuses": "Бонуси"
     },
+    "funnel": "Воронка найму",
+    "funnelShare": "({value} %)",
     "numbers": "Основні показники",
     "period": "Період",
     "periods": {

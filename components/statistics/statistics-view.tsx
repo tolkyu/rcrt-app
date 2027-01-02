@@ -12,6 +12,7 @@ import {
 import { statisticsParams, statisticsSearch } from '@/lib/statistics-filters';
 import type { StatisticsQuery } from '@/lib/schemas/statistics';
 import { StatisticsCards } from './statistics-cards';
+import { StatisticsFunnel } from './statistics-funnel';
 import { StatisticsFilters } from './statistics-filters';
 
 export function StatisticsView({
@@ -192,6 +193,13 @@ export function StatisticsView({
               ))}
           </div>
         )}
+      {overview && (
+        <StatisticsFunnel
+          filters={filters}
+          enabled={errors.length === 0}
+          denied={denied || optionsDenied || applyDenied}
+        />
+      )}
     </div>
   );
 }

@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
-import { STATISTICS_PERIODS } from '../statistics-filters';
+import {
+  STATISTICS_FUNNEL_STAGES,
+  STATISTICS_PERIODS,
+} from '../statistics-filters';
 export { STATISTICS_PERIODS } from '../statistics-filters';
 
 const day = z.iso
@@ -55,3 +58,15 @@ export const statisticsSummarySchema = z.object({
   passed: comparedCount,
 });
 export type StatisticsSummary = z.infer<typeof statisticsSummarySchema>;
+
+export const statisticsFunnelSchema = z.object({
+  period: statisticsPeriodSchema,
+  base: z.number().int().nonnegative(),
+  steps: z.array(
+    z.object({
+      stage: z.enum(STATISTICS_FUNNEL_STAGES),
+      value: z.number().int().nonnegative(),
+    }),
+  ),
+});
+export type StatisticsFunnel = z.infer<typeof statisticsFunnelSchema>;

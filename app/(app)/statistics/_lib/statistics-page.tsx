@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { StatisticsView } from '@/components/statistics/statistics-view';
 import {
   statisticsOptionsQuery,
+  statisticsFunnelQuery,
   statisticsSummaryQuery,
 } from '@/lib/queries/statistics';
 import { statisticsQuerySchema } from '@/lib/schemas/statistics';
@@ -15,6 +16,7 @@ import {
   listStatisticsOptions,
   resolveStatisticsQuery,
 } from '@/server/services/statistics';
+import { getStatisticsFunnel } from '@/server/services/statistics-funnel';
 import { getStatisticsSummary } from '@/server/services/statistics-summary';
 import { requirePrivilegedSession } from '../../_lib/session';
 
@@ -65,6 +67,23 @@ export async function statisticsPage(
       queryFn: () => listStatisticsOptions(ctx),
     }),
     summary(),
+    (async () => {
+      if (!overview || !parsed.success) return;
+      try {
+        await client.fetchQuery({
+          ...statisticsFunnelQuery(filters),
+          queryFn: () => getStatisticsFunnel(ctx, filters),
+        });
+      } catch (error) {
+        if (error instanceof NotFoundError) notFound();
+        if (error instanceof ValidationError) errors = error.errors;
+        else
+          logger.error(
+            { err: describeError(error) },
+            'statistics funnel prefetch failed',
+          );
+      }
+    })(),
   ]);
   return (
     <HydrationBoundary state={dehydrate(client)}>

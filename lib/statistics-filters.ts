@@ -1,3 +1,10 @@
+import { ACTIVE_APPLICATION_STAGES } from './candidate-options';
+
+export const STATISTICS_FUNNEL_STAGES = [
+  ...ACTIVE_APPLICATION_STAGES,
+  'PROBATION_PASSED',
+] as const;
+
 import type { StatisticsQuery } from './schemas/statistics';
 
 export const STATISTICS_PERIODS = [

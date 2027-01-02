@@ -21,6 +21,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
       timeZone="Europe/Kyiv"
       messages={{
         statistics: messages.statistics,
+        candidates: { stages: messages.candidates.stages },
         common: messages.common,
         states: messages.states,
       }}
